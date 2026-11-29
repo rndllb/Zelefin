@@ -223,6 +223,29 @@ struct DetailDownloadSharePill: View {
         .downloadRemovalConfirmation($removalPrompt) {
             downloads.removeDownloaded(item: item, episodes: episodes, account: session.session)
         }
+        #if os(tvOS)
+        .sheet(isPresented: $showsSeasonPicker) {
+            ShowDownloadSeasonsMenu(
+                choices: SeasonDownloadChoice.options(seasons: seasons, episodes: episodes),
+                mentionsVersions: episodes.contains(where: \.hasVersions),
+                onCancel: { showsSeasonPicker = false },
+                onConfirm: { indexes in
+                    showsSeasonPicker = false
+                    Task { await download(indexes: indexes) }
+                }
+            )
+        }
+        .sheet(isPresented: $showsYouTubePicker) {
+            YouTubeDownloadMenu(
+                videos: episodes,
+                onCancel: { showsYouTubePicker = false },
+                onDownload: { picked in
+                    showsYouTubePicker = false
+                    Task { await enqueue(picked) }
+                }
+            )
+        }
+        #else
         .popover(isPresented: $showsSeasonPicker) {
             ShowDownloadSeasonsMenu(
                 choices: SeasonDownloadChoice.options(seasons: seasons, episodes: episodes),
@@ -246,6 +269,7 @@ struct DetailDownloadSharePill: View {
             )
             .presentationCompactAdaptation(.popover)
         }
+        #endif
     }
 
     private func share() {
@@ -348,7 +372,7 @@ private struct ShowDownloadSeasonsMenu: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(spacing: 0) {
                     Button {
                         selected = selected == indexes ? [] : indexes

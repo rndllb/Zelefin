@@ -1297,6 +1297,10 @@ struct PlaybackPlan: Hashable, Sendable {
     let audioTracks: [MediaTrack]
     let subtitleTracks: [MediaTrack]
     var externalSubtitles: [ExternalSubtitleSidecar] = []
+    /// The server's `MediaStream.Index` for each stream inside the file, in file order. The server
+    /// numbers external subtitles among them (often first), so a file's own stream number is not the
+    /// server's. Empty when the stream is not the file itself.
+    var embeddedStreamIndices: [Int] = []
     var chapters: [MediaChapter] = []
     var trickplay: TrickplayInfo? = nil
     /// Emby's Roku-style scrub thumbnails (`index.bif`), used when there is no Jellyfin trickplay.
@@ -1329,6 +1333,7 @@ struct PlaybackPlan: Hashable, Sendable {
             audioTracks: audioTracks,
             subtitleTracks: subtitleTracks,
             externalSubtitles: externalSubtitles,
+            embeddedStreamIndices: embeddedStreamIndices,
             chapters: chapters,
             trickplay: trickplay,
             bifPreviewURL: bifPreviewURL,

@@ -410,6 +410,13 @@ final class PlayerModel {
         Task { await reportProgress(isPaused: isPaused) }
     }
 
+    /// Leaving Zelefin without Picture in Picture pauses, so nothing keeps playing out of sight.
+    /// Casting, AirPlay and a PiP window the user already opened keep going.
+    func pauseForBackground() {
+        guard didStart, !isPaused, !isPictureInPictureActive, !isCastingExternally, !isAirPlayingExternally else { return }
+        togglePlayPause()
+    }
+
     private func pausePlayback() {
         if isCastingExternally {
             CastManager.shared.pause()
@@ -1054,7 +1061,13 @@ final class PlayerModel {
         if !startedOnServerAudio, !audio.isEmpty {
             startedOnServerAudio = true
             let planned = plan.audioTracks.first(where: \.isSelected)
-            if let target = MPVTrackMatch.track(for: serverAudioID, language: planned?.language, in: tracks, kind: .audio) {
+            if let target = MPVTrackMatch.track(
+                for: serverAudioID,
+                language: planned?.language,
+                in: tracks,
+                kind: .audio,
+                embeddedStreamIndices: fileStreamIndices
+            ) {
                 selectedAudioID = target.id
                 mpv.selectAudio(target.id)
             }
@@ -1075,11 +1088,18 @@ final class PlayerModel {
                 language: planned?.language,
                 in: tracks,
                 kind: .subtitle,
-                externalSubtitles: plan.externalSubtitles
+                externalSubtitles: plan.externalSubtitles,
+                embeddedStreamIndices: fileStreamIndices
             )
             selectedSubtitleID = target?.id
             mpv.selectSubtitle(target?.id)
         }
+    }
+
+    /// How the server numbers the file's own streams, when mpv is playing that file as-is. Other
+    /// methods hand mpv a remux whose stream numbers the server never assigned.
+    private var fileStreamIndices: [Int] {
+        plan.method == .directPlay ? plan.embeddedStreamIndices : []
     }
 
     /// The server's stream index for a track picked in this player's menu, plus what it is, for the
@@ -1088,7 +1108,9 @@ final class PlayerModel {
     func audioPick(id: Int) -> (serverIndex: Int?, choice: TrackChoice?) {
         if mpv != nil {
             guard let track = mpvTracks.first(where: { $0.kind == .audio && $0.id == id }) else { return (nil, nil) }
-            let index = plan.method == .directPlay ? track.streamIndex : nil
+            let index = plan.method == .directPlay
+                ? MPVTrackMatch.serverIndex(forFileStream: track.streamIndex, embeddedStreamIndices: fileStreamIndices)
+                : nil
             return (index, TrackChoice(language: track.language, title: track.title, isForced: track.isForced))
         }
         let track = plan.audioTracks.first { $0.id == id }
@@ -1112,10 +1134,15 @@ final class PlayerModel {
             guard let track = mpvTracks.first(where: { $0.kind == .subtitle && $0.id == id }) else { return (nil, nil) }
             let choice = TrackChoice(language: track.language, title: track.title, isForced: track.isForced)
             guard plan.method == .directPlay else { return (nil, choice) }
-            if !track.isExternal, let index = track.streamIndex {
-                return (index, choice)
-            }
-            return (MPVTrackMatch.jellyfinSubtitleIndex(for: track, in: plan, mpvTracks: mpvTracks), choice)
+            return (
+                MPVTrackMatch.jellyfinSubtitleIndex(
+                    for: track,
+                    in: plan,
+                    mpvTracks: mpvTracks,
+                    embeddedStreamIndices: fileStreamIndices
+                ),
+                choice
+            )
         }
         let track = plan.subtitleTracks.first { $0.id == id }
         return (id, track.map { TrackChoice(language: $0.language, title: $0.title, isForced: SeriesTrackMemory.isForced($0)) })
@@ -1469,7 +1496,7 @@ final class PlaybackWakeLock {
     func hold(_ held: Bool) {
         guard held != isHeld else { return }
         isHeld = held
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(tvOS)
         if held {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiated, .idleDisplaySleepDisabled, .idleSystemSleepDisabled],
@@ -1488,7 +1515,7 @@ final class PlaybackWakeLock {
         if let activity {
             ProcessInfo.processInfo.endActivity(activity)
         }
-        #if !targetEnvironment(macCatalyst)
+        #if !targetEnvironment(macCatalyst) && !os(tvOS)
         if isHeld {
             Task { @MainActor in UIApplication.shared.isIdleTimerDisabled = false }
         }

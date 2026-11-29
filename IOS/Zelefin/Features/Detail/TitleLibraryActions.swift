@@ -13,7 +13,7 @@ struct PersonDetailView: View {
     @State private var isLoading = true
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 if let overview = profile?.overview, !overview.isEmpty {
@@ -47,10 +47,12 @@ struct PersonDetailView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         // Name lives in the page header beside the photo — not again in the nav bar.
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(Color.zelefinPage, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .task { await load() }
     }
 

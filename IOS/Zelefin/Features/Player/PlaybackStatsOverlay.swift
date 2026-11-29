@@ -6,7 +6,7 @@ struct PlaybackStatsOverlay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(snapshot.sections) { section in
                             VStack(alignment: .leading, spacing: 4) {

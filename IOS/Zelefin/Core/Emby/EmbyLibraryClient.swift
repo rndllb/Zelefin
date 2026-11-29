@@ -1062,6 +1062,7 @@ final class EmbyLibraryClient: @unchecked Sendable {
             audioTracks: PlaybackLanguage.selecting(audioTracks, selectedID: chosenAudio),
             subtitleTracks: PlaybackLanguage.selecting(subtitleTracks, selectedID: chosenSubtitle),
             externalSubtitles: streams.externalSubtitles(itemID: item.id, source: source),
+            embeddedStreamIndices: StreamURLBuilder.embeddedStreamIndices(source: source),
             chapters: isLive ? [] : EmbyPlayback.chapters(from: rawChapters),
             trickplay: nil,
             bifPreviewURL: isLive ? nil : api.mediaURL("/Videos/\(item.id)/index.bif", query: [("Width", "320")]),

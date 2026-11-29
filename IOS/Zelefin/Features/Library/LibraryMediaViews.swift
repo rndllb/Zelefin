@@ -24,7 +24,7 @@ struct PlaylistDetailView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             if isLoading && entries.isEmpty {
                 PageLoadingIndicator()
             } else if entries.isEmpty {
@@ -45,7 +45,7 @@ struct PlaylistDetailView: View {
                                 imageURL: session.library?.primaryURL(for: entry.item)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                     }
                 }
                 .padding(16)
@@ -54,7 +54,9 @@ struct PlaylistDetailView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(playlist.name)
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .task { await load() }
     }
 
@@ -109,7 +111,7 @@ struct PlaylistPickerSheet: View {
                             } label: {
                                 TitleSheetRow(title: playlist.name)
                             }
-                            .buttonStyle(.plain)
+                            .zelefinPosterButton()
                         }
                     }
                 }
@@ -161,7 +163,9 @@ struct PhotoViewerView: View {
         }
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .background(Color.black.ignoresSafeArea())
     }
 }
@@ -247,7 +251,9 @@ struct RemoteImagePickerView: View {
                 }
                 .listRowInsets(SettingsChrome.cardInsets)
                 .listRowBackground(Color.clear)
+                #if !os(tvOS)
                 .listRowSeparator(.hidden)
+                #endif
             }
         } header: {
             Text(kind.title)
@@ -287,7 +293,7 @@ struct RemoteImagePickerView: View {
             .padding(10)
             .modifier(LoginCardBackground())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .disabled(busyID != nil)
         .accessibilityLabel(image.sizeLabel.map { "\(image.provider), \($0)" } ?? image.provider)
     }
@@ -328,7 +334,7 @@ struct RemoteImagePickerView: View {
                     .fill(kind == option ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.08)))
             )
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .disabled(busyID != nil)
         .accessibilityAddTraits(kind == option ? .isSelected : [])
     }

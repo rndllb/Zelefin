@@ -1,4 +1,6 @@
+#if !os(tvOS)
 import SafariServices
+#endif
 import SwiftUI
 import UIKit
 
@@ -291,7 +293,7 @@ struct SettingsAboutView: View {
     @State private var legalPage: LegalPage?
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(spacing: 28) {
                 aboutHero
                 aboutVersionCard
@@ -454,7 +456,21 @@ private enum LegalPage: String, Identifiable {
     }
 }
 
-private struct SettingsSafariView: UIViewControllerRepresentable {
+private struct SettingsSafariView: View {
+    let url: URL
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        #if os(tvOS)
+        Color.clear.task { openURL(url) }
+        #else
+        SettingsSafariController(url: url)
+        #endif
+    }
+}
+
+#if !os(tvOS)
+private struct SettingsSafariController: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
@@ -463,6 +479,7 @@ private struct SettingsSafariView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
+#endif
 
 extension View {
     func zelefinSettingsCanvas() -> some View {
@@ -484,8 +501,8 @@ private struct ZelefinSettingsListChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
             .background(surfaces.canvas.ignoresSafeArea())
     }
 }

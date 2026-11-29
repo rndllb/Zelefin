@@ -1181,6 +1181,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
                 selectedID: chosenSubtitle
             ),
             externalSubtitles: self.streams.externalSubtitles(itemID: item.id, source: source),
+            embeddedStreamIndices: StreamURLBuilder.embeddedStreamIndices(source: source),
             chapters: isLive ? [] : (dto.map(ItemMapper.chapters(from:)) ?? []),
             trickplay: isLive ? nil : dto.flatMap { ItemMapper.trickplay(from: $0, sourceID: source.id) },
             versions: ItemMapper.versions(from: sources),

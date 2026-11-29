@@ -101,7 +101,7 @@ struct YouTubeDetailPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             Group {
                 if item.kind == .series {
                     YouTubeChannelPage(

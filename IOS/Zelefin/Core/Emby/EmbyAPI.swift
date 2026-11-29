@@ -161,6 +161,154 @@ final class EmbyAPI: Sendable {
         guard !auth.accessToken.isEmpty, !auth.user.id.isEmpty else { throw ZelefinError.missingUser }
         return auth
     }
+
+    /// `false` when Quick Connect is turned off. A server without the route throws.
+    static func quickConnectEnabled(at url: URL, deviceID: String) async throws -> Bool {
+        do {
+            let data = try await perform(anonymousRequest(url: url, path: "/QuickConnect/Enabled", deviceID: deviceID))
+            return QuickConnectClient.enabledFlag(from: data) ?? true
+        } catch let error as EmbyAPIError where error.statusCode == 404 {
+            throw ZelefinError.server("This Emby server does not support Quick Connect. Use a username and password.")
+        } catch let error as EmbyAPIError where error.statusCode == 401 || error.statusCode == 403 {
+            return false
+        }
+    }
+
+    /// Starts a Quick Connect request. Emby shows `code` on this device; another signed-in device approves it.
+    static func startQuickConnect(at url: URL, deviceID: String) async throws -> QuickConnectHandshake {
+        do {
+            let data = try await perform(anonymousRequest(
+                url: url,
+                path: "/QuickConnect/Initiate",
+                deviceID: deviceID,
+                method: "POST"
+            ))
+            return try EmbyQuickConnect.handshake(from: data)
+        } catch let error as EmbyAPIError where error.statusCode == 401 || error.statusCode == 403 {
+            throw ZelefinError.quickConnectDisabled
+        } catch let error as EmbyAPIError where error.statusCode == 404 {
+            throw ZelefinError.server("This Emby server does not support Quick Connect. Use a username and password.")
+        }
+    }
+
+    /// Polls until another device authorizes `handshake`, then returns the secret used to sign in.
+    static func waitForQuickConnect(
+        _ handshake: QuickConnectHandshake,
+        at url: URL,
+        deviceID: String,
+        pollInterval: Duration = .seconds(2),
+        maximumPolls: Int = 150
+    ) async throws -> String {
+        for _ in 0 ..< maximumPolls {
+            try Task.checkCancellation()
+            if let secret = try await authorizedSecret(for: handshake, at: url, deviceID: deviceID) {
+                return secret
+            }
+            try await Task.sleep(for: pollInterval)
+        }
+        throw ZelefinError.quickConnectExpired
+    }
+
+    static func authenticateWithQuickConnect(at url: URL, secret: String, deviceID: String) async throws -> EmbyAuthentication {
+        let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ZelefinError.quickConnectUnavailable }
+        let body = try JSONSerialization.data(withJSONObject: ["Secret": trimmed])
+        let data: Data
+        do {
+            data = try await perform(anonymousRequest(
+                url: url,
+                path: "/Users/AuthenticateWithQuickConnect",
+                deviceID: deviceID,
+                method: "POST",
+                body: body
+            ))
+        } catch let error as EmbyAPIError where error.statusCode == 401 || error.statusCode == 403 {
+            throw ZelefinError.server("Emby did not accept that Quick Connect code.")
+        }
+        let auth = try EmbyJSON.decode(EmbyAuthentication.self, from: data)
+        guard !auth.accessToken.isEmpty, !auth.user.id.isEmpty else { throw ZelefinError.missingUser }
+        return auth
+    }
+
+    private static func authorizedSecret(
+        for handshake: QuickConnectHandshake,
+        at url: URL,
+        deviceID: String
+    ) async throws -> String? {
+        do {
+            let data = try await perform(anonymousRequest(
+                url: url,
+                path: "/QuickConnect/Connect",
+                deviceID: deviceID,
+                query: [("Secret", handshake.secret)]
+            ))
+            return EmbyQuickConnect.authorizedSecret(from: data, fallback: handshake.secret)
+        } catch let error as EmbyAPIError where error.statusCode == 404 || error.statusCode == 401 {
+            throw ZelefinError.quickConnectExpired
+        }
+    }
+
+    private static func anonymousRequest(
+        url: URL,
+        path: String,
+        deviceID: String,
+        method: String = "GET",
+        query: [(String, String?)] = [],
+        body: Data? = nil
+    ) throws -> URLRequest {
+        guard let endpoint = ServerURL.resolve(base: url, path: path) else {
+            throw ZelefinError.invalidServerURL
+        }
+        var request = URLRequest(url: ServerURL.appending(query.filter { $0.1 != nil }, to: endpoint))
+        request.httpMethod = method
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(authorization(deviceID: deviceID), forHTTPHeaderField: "X-Emby-Authorization")
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return request
+    }
+}
+
+/// Emby's Quick Connect JSON. Codes and secrets are strings; older builds sometimes send the code as a number.
+enum EmbyQuickConnect {
+    static func handshake(from data: Data) throws -> QuickConnectHandshake {
+        guard let json = jsonObject(from: data) else { throw ZelefinError.quickConnectUnavailable }
+        let code = text(json["Code"])
+        let secret = text(json["Secret"])
+        guard !code.isEmpty, !secret.isEmpty else { throw ZelefinError.quickConnectUnavailable }
+        return QuickConnectHandshake(code: code, secret: secret)
+    }
+
+    /// The secret to finish sign-in, once another device has approved the code.
+    static func authorizedSecret(from data: Data, fallback: String) -> String? {
+        guard let json = jsonObject(from: data), isAuthenticated(json["Authenticated"]) else { return nil }
+        let secret = text(json["Secret"])
+        return secret.isEmpty ? fallback : secret
+    }
+
+    private static func jsonObject(from data: Data) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private static func isAuthenticated(_ value: Any?) -> Bool {
+        if let flag = value as? Bool { return flag }
+        if let number = value as? NSNumber { return number.boolValue }
+        if let text = value as? String { return text.lowercased() == "true" }
+        return false
+    }
+
+    private static func text(_ value: Any?) -> String {
+        if let text = value as? String {
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+            return number.stringValue
+        }
+        return ""
+    }
 }
 
 struct EmbyAPIError: LocalizedError, Sendable {

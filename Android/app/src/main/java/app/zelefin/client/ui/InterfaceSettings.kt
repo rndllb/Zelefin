@@ -59,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -545,7 +546,7 @@ private fun ReorderRow(
 
 /** Editor for a custom Home filter row (Interface → custom-home:&lt;id&gt;). */
 @Composable
-fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit, onSaved: () -> Unit) {
+fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
     val model: ZelefinModel = viewModel()
     val context = LocalContext.current
     val chrome = LocalSettingsChrome.current
@@ -556,41 +557,24 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit, onSaved: () -
     }
     var draft by remember(rowId) { mutableStateOf(existing) }
     var query by remember(rowId) { mutableStateOf(existing.browseQuery) }
-    var savedTitle by remember(rowId) { mutableStateOf<String?>(null) }
-    val latestDraft by rememberUpdatedState(draft)
-    val latestQuery by rememberUpdatedState(query)
-    val latestSaved by rememberUpdatedState(onSaved)
+    var justSaved by remember(rowId) { mutableStateOf(false) }
 
-    DisposableEffect(rowId) {
-        chrome.onSave = {
-            val title = latestDraft.title.ifBlank { "Custom Row" }
-            val saved = latestDraft.copy(title = title).withQuery(latestQuery)
-            CustomHomeRows.update(context, saved)
-            model.pushDisplayPreferences()
-            model.refreshLibrary()
-            savedTitle = title
-        }
-        onDispose { chrome.onSave = null }
+    // Edits stay in the draft until Save; the page stays open and the bar button turns into "Saved".
+    fun persist(next: CustomHomeRow, nextQuery: CatalogBrowseQuery = query) {
+        draft = next.withQuery(nextQuery)
+        query = nextQuery
+        justSaved = false
     }
 
-    savedTitle?.let { title ->
-        AlertDialog(
-            onDismissRequest = {
-                savedTitle = null
-                latestSaved()
-            },
-            title = { Text("Custom row saved") },
-            text = { Text("“$title” is saved.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    savedTitle = null
-                    latestSaved()
-                }) {
-                    Text(stringResource(R.string.common_ok))
-                }
-            },
-        )
+    fun save() {
+        CustomHomeRows.update(context, draft.withQuery(query))
+        model.pushDisplayPreferences()
+        model.refreshLibrary()
+        justSaved = true
     }
+
+    SideEffect { chrome.save = SettingsSaveAction(justSaved, ::save) }
+    DisposableEffect(rowId) { onDispose { chrome.save = null } }
 
     SettingsHeader(stringResource(R.string.ui_name))
     SettingsCard {

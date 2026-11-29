@@ -438,11 +438,21 @@ final class SessionStore {
         }
         let deviceID = DeviceIdentity.deviceID()
         let auth = try await EmbyAPI.authenticate(url: url, username: username, password: password, deviceID: deviceID)
+        finishEmbySignIn(url: url, info: info, auth: auth, deviceID: deviceID, fallbackName: username)
+    }
+
+    private func finishEmbySignIn(
+        url: URL,
+        info: EmbyPublicInfo,
+        auth: EmbyAuthentication,
+        deviceID: String,
+        fallbackName: String
+    ) {
         let saved = SavedSession(
             serverURL: url,
             accessToken: auth.accessToken,
             userID: auth.user.id,
-            userName: auth.user.name ?? username,
+            userName: auth.user.name ?? fallbackName,
             deviceID: deviceID,
             userImageTag: auth.user.primaryImageTag,
             serverVersion: info.version,
@@ -603,7 +613,23 @@ final class SessionStore {
     }
 
     /// Signs in with Quick Connect, calling `presentCode` when the code is ready.
+    /// Jellyfin and Emby both issue a code on this device. Silo uses a username and password.
     func connectUsingQuickConnect(
+        serverAddress: String,
+        serverType: SignInServerType = .jellyfin,
+        presentCode: @escaping @MainActor @Sendable (String) -> Void
+    ) async throws {
+        switch serverType {
+        case .jellyfin:
+            try await connectJellyfinUsingQuickConnect(serverAddress: serverAddress, presentCode: presentCode)
+        case .emby:
+            try await connectEmbyUsingQuickConnect(serverAddress: serverAddress, presentCode: presentCode)
+        case .silo:
+            throw ZelefinError.server("Silo signs in with a username and password.")
+        }
+    }
+
+    private func connectJellyfinUsingQuickConnect(
         serverAddress: String,
         presentCode: @escaping @MainActor @Sendable (String) -> Void
     ) async throws {
@@ -638,6 +664,40 @@ final class SessionStore {
             deviceID: deviceID,
             fallbackName: auth.user?.name ?? "User",
             client: jellyfin
+        )
+    }
+
+    private func connectEmbyUsingQuickConnect(
+        serverAddress: String,
+        presentCode: @escaping @MainActor @Sendable (String) -> Void
+    ) async throws {
+        let url = try await probe.resolvedURL(from: serverAddress)
+        let info: EmbyPublicInfo
+        do {
+            info = try await EmbyAPI.publicInfo(at: url)
+        } catch ZelefinError.accessGateway {
+            throw ZelefinError.accessGateway
+        } catch {
+            throw ZelefinError.server("This isn't an Emby server. Choose Jellyfin, or check the address.")
+        }
+        guard info.isEmby else {
+            throw ZelefinError.server("This isn't an Emby server. Choose Jellyfin, or check the address.")
+        }
+        let deviceID = DeviceIdentity.deviceID()
+        guard try await EmbyAPI.quickConnectEnabled(at: url, deviceID: deviceID) else {
+            throw ZelefinError.quickConnectDisabled
+        }
+        let handshake = try await EmbyAPI.startQuickConnect(at: url, deviceID: deviceID)
+        presentCode(handshake.groupedCode)
+        let secret = try await EmbyAPI.waitForQuickConnect(handshake, at: url, deviceID: deviceID)
+        try Task.checkCancellation()
+        let auth = try await EmbyAPI.authenticateWithQuickConnect(at: url, secret: secret, deviceID: deviceID)
+        finishEmbySignIn(
+            url: url,
+            info: info,
+            auth: auth,
+            deviceID: deviceID,
+            fallbackName: auth.user.name ?? "User"
         )
     }
 

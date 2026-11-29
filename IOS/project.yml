@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: app.zelefin
   deploymentTarget:
     iOS: "18.0"
+    tvOS: "18.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
   groupSortPosition: top
@@ -35,7 +36,7 @@ targets:
   Zelefin:
     type: application
     platform: iOS
-    supportedDestinations: [iOS, macCatalyst]
+    supportedDestinations: [iOS, tvOS, macCatalyst]
     sources:
       - path: Zelefin
         excludes:
@@ -53,7 +54,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_UIColorName: LaunchBackground
         INFOPLIST_KEY_UILaunchScreen_UIImageName: LaunchMark
         ENABLE_PREVIEWS: YES
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1,2,3"
         SUPPORTS_MACCATALYST: YES
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         # Mac Catalyst runs as the Mac idiom ("Optimize Interface for Mac"): AppKit draws the split view's
@@ -67,11 +68,15 @@ targets:
     dependencies:
       - package: JellyfinAPI
         product: JellyfinAPI
+      # libmpv's xcframework has iOS and Mac Catalyst slices only. Apple TV plays with AVPlayer.
       - package: ZelefinMPV
         product: ZelefinMPV
+        destinationFilters: [iOS, macCatalyst]
       # AppKit for the Mac sidebar (no collapsing, fixed width, no sidebar button), loaded from PlugIns.
+      # XcodeGen's filter is `macOS`; it writes `maccatalyst` into the project. `macCatalyst` is ignored,
+      # which embeds an empty bundle in the iOS archive and App Store Connect rejects the upload.
       - target: ZelefinMacBridge
-        platformFilter: macCatalyst
+        platformFilter: macOS
         embed: true
         copy:
           destination: plugins

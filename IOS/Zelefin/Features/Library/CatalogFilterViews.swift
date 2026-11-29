@@ -258,7 +258,9 @@ extension View {
         } else {
             navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                #if !os(tvOS)
                 .toolbarColorScheme(.dark, for: .navigationBar)
+                #endif
                 .toolbar {
                     if Trailing.self != EmptyView.self {
                         ToolbarItem(placement: .primaryAction) {
@@ -295,11 +297,15 @@ extension View {
 extension ToolbarContent {
     @ToolbarContentBuilder
     func catalogToolbarHidesSystemBackground() -> some ToolbarContent {
+        #if !os(tvOS)
         if #available(iOS 26, *) {
             sharedBackgroundVisibility(.hidden)
         } else {
             self
         }
+        #else
+        self
+        #endif
     }
 }
 
@@ -333,12 +339,18 @@ struct CatalogFilterSheet: View {
                 choiceLink("Audio Languages", choices: options.languages, selected: $query.audioLanguages)
                 choiceLink("Subtitle Languages", choices: options.languages, selected: $query.subtitleLanguages)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            #if os(tvOS)
+            .listStyle(.plain)
+            #else
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
+            #endif
             .background(Color.zelefinPage.ignoresSafeArea())
             .navigationTitle(AppLanguage.string("settings.filters", default: "Filters"))
             .navigationBarTitleDisplayMode(.inline)
+            #if !os(tvOS)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.string("common.clear", default: "Clear")) { query.clearFilters() }
@@ -473,7 +485,9 @@ struct CatalogChoiceList: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        #if !os(tvOS)
+        .zelefinHiddenScrollBackground()
+        #endif
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -528,12 +542,18 @@ struct CatalogSortSheet: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            #if os(tvOS)
+            .listStyle(.plain)
+            #else
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
+            #endif
             .background(Color.zelefinPage.ignoresSafeArea())
             .navigationTitle(AppLanguage.string("settings.sort", default: "Sort"))
             .navigationBarTitleDisplayMode(.inline)
+            #if !os(tvOS)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }

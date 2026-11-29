@@ -1,4 +1,6 @@
+#if !os(tvOS)
 import PhotosUI
+#endif
 import SwiftUI
 
 struct ActivityLogView: View {
@@ -23,7 +25,7 @@ struct ActivityLogView: View {
                     }
                     .zelefinRowBackground()
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
             } else {
                 List {
                     if let errorMessage {
@@ -43,7 +45,7 @@ struct ActivityLogView: View {
                     }
                     .zelefinRowBackground()
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
                 .refreshable { await load(showProgress: false) }
             }
         }
@@ -121,7 +123,7 @@ struct ServerBackupsView: View {
                     }
                     .zelefinRowBackground()
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
                 .refreshable { await load(showProgress: false) }
             }
         }
@@ -191,7 +193,9 @@ struct ServerBrandingView: View {
     @State private var isLoading = true
     @State private var isSaving = false
     @State private var errorMessage: String?
+    #if !os(tvOS)
     @State private var pickerItem: PhotosPickerItem?
+    #endif
 
     var body: some View {
         Form {
@@ -235,7 +239,9 @@ struct ServerBrandingView: View {
 
             if canEdit {
                 Section {
+                    #if !os(tvOS)
                     PhotosPicker("Upload Splashscreen", selection: $pickerItem, matching: .images)
+                    #endif
                     Button(AppLanguage.string("ui.remove_custom_splashscreen", default: "Remove Custom Splashscreen"), role: .destructive) {
                         Task { await deleteSplash() }
                     }
@@ -255,10 +261,12 @@ struct ServerBrandingView: View {
         }
         .zelefinSettingsChrome(title: AppLanguage.string("settings.branding", default: "Branding"))
         .task { await load() }
+        #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await upload(item) }
         }
+        #endif
     }
 
     private var serverLabel: String {
@@ -297,6 +305,7 @@ struct ServerBrandingView: View {
         }
     }
 
+    #if !os(tvOS)
     private func upload(_ item: PhotosPickerItem) async {
         pickerItem = nil
         guard let data = try? await item.loadTransferable(type: Data.self) else {
@@ -310,6 +319,7 @@ struct ServerBrandingView: View {
             errorMessage = error.localizedDescription
         }
     }
+    #endif
 
     private func deleteSplash() async {
         do {

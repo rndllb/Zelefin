@@ -51,7 +51,7 @@ enum ZelefinError: LocalizedError, Sendable {
         case .quickConnectExpired:
             "This Quick Connect code expired. Try again."
         case .quickConnectUnavailable:
-            "Jellyfin did not return a Quick Connect code."
+            "The server did not return a Quick Connect code."
         case .siloNativeAddress:
             "This is Silo's main address. Sign in with your Silo username and password, or use Quick Connect on Silo's Jellyfin-compatible address."
         case let .server(message), let .keychain(message):

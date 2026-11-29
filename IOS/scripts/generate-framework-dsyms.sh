@@ -1,8 +1,9 @@
 #!/bin/sh
-# Aether's FFmpeg xcframeworks are stripped and ship without dSYMs. Apple still
-# wants a dSYM UUID match on TestFlight upload. dsymutil writes that UUID even
-# without DWARF. ZelefinMPV's xcframework normally carries real dSYMs (see
-# build-mpv.sh), which Xcode copies in first; this only fills the gap.
+# Aether's FFmpeg xcframeworks and Google's Cast SDK are stripped and ship
+# without dSYMs. Apple still wants a dSYM UUID match on TestFlight upload.
+# dsymutil writes that UUID even without DWARF. ZelefinMPV's xcframework
+# normally carries real dSYMs (see build-mpv.sh), which Xcode copies in first;
+# this only fills the gap.
 set -euo pipefail
 
 case "${DEBUG_INFORMATION_FORMAT:-}" in
@@ -23,7 +24,7 @@ uuids() {
 
 collect() {
   if [ -d "$1" ]; then
-    find "$1" -maxdepth 5 \( -name 'AetherLib*.framework' -o -name 'ZelefinMPV.framework' \) 2>/dev/null
+    find "$1" -maxdepth 5 \( -name 'AetherLib*.framework' -o -name 'ZelefinMPV.framework' -o -name 'GoogleCast.framework' \) 2>/dev/null
   fi
 }
 

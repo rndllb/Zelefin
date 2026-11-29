@@ -146,7 +146,7 @@ struct LiveTVView: View {
                     )
                 )
             } else {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     LazyVGrid(columns: PosterGridLayout.squareColumns(for: sidebarLayout), spacing: 22) {
                         ForEach(rows) { channel in
                             LiveTVChannelCard(
@@ -187,12 +187,14 @@ struct LiveTVView: View {
                             artwork: session.liveTVLibrary
                         )
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                        #if !os(tvOS)
                         .listRowSeparator(.hidden)
+                        #endif
                         .listRowBackground(Color.black)
                     }
                 }
                 .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .zelefinHiddenScrollBackground()
             }
         }
     }
@@ -260,7 +262,7 @@ struct LiveTVView: View {
                     Text(AppLanguage.string("ui.saved_recordings_from_this_server_will_sho", default: "Saved recordings from this server will show up here."))
                 }
             } else {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     LazyVGrid(columns: PosterGridLayout.landscapeColumns(for: sidebarLayout), spacing: 20) {
                         ForEach(recordings) { recording in
                             recordingCard(recording)
@@ -290,7 +292,7 @@ struct LiveTVView: View {
                     showsOverflowIcon: false
                 )
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             LiveTVCoverOverflowButton(
                 item: recording.item,
@@ -409,7 +411,9 @@ private extension View {
                 .zelefinScrollEdgeBlur()
         } else {
             self
+                #if !os(tvOS)
                 .toolbar(.hidden, for: .navigationBar)
+                #endif
                 .overlay(alignment: .top) {
                     FloatingPageHeader(
                         title: RootPageChrome.showsTitle ? AppLanguage.string("tab.live_tv", default: "Live TV") : "",
@@ -463,7 +467,7 @@ private struct LiveTVChipRow: View {
                         .padding(.vertical, placement == .header ? 6 : 8)
                         .background(selected ? Color.white : Color.white.opacity(0.12), in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
             }
         }
     }
@@ -500,12 +504,14 @@ private struct LiveTVFilterSheet: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
             .background(Color.zelefinPage.ignoresSafeArea())
             .navigationTitle(AppLanguage.string("settings.filters", default: "Filters"))
             .navigationBarTitleDisplayMode(.inline)
+            #if !os(tvOS)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.string("common.clear", default: "Clear")) { selection.removeAll() }
@@ -566,7 +572,7 @@ private struct LiveTVNowRow: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .navigationLinkIndicatorVisibility(.hidden)
     }
 
@@ -642,7 +648,7 @@ private struct LiveTVChannelCard: View {
                         .padding(8)
                 }
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .accessibilityLabel("Watch \(channel.lineupTitle)")
             .overlay(alignment: .bottomTrailing) {
                 LiveTVCoverOverflowButton(
@@ -1019,7 +1025,7 @@ private struct LiveTVGuideCanvasRow: View {
             .frame(width: channelWidth, height: rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .accessibilityLabel(row.channel.name)
         .accessibilityHint(AppLanguage.string("ui.shows_this_channel", default: "Shows this channel"))
     }
@@ -1219,7 +1225,7 @@ private struct LiveTVCoverOverflowButton: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .accessibilityLabel(AppLanguage.string("common.more", default: "More"))
     }
 }
@@ -1248,7 +1254,7 @@ struct LiveTVProgramDetailView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             GeometryReader { geo in
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 0) {
                         hero(
                             width: geo.size.width,
@@ -1302,7 +1308,7 @@ struct LiveTVProgramDetailView: View {
                     .frame(width: ZelefinPillMetrics.height, height: ZelefinPillMetrics.height)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .zelefinLiquidGlassCircle()
             .accessibilityLabel(AppLanguage.string("common.more", default: "More"))
         }
@@ -1429,7 +1435,7 @@ struct LiveTVProgramDetailView: View {
             .frame(width: PlayButtonLayout.minWidth, height: PlayButtonLayout.height)
             .background(Color.white, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .disabled(isWorking)
         .accessibilityLabel(AppLanguage.string("ui.watch_live", default: "Watch Live"))
         .accessibilityValue(program.remainingLabel(at: now) ?? "")
@@ -1474,7 +1480,7 @@ struct LiveTVProgramDetailView: View {
                             .padding(.vertical, 4)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                     .accessibilityLabel(AppLanguage.string("detail.more_information", default: "More information"))
                 }
             }

@@ -69,7 +69,7 @@ struct CatalogBrowseView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ZStack {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     if isLoading && items.isEmpty {
                         PageLoadingIndicator()
                     } else if items.isEmpty {
@@ -104,11 +104,11 @@ struct CatalogBrowseView: View {
                                             )
                                         }
                                     }
-                                    .buttonStyle(.plain)
+                                    .zelefinPosterButton()
                                     .id(item.id)
                                 }
                             }
-                            .padding(16)
+                            .padding(PosterGridLayout.horizontalInset)
                             .padding(.bottom, 32)
                             .padding(.trailing, 14)
                         }
@@ -126,9 +126,13 @@ struct CatalogBrowseView: View {
                 }
             }
         }
+        #if os(tvOS)
+        .focusSection()
+        #else
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()
         .zelefinHeaderScrollVisibility($headerVisible)
+        #endif
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.zelefinPage.ignoresSafeArea())
         .catalogBrowsePageChrome(
@@ -279,7 +283,9 @@ private extension View {
                 .zelefinScrollEdgeBlur()
         } else {
             self
+                #if !os(tvOS)
                 .toolbar(.hidden, for: .navigationBar)
+                #endif
                 .overlay(alignment: .top) {
                     FloatingPageHeader(
                         title: title,

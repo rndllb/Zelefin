@@ -15,7 +15,6 @@
 		0BC2FD5294C1F48F44B80A36 /* PosterPrefetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA52BE5DA482743457932DF /* PosterPrefetcher.swift */; };
 		0C3CDFE4CF394DBEBDFA2616 /* CatalogAlphabetRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40FD29688FD11F0D1DCD0D4D /* CatalogAlphabetRail.swift */; };
 		0C5002643CF0E644FD7F6697 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A644AA5A3EBA09AB7E7D0C4 /* SessionStore.swift */; };
-		37945F9A4DDA430CBB25C053 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F1CF6662424B14B8CBF4C5 /* AppLanguage.swift */; };
 		0C9BA7440AD7C0585B83679A /* IntroSkipperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000E30102DA9E9615FC4E396 /* IntroSkipperClient.swift */; };
 		0DF3A11C372D63C15F3DDBB8 /* DirectPlayPictureInPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E48B4EBA9121569599709D87 /* DirectPlayPictureInPicture.swift */; };
 		11429EA0816FD8D4E53B377F /* LoginChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66513F2821AF62BDE2DAD9E8 /* LoginChrome.swift */; };
@@ -59,11 +58,13 @@
 		368249CDB5E7391BD22CB2A8 /* RequestService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6AECF8B8BA4971E18182DA1 /* RequestService.swift */; };
 		3773EECCEFC17EF8A14D8018 /* ZelefinActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0D40A52BC9F73D0060D5B /* ZelefinActivityAttributes.swift */; };
 		379392884A2241CF982337CB /* TitleDirectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50273BA4DBD84FAD963B04E6 /* TitleDirectors.swift */; };
+		37945F9A4DDA430CBB25C053 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F1CF6662424B14B8CBF4C5 /* AppLanguage.swift */; };
 		37EBE5A03E6C4938BAC46553 /* ZelefinLiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B026F21F883449A9BAC7CD08 /* ZelefinLiveActivityController.swift */; };
 		37EDA9533C4933841E7D2961 /* PlaybackSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED05B4032CD2584D621FC60 /* PlaybackSettingsView.swift */; };
 		38C56B82B2094BB5AFEC29D5 /* ReportIssueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F952EADD3640C48DD3901E /* ReportIssueView.swift */; };
 		38F108752DB25265F5ED6563 /* PluginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35520B035EA3BB6DD34F49EE /* PluginTests.swift */; };
 		3B83FD9055C5FC124A00F94B /* ZelefinCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE3CF5DB0C1D55FAA66726B /* ZelefinCompanion.swift */; };
+		3D8FB54EFCC34D54A390D658 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2AC7BB1B365A400E9E121D2D /* Localizable.xcstrings */; };
 		3EEAEA00EE884033BAE2C06E /* CatalogActivityPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E7A919FBC9496AB7C3EACE /* CatalogActivityPresenter.swift */; };
 		3F74FF77D3F4B662F926839A /* ZelefinPluginInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925F536FD5F4690C5DB9CBFF /* ZelefinPluginInstaller.swift */; };
 		3F84C46412246D084F528F93 /* JellyfinLibraryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D7753376297B77BE467E0F6 /* JellyfinLibraryClient.swift */; };
@@ -73,16 +74,18 @@
 		427C8E2229091A2B74EB3F80 /* CatalogBrowseQueryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6AE0DFA9F0CAC8044E53969 /* CatalogBrowseQueryTests.swift */; };
 		4388C610E2EE7598B587DF66 /* ReviewDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97290F76986D28099B47DB7D /* ReviewDemo.swift */; };
 		449A41989B7352DB77F72C8D /* SiloWhoIsWatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A800F38D20864B69E7F6E437 /* SiloWhoIsWatchingView.swift */; };
-		44EC15E52C6E1005E632A1A8 /* ZelefinMacBridge.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		44EC15E52C6E1005E632A1A8 /* ZelefinMacBridge.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */; platformFilter = maccatalyst; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		45C113C7E80AD1EE7CDFD344 /* MediaItemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD5FA036EDA5443231414E95 /* MediaItemTests.swift */; };
 		46A8D54BCC4349E99B84B645 /* RemoteSessionActivityPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F4B68DF5ADA4A0780181229 /* RemoteSessionActivityPresenter.swift */; };
 		4899D23EAB8A27AEE668841B /* AccentPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5B1B86F1D678D0BFFD0BB70 /* AccentPreferencesTests.swift */; };
+		4CA2EFDD2B2C408DBFA44811 /* DeviceVolume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F0DDB6E6C014AE7B868F4C6 /* DeviceVolume.swift */; };
 		4CA57B1DB2BEF0DAB03C84B6 /* TickClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52F6473A39AADF9EEFBB2882 /* TickClock.swift */; };
 		4D583872B3D7FCCFA2DBF73C /* JellyfinNetworking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43F0D65A6D583984F8331A9 /* JellyfinNetworking.swift */; };
 		4E9B7CD92136DF4B59B95F92 /* DownloadStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A077A0AE130EDEAD8D9D02A /* DownloadStoreTests.swift */; };
 		503C97936DF8062566C8FC98 /* DownloadLiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33439670B424A263534AACE /* DownloadLiveActivityController.swift */; };
 		5173C9B0B377A1153E1A8CC3 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B2DE224480E8D4210A2A50 /* SearchView.swift */; };
 		518C308A2C18401C87006980 /* TitleDirectorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6F44FF012C043D4911D9E29 /* TitleDirectorsTests.swift */; };
+		52ACA832B9BE4362AA11EA1B /* RandomDiceIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDDDD14B244A8AA06C0ADB /* RandomDiceIcon.swift */; };
 		54AF0E8D3E2443F2A3B0A474 /* ServerInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 277151B3451C4B61B1E02DE4 /* ServerInfoView.swift */; };
 		54DEAA55E683483F97AEA035 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457E9B144A6EBE782C3BFB5D /* RootView.swift */; };
 		5736122BD6FE252B19C76614 /* PlaybackStatsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031C51CE3CBE5E9195D22124 /* PlaybackStatsOverlay.swift */; };
@@ -140,7 +143,6 @@
 		97503FF179D34A21C7BB0E92 /* PlaybackPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B3C526F91B213FA4BDF40F /* PlaybackPipeline.swift */; };
 		97B8F81628DEF389E9B325D4 /* HomeNetworkPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32456D877338D465BE10367 /* HomeNetworkPreferences.swift */; };
 		97BB98EFF92061C0BB557483 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 24922459DACD88790DC64D2F /* Assets.xcassets */; };
-		3D8FB54EFCC34D54A390D658 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2AC7BB1B365A400E9E121D2D /* Localizable.xcstrings */; };
 		99855C551BBFE4E9718618EA /* SkipSegment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01253E1D158D0BBE9905263D /* SkipSegment.swift */; };
 		9B82F2C9D642ACEE20019B45 /* HTTPRangeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AB477E9A74428231ECD810 /* HTTPRangeSupport.swift */; };
 		9BC0F9E1AB767A2654E25A16 /* SubtitleAppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3493D83E9672742BA1931CEA /* SubtitleAppearanceSettingsView.swift */; };
@@ -218,13 +220,11 @@
 		DB057223116A7E84F8C91524 /* JellyfinUserAdminClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949B73625DCE33CFA6AB9D8A /* JellyfinUserAdminClient.swift */; };
 		DB541D3D8049970601FC31CE /* ArtworkURLBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6793B2714E2FA4DBFD1DA6D0 /* ArtworkURLBuilder.swift */; };
 		DCB467739116D1FCDB5CF451 /* GenreIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECC0387B00061EDAF654B8AA /* GenreIcon.swift */; };
-		52ACA832B9BE4362AA11EA1B /* RandomDiceIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFDDDD14B244A8AA06C0ADB /* RandomDiceIcon.swift */; };
 		DD383B2EC20A0FD7E562E8A7 /* AdminToolsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCF8B7BCF68D1C4E89B760B /* AdminToolsViews.swift */; };
 		DE1345523F50ED11FCC1DE02 /* SiloAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B88A6E254CEFE5DADAB32016 /* SiloAlerts.swift */; };
-		DE85912DF61A4947D523AACA /* ZelefinMPV in Frameworks */ = {isa = PBXBuildFile; productRef = D2A70FDF908CFBA97E5CCFAC /* ZelefinMPV */; };
+		DE85912DF61A4947D523AACA /* ZelefinMPV in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, maccatalyst, ); productRef = D2A70FDF908CFBA97E5CCFAC /* ZelefinMPV */; };
 		DFD81B1A6726AF18A3E22C91 /* QuickConnectClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D969926D1B2C56A73A41E141 /* QuickConnectClient.swift */; };
 		E1005FEE34226DC0B1A13257 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C120BBA9446D6A5300B71FC /* SwiftUI.framework */; };
-		4CA2EFDD2B2C408DBFA44811 /* DeviceVolume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F0DDB6E6C014AE7B868F4C6 /* DeviceVolume.swift */; };
 		E1A62E187B9249648BFD1064 /* PlayerGestureOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8B8A975B73C4514AD764593 /* PlayerGestureOverlay.swift */; };
 		E3BD8FD1D84EE88C392E20D5 /* TitleAboutRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05E27EF97B5903A36F10AF18 /* TitleAboutRow.swift */; };
 		E4BF757DA701C6AD91C49F7A /* SeerrRequestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8976E4C707E0FA34E637C1 /* SeerrRequestView.swift */; };
@@ -328,7 +328,6 @@
 		2270D3618FBCD955D4102210 /* PosterQualityBadgeStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterQualityBadgeStack.swift; sourceTree = "<group>"; };
 		240AC305E90CA212A9D276DC /* ItemAdminSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemAdminSheets.swift; sourceTree = "<group>"; };
 		24922459DACD88790DC64D2F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		2AC7BB1B365A400E9E121D2D /* Localizable.xcstrings */ = {isa = PBXFileReference; explicitFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		24D87D81908990EEF26062A2 /* DirectPlayEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectPlayEngine.swift; sourceTree = "<group>"; };
 		2532A7E400B9EC5A2653B6B5 /* DeepLinkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkStore.swift; sourceTree = "<group>"; };
 		26A0F0BC2B6143BF95DE4077 /* QuickConnectAuthorizeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickConnectAuthorizeView.swift; sourceTree = "<group>"; };
@@ -337,6 +336,7 @@
 		27B0F5F5F9BC0E850AB5F18F /* DownloadLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadLiveActivityWidget.swift; sourceTree = "<group>"; };
 		28D1FE8B38197504B3EBED4E /* PlayerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerModel.swift; sourceTree = "<group>"; };
 		29144354A4EA02C6C4158EDD /* EmbyAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbyAlerts.swift; sourceTree = "<group>"; };
+		2AC7BB1B365A400E9E121D2D /* Localizable.xcstrings */ = {isa = PBXFileReference; explicitFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		2AFAB17F8439301AE64CF160 /* LiveTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTVTests.swift; sourceTree = "<group>"; };
 		2C95AA55AA39DDAC21F8C150 /* PlaybackReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReporter.swift; sourceTree = "<group>"; };
 		2E245B21B821E5525D4B7472 /* SecretStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretStore.swift; sourceTree = "<group>"; };
@@ -361,6 +361,7 @@
 		3D7753376297B77BE467E0F6 /* JellyfinLibraryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinLibraryClient.swift; sourceTree = "<group>"; };
 		3E02F2F27D62E7BEC36C8902 /* CatalogSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogSnapshotStore.swift; sourceTree = "<group>"; };
 		3E9D5E09141CD901B301C43D /* EmbyAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbyAPI.swift; sourceTree = "<group>"; };
+		3F0DDB6E6C014AE7B868F4C6 /* DeviceVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVolume.swift; sourceTree = "<group>"; };
 		3F106C6492A4DC94C84E4680 /* ScheduledTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledTask.swift; sourceTree = "<group>"; };
 		3FD723FEAF5DE24252DABD24 /* SearchHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryStore.swift; sourceTree = "<group>"; };
 		40FD29688FD11F0D1DCD0D4D /* CatalogAlphabetRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogAlphabetRail.swift; sourceTree = "<group>"; };
@@ -397,7 +398,6 @@
 		588C3768A47277533F2791F9 /* ZelefinDownloadsWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZelefinDownloadsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		59F884A7648F2BD963956E67 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		5A644AA5A3EBA09AB7E7D0C4 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
-		B3F1CF6662424B14B8CBF4C5 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		5AE8EFC401D03997CC27265A /* NotificationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
 		5BF1D880FC511E84A138A487 /* AccessGatewaySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessGatewaySection.swift; sourceTree = "<group>"; };
 		5C091BA2331F8DC32D4AABD5 /* ReviewDemoLibraryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDemoLibraryClient.swift; sourceTree = "<group>"; };
@@ -489,6 +489,7 @@
 		B026F21F883449A9BAC7CD08 /* ZelefinLiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZelefinLiveActivityController.swift; sourceTree = "<group>"; };
 		B04FDA5715EFC42BDC77D688 /* SeerrClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeerrClient.swift; sourceTree = "<group>"; };
 		B29F91537847B0D98D0267CC /* BackgroundDownloadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundDownloadService.swift; sourceTree = "<group>"; };
+		B3F1CF6662424B14B8CBF4C5 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		B437B449F0CB9C0A46B3B9DC /* SubtitleAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleAppearance.swift; sourceTree = "<group>"; };
 		B46842F4BE5C58220DF85053 /* PlaybackTimeFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackTimeFormatting.swift; sourceTree = "<group>"; };
 		B527BDF97C7802EF6F72F18D /* JellyfinCatalogExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinCatalogExtras.swift; sourceTree = "<group>"; };
@@ -511,10 +512,10 @@
 		CAED4C9AFE0CF63BDE79CBDD /* ReviewDemoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDemoTests.swift; sourceTree = "<group>"; };
 		CC871E63DDA59BBE140DE050 /* AVDeviceProfileFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVDeviceProfileFactory.swift; sourceTree = "<group>"; };
 		CFD5E72CCAC84E608CAEA65B /* RemoteSessionsLiveActivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSessionsLiveActivityMonitor.swift; sourceTree = "<group>"; };
+		CFFDDDD14B244A8AA06C0ADB /* RandomDiceIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RandomDiceIcon.swift; sourceTree = "<group>"; };
 		D204E3F3B4FC350AB9235C93 /* ZelefinLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZelefinLog.swift; sourceTree = "<group>"; };
 		D6AE0DFA9F0CAC8044E53969 /* CatalogBrowseQueryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowseQueryTests.swift; sourceTree = "<group>"; };
 		D8B4845126B9041B9EC3DCE0 /* ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDetailView.swift; sourceTree = "<group>"; };
-		3F0DDB6E6C014AE7B868F4C6 /* DeviceVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVolume.swift; sourceTree = "<group>"; };
 		D8B8A975B73C4514AD764593 /* PlayerGestureOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerGestureOverlay.swift; sourceTree = "<group>"; };
 		D969926D1B2C56A73A41E141 /* QuickConnectClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickConnectClient.swift; sourceTree = "<group>"; };
 		D9FBDA36BFE60E688EA23B98 /* LiveTVModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTVModels.swift; sourceTree = "<group>"; };
@@ -534,7 +535,6 @@
 		EA634249D6C166F245B90A45 /* AppleTVChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVChrome.swift; sourceTree = "<group>"; };
 		EB85F0FA17B9A69961414682 /* Zelefin-Mac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Zelefin-Mac.entitlements"; sourceTree = "<group>"; };
 		ECC0387B00061EDAF654B8AA /* GenreIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenreIcon.swift; sourceTree = "<group>"; };
-		CFFDDDD14B244A8AA06C0ADB /* RandomDiceIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RandomDiceIcon.swift; sourceTree = "<group>"; };
 		ED8CF0158CA4E96DCC858822 /* HomeLayoutPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayoutPreferences.swift; sourceTree = "<group>"; };
 		EE8D453A21CE11AA63E4A4EB /* AdaptiveBitrateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveBitrateTests.swift; sourceTree = "<group>"; };
 		F1337D502A25D8AA405B0E8A /* EpisodeCarousel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeCarousel.swift; sourceTree = "<group>"; };
@@ -1525,6 +1525,7 @@
 		};
 		3792152805ACC5ACF8F36842 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilter = maccatalyst;
 			target = BF80ABB62A3FCFBFDDFFCCD2 /* ZelefinMacBridge */;
 			targetProxy = A8D58B8A0AE35037E0532B63 /* PBXContainerItemProxy */;
 		};
@@ -1582,7 +1583,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
@@ -1596,14 +1597,14 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
-				TARGETED_DEVICE_FAMILY = "1,2,6";
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2,3,6";
 				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = "1,2,6";
 			};
 			name = Debug;
@@ -1621,6 +1622,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client.tests;
 				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zelefin.app/Zelefin";
 			};
@@ -1639,6 +1641,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client.tests;
 				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zelefin.app/Zelefin";
 			};
@@ -1708,6 +1711,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Release;
 		};
@@ -1738,7 +1742,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
@@ -1752,14 +1756,14 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
-				TARGETED_DEVICE_FAMILY = "1,2,6";
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2,3,6";
 				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = "1,2,6";
 			};
 			name = Release;
@@ -1835,6 +1839,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
 		};

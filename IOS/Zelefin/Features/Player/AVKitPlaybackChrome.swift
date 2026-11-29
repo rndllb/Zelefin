@@ -167,7 +167,9 @@ struct AVKitPlaybackChrome: View {
                 }
             }
         }
+        #if !os(tvOS)
         .background { if keyboardEnabled { keyboardControls } }
+        #endif
         .animation(.easeInOut(duration: 0.2), value: keyHint)
         .task(id: keyHintGeneration) {
             guard keyHint != nil else { return }
@@ -425,7 +427,9 @@ struct AVKitPlaybackChrome: View {
     }
 
     private func skip(by interval: TimeInterval) {
+        #if !os(tvOS)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
         model.skip(by: interval)
         revealControls()
     }
@@ -468,6 +472,7 @@ struct AVKitPlaybackChrome: View {
         hideGeneration += 1
     }
 
+    #if !os(tvOS)
     // MARK: Keyboard
 
     /// Mac (and iPad keyboard) controls, laid out like other players': Space or K plays and
@@ -587,6 +592,7 @@ struct AVKitPlaybackChrome: View {
         keyHint = text
         keyHintGeneration += 1
     }
+    #endif
 
     private func hideControlsIfPlaying() async {
         guard PlaybackChromeIdlePolicy.shouldHide(
@@ -613,6 +619,7 @@ struct AVKitPlaybackChrome: View {
     }
 }
 
+#if !os(tvOS)
 /// The player's arrow keys. UIKit gives arrows to focus and scrolling before any shortcut, so
 /// SwiftUI's `keyboardShortcut` never sees them; a key command that asks for priority does. It
 /// works from the first responder, so this view takes it while the player is on screen.
@@ -670,6 +677,7 @@ private final class ArrowKeyView: UIView {
         }
     }
 }
+#endif
 
 /// Isolated from the clock so the settings panel isn't rebuilt (and scrolled back) every tick.
 private enum AVKitPlaybackSettingsPage: Equatable {
@@ -728,7 +736,7 @@ private struct AVKitPlaybackSettingsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider().overlay(Color.white.opacity(0.12))
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(spacing: 0) {
                     switch page {
                     case .root: rootRows
@@ -1113,7 +1121,7 @@ private struct AVKitPlaybackSettingsPanel: View {
                 .padding(.vertical, 10)
                 .background(Color.white.opacity(0.12), in: Capsule())
             }
-            Slider(
+            ZelefinSlider(
                 value: Binding(
                     get: { syncSeconds },
                     set: {
@@ -1121,7 +1129,7 @@ private struct AVKitPlaybackSettingsPanel: View {
                         model.applySubtitleAppearance()
                     }
                 ),
-                in: SubtitleAppearance.syncRange,
+                range: SubtitleAppearance.syncRange,
                 step: SubtitleAppearance.syncStep
             )
             .tint(.white)
@@ -1389,6 +1397,7 @@ private struct AVKitScrubber: View {
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
+            #if !os(tvOS)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($isDragging) { _, state, _ in
@@ -1407,6 +1416,7 @@ private struct AVKitScrubber: View {
                         onEditingChanged(false, time)
                     }
             )
+            #endif
             .animation(.easeInOut(duration: 0.12), value: isDragging)
             .accessibilityLabel(AppLanguage.string("player.timeline", default: "Timeline"))
             .accessibilityValue(PlaybackTimeFormatting.elapsed(shown))
@@ -1417,7 +1427,7 @@ private struct AVKitScrubber: View {
 private extension View {
     @ViewBuilder
     func avkitGlassCircle() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(.clear.interactive(), in: Circle())
         } else {
             self
@@ -1431,7 +1441,7 @@ private extension View {
 
     @ViewBuilder
     func avkitGlassCapsule() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(.clear.interactive(), in: Capsule(style: .continuous))
         } else {
             avkitMaterialCapsule()
@@ -1441,7 +1451,7 @@ private extension View {
     /// Timeline is dragged, not pressed — skip the interactive press bounce.
     @ViewBuilder
     func avkitGlassBar() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(.clear, in: Capsule(style: .continuous))
         } else {
             avkitMaterialCapsule()
@@ -1459,7 +1469,7 @@ private extension View {
 
     @ViewBuilder
     func avkitSettingsCard() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         } else {
             self

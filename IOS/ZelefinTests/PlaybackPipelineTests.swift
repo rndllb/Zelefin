@@ -1021,6 +1021,21 @@ final class MPVTrackMatchTests: XCTestCase {
         XCTAssertEqual(MPVTrackMatch.track(for: 2, language: "eng", in: tracks, kind: .audio)?.id, 2)
     }
 
+    func testSidecarSubtitleShiftsServerIndicesWithoutShiftingTheAudioPick() {
+        // Server: 0 external .srt, 1 video, 2 German, 3 English. File: 0 video, 1 German, 2 English.
+        let tracks = [
+            track(1, .audio, index: 1, language: "ger"),
+            track(2, .audio, index: 2, language: "eng"),
+        ]
+        let embedded = [1, 2, 3]
+        XCTAssertEqual(
+            MPVTrackMatch.track(for: 2, language: "ger", in: tracks, kind: .audio, embeddedStreamIndices: embedded)?.id,
+            1
+        )
+        XCTAssertEqual(MPVTrackMatch.serverIndex(forFileStream: 2, embeddedStreamIndices: embedded), 3)
+        XCTAssertEqual(MPVTrackMatch.serverIndex(forFileStream: 2, embeddedStreamIndices: []), 2)
+    }
+
     func testLanguageIsTheFallbackForAServerStream() {
         let tracks = [track(1, .audio, index: 0, language: "jpn"), track(1, .subtitle, index: nil, language: "ger", external: true)]
         XCTAssertEqual(MPVTrackMatch.track(for: 13, language: "jpn", in: tracks, kind: .audio)?.id, 1)

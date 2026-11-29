@@ -87,11 +87,20 @@ struct NotificationSettingsView: View {
         .zelefinRowBackground()
     }
 
+    private var canUseNotificationAuthorization: Bool {
+        if authorization == .authorized || authorization == .provisional { return true }
+        #if os(tvOS)
+        return false
+        #else
+        return authorization == .ephemeral
+        #endif
+    }
+
     /// Only administrators can ask the plugin to push; it rejects test alerts from other users.
     private var canSendTest: Bool {
         isEnabled
             && session.isAdministrator
-            && (authorization == .authorized || authorization == .provisional || authorization == .ephemeral)
+            && canUseNotificationAuthorization
     }
 
     private func sendTestAlert() async {
@@ -215,6 +224,10 @@ private struct AlertSuppressionSections: View {
         Section {
             Toggle(AppLanguage.string("ui.quiet_hours", default: "Quiet Hours"), isOn: $quietHoursEnabled)
             if quietHoursEnabled {
+                #if os(tvOS)
+                quietHourStep("Start", LibraryAlertSettings.quietHoursStartBinding)
+                quietHourStep("End", LibraryAlertSettings.quietHoursEndBinding)
+                #else
                 DatePicker(
                     "Start",
                     selection: LibraryAlertSettings.quietHoursStartBinding,
@@ -225,6 +238,7 @@ private struct AlertSuppressionSections: View {
                     selection: LibraryAlertSettings.quietHoursEndBinding,
                     displayedComponents: .hourAndMinute
                 )
+                #endif
             }
         } header: {
             Text(AppLanguage.string("ui.quiet_hours", default: "Quiet Hours"))
@@ -233,6 +247,27 @@ private struct AlertSuppressionSections: View {
         }
         .zelefinRowBackground()
     }
+
+    #if os(tvOS)
+    private func quietHourStep(_ title: String, _ selection: Binding<Date>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(selection.wrappedValue.formatted(date: .omitted, time: .shortened))
+                .foregroundStyle(.secondary)
+            Button("−30m") { nudge(selection, minutes: -30) }
+            Button("+30m") { nudge(selection, minutes: 30) }
+        }
+    }
+
+    private func nudge(_ selection: Binding<Date>, minutes: Int) {
+        selection.wrappedValue = Calendar.current.date(
+            byAdding: .minute,
+            value: minutes,
+            to: selection.wrappedValue
+        ) ?? selection.wrappedValue
+    }
+    #endif
 }
 
 /// What one server type tells the shared webhook alert screen.
@@ -382,7 +417,11 @@ private struct WebhookAlertSections: View {
                 Text(adminAddress)
                     .font(.footnote.monospaced())
                     .textSelection(.enabled)
-                Button(AppLanguage.string("ui.copy_address", default: "Copy Address")) { UIPasteboard.general.string = adminAddress }
+                Button(AppLanguage.string("ui.copy_address", default: "Copy Address")) {
+                    #if !os(tvOS)
+                    UIPasteboard.general.string = adminAddress
+                    #endif
+                }
             } header: {
                 Text(AppLanguage.string("ui.ask_an_administrator", default: "Ask an Administrator"))
             } footer: {

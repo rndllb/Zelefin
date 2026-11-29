@@ -50,7 +50,7 @@ struct HomeView: View {
                             description: Text(AppLanguage.string("home.rows_hidden_body", default: "Turn rows back on in Interface settings."))
                         )
                     } else {
-                        ScrollView {
+                        ScrollView(showsIndicators: true) {
                             VStack(alignment: .leading, spacing: 28) {
                                 ForEach(homeFeed) { item in
                                     switch item {
@@ -68,20 +68,27 @@ struct HomeView: View {
                                     }
                                 }
                             }
-                            .padding(.top, feedTopPadding)
-                            .padding(.bottom, 32)
-                        }
-                        .refreshable { await session.refreshHome() }
-                        .scrollClipDisabled()
-                        .zelefinScrollEdgeBlur()
-                        .zelefinPinnedBottomEdge()
-                        .zelefinHeaderScrollVisibility($headerVisible)
+                        .padding(.top, feedTopPadding)
+                        .padding(.bottom, 48)
+                    }
+                    #if os(tvOS)
+                    .focusSection()
+                    .scrollClipDisabled(false)
+                    #else
+                    .refreshable { await session.refreshHome() }
+                    .scrollClipDisabled()
+                    .zelefinScrollEdgeBlur()
+                    .zelefinPinnedBottomEdge()
+                    .zelefinHeaderScrollVisibility($headerVisible)
+                    #endif
                     }
                 }
 
+                #if !os(tvOS)
                 FloatingPageHeader(title: AppLanguage.string("tab.home", default: "Home"), isVisible: RootPageChrome.showsTitle ? headerVisible : true)
                     .padding(.top, ScreenInsets.top)
                     .transition(.opacity)
+                #endif
             }
             .onAppear { heroLock.lock(geo.size) }
             .onChange(of: geo.size.width) { heroLock.lock(geo.size) }
@@ -91,14 +98,25 @@ struct HomeView: View {
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if os(tvOS)
+        .focusSection()
+        #else
         .ignoresSafeArea(edges: .top)
         .toolbar(.hidden, for: .navigationBar)
+        #endif
+        #if !os(tvOS)
         .animation(ZelefinMotion.sidebarChrome, value: tabBarPlacement)
+        #endif
     }
 
     private var feedTopPadding: CGFloat {
+        #if os(tvOS)
+        if case .featured = homeFeed.first { return 0 }
+        return 36
+        #else
         if case .featured = homeFeed.first { return 0 }
         return ScreenInsets.top + (RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
+        #endif
     }
 }
 
@@ -115,16 +133,20 @@ struct MediaRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            #if os(tvOS)
+            SectionHeader(title: section.title, showsChevron: false)
+            #else
             if section.showsChevron {
                 NavigationLink {
                     sectionDestination
                 } label: {
                     SectionHeader(title: section.title)
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
             } else {
                 SectionHeader(title: section.title, showsChevron: false)
             }
+            #endif
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: DetailRowLayout.spacing) {
@@ -132,9 +154,22 @@ struct MediaRow: View {
                         queueCard(item, rank: index + 1)
                             .frame(width: cardWidth(for: section.style), alignment: .leading)
                     }
+                    #if os(tvOS)
+                    if section.showsChevron {
+                        NavigationLink {
+                            sectionDestination
+                        } label: {
+                            SeeAllShelfCard(style: section.style, width: cardWidth(for: section.style))
+                        }
+                        .zelefinPosterButton()
+                    }
+                    #endif
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, PosterGridLayout.horizontalInset)
             }
+            #if os(tvOS)
+            .focusSection()
+            #endif
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .presentsPlayerFromRoot($playingItem)
@@ -215,8 +250,9 @@ struct MediaRow: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
+            #if !os(tvOS)
             if let context {
                 PlaybackQueueOverflowButton(
                     item: item,
@@ -226,6 +262,7 @@ struct MediaRow: View {
                 .padding(.trailing, 2)
                 .padding(.bottom, 2)
             }
+            #endif
         }
     }
 
@@ -288,6 +325,35 @@ struct MediaRow: View {
 
 }
 
+#if os(tvOS)
+/// Last card on a shelf. The row title stays plain text so the remote moves through posters.
+private struct SeeAllShelfCard: View {
+    let style: HomeSection.Style
+    let width: CGFloat
+
+    private var height: CGFloat {
+        switch style {
+        case .landscape, .replayLandscape:
+            return (width * 9 / 16).rounded()
+        case .portrait, .ranked, .labeledPortrait:
+            return (width * 1.5).rounded()
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 28, weight: .semibold))
+            Text(AppLanguage.string("home.see_all", default: "See All"))
+                .font(.system(size: 22, weight: .semibold))
+        }
+        .foregroundStyle(.white)
+        .frame(width: width, height: height)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: PosterMetrics.cornerRadius, style: .continuous))
+    }
+}
+#endif
+
 struct SectionGridView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.zelefinSidebarLayout) private var sidebarLayout
@@ -309,7 +375,7 @@ struct SectionGridView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             LazyVGrid(columns: columns, spacing: usesLandscape ? 16 : 20) {
                 ForEach(section.items) { item in
                     NavigationLink {
@@ -331,10 +397,10 @@ struct SectionGridView: View {
                             )
                         }
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
-            .padding(16)
+            .padding(PosterGridLayout.horizontalInset)
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinPushedChrome(title: section.title) { EmptyView() }
@@ -376,7 +442,7 @@ struct ContinueWatchingListView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             LazyVStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                     HStack(spacing: 0) {
@@ -395,7 +461,7 @@ struct ContinueWatchingListView: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
 
                         PlaybackQueueOverflowButton(
                             item: item,
@@ -496,7 +562,7 @@ struct CatalogCardGridView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             LazyVGrid(columns: columns, spacing: 20) {
                 ForEach(section.displayItems) { item in
                     NavigationLink {
@@ -526,10 +592,10 @@ struct CatalogCardGridView: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
-            .padding(16)
+            .padding(PosterGridLayout.horizontalInset)
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinScrollEdgeBlur()
@@ -566,7 +632,7 @@ struct CatalogGridView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ZStack {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     if isLoading {
                         PageLoadingIndicator()
                     } else if items.isEmpty {
@@ -589,11 +655,11 @@ struct CatalogGridView: View {
                                             imageURL: session.library?.primaryURL(for: item)
                                         )
                                     }
-                                    .buttonStyle(.plain)
+                                    .zelefinPosterButton()
                                     .id(item.id)
                                 }
                             }
-                            .padding(16)
+                            .padding(PosterGridLayout.horizontalInset)
                             .padding(.trailing, 14)
                         }
                     }

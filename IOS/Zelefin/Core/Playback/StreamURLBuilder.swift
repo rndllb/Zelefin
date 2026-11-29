@@ -65,6 +65,19 @@ struct StreamURLBuilder: Sendable {
         }
     }
 
+    /// Server stream indices of the streams inside the file itself, in file order. Sidecar subtitles
+    /// take indices of their own (usually the first ones), which shifts every embedded stream.
+    static func embeddedStreamIndices(source: MediaSourceInfo) -> [Int] {
+        (source.mediaStreams ?? [])
+            .filter { !isExternalStream($0) }
+            .compactMap(\.index)
+            .sorted()
+    }
+
+    private static func isExternalStream(_ stream: MediaStream) -> Bool {
+        stream.isExternal == true || stream.isExternalURL == true
+    }
+
     static func subtitleExtension(codec: String?) -> String {
         switch (codec ?? "").lowercased() {
         case "vtt", "webvtt": "vtt"

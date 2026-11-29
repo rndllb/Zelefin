@@ -92,7 +92,7 @@ struct SeerrRequestView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 if current.availability == .available {
@@ -139,9 +139,11 @@ struct SeerrRequestView: View {
         .preferredColorScheme(.dark)
         .navigationTitle(isAwaitingApproval ? AppLanguage.string("ui.review", default: "Review") : AppLanguage.string("ui.request", default: "Request"))
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbarBackground(surfaces.canvas, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 CloseButton { dismiss() }

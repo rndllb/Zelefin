@@ -109,6 +109,7 @@ struct CatalogAlphabetRail: View {
             }
             .frame(width: hitWidth)
             .contentShape(Rectangle())
+            #if !os(tvOS)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { value in
@@ -127,6 +128,7 @@ struct CatalogAlphabetRail: View {
                         selectedLetter = nil
                     }
             )
+            #endif
             .position(x: trailingX, y: contentCenterY)
         }
         .ignoresSafeArea()
@@ -140,7 +142,9 @@ struct CatalogAlphabetRail: View {
         lastReportedLetter = letter
         selectedLetter = letter
         #if canImport(UIKit)
+        #if !os(tvOS)
         UISelectionFeedbackGenerator().selectionChanged()
+        #endif
         #endif
         if let id = CatalogAlphabetIndex.firstItemID(for: letter, in: items) {
             scrollTo(id)

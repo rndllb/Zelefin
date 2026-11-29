@@ -85,13 +85,17 @@ struct LogView: View {
                     Button(AppLanguage.string("ui.report_issue", default: "Report Issue"), systemImage: "exclamationmark.bubble") {
                         showsReportIssue = true
                     }
+                    #if !os(tvOS)
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label(AppLanguage.string("ui.send_log", default: "Send Log"), systemImage: "square.and.arrow.up")
                         }
                     }
+                    #endif
                     Button(AppLanguage.string("ui.copy_log", default: "Copy Log"), systemImage: "doc.on.doc") {
+                        #if !os(tvOS)
                         UIPasteboard.general.string = ZelefinLog.header(session: session) + "\n\n" + ZelefinLog.shared.contents()
+                        #endif
                     }
                     Button(AppLanguage.string("common.refresh", default: "Refresh"), systemImage: "arrow.clockwise", action: reload)
                     Divider()

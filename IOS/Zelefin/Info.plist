@@ -15,7 +15,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>$(MARKETING_VERSION)</string>
+	<string>1.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<string>1</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -40,13 +40,8 @@
 	<string>Zelefin does not use the camera. A video library built into its player can capture from a camera, so iOS asks apps that include it to explain why; Zelefin never turns it on.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_googlecast._tcp</string>
-		<string>_CC1AD845._googlecast._tcp</string>
-	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Zelefin connects to Jellyfin, Seerr, and Ombi servers on your home network, and finds Chromecast devices nearby.</string>
+	<string>Zelefin connects to Jellyfin, Seerr, and Ombi servers on your home network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.</string>
 	<key>NSMicrophoneUsageDescription</key>

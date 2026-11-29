@@ -44,7 +44,7 @@ struct RequestTitleDetailView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     hero(width: geo.size.width, height: heroLock.height(for: geo.size))
 
@@ -275,12 +275,14 @@ struct RequestTitleDetailView: View {
             if let homepage = details?.homepage {
                 Button(AppLanguage.string("ui.official_website", default: "Official Website"), systemImage: "globe") { openURL(homepage) }
             }
+            #if !os(tvOS)
             if let url = tmdbURL {
                 Divider()
                 ShareLink(item: url, subject: Text(current.name)) {
                     Label(AppLanguage.string("common.share", default: "Share"), systemImage: "square.and.arrow.up")
                 }
             }
+            #endif
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.bold))
@@ -424,7 +426,7 @@ private struct RequestOverviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 12) {
                     if let tagline, !tagline.isEmpty {
                         Text(tagline)

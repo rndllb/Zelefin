@@ -119,11 +119,7 @@ struct SubtitleAppearanceSettingsView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            if let step {
-                Slider(value: value, in: range, step: step)
-            } else {
-                Slider(value: value, in: range)
-            }
+            ZelefinSlider(value: value, range: range, step: step)
         }
     }
 }

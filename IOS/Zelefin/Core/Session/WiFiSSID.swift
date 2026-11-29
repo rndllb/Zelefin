@@ -7,7 +7,7 @@ enum WiFiSSID {
     /// Mac Catalyst has no Wi-Fi name API (`NEHotspotNetwork` answers with an error there), so the
     /// Mac recognizes home by the server's subnet alone.
     static func current() async -> String? {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(tvOS)
         nil
         #else
         await HotspotSSID.fetch()
@@ -15,7 +15,7 @@ enum WiFiSSID {
     }
 
     static func requestAccess() async {
-        #if !targetEnvironment(macCatalyst)
+        #if !targetEnvironment(macCatalyst) && !os(tvOS)
         await LocationSSIDAccess.shared.request()
         #endif
     }
@@ -54,11 +54,15 @@ final class LocationSSIDAccess: NSObject, CLLocationManagerDelegate {
 
 enum HotspotSSID {
     static func fetch() async -> String? {
+        #if os(tvOS)
+        nil
+        #else
         await withCheckedContinuation { continuation in
             NEHotspotNetwork.fetchCurrent { network in
                 let name = network?.ssid.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 continuation.resume(returning: name.isEmpty ? nil : name)
             }
         }
+        #endif
     }
 }

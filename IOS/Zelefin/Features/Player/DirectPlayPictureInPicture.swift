@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import CoreMedia
 
@@ -10,6 +11,26 @@ protocol SampleBufferPiPTransport: AnyObject {
     func timeRange() -> CMTimeRange
 }
 
+#if os(tvOS)
+/// Picture in Picture is an iPhone, iPad, and Mac feature. Apple TV has nowhere to put the window.
+@MainActor
+final class DirectPlayPictureInPicture {
+    var onPossibleChange: ((Bool) -> Void)?
+    var onActiveChange: ((Bool) -> Void)?
+    var isSupported: Bool { false }
+    var isActive: Bool { false }
+    var isBlocked: Bool { false }
+    var canStart: Bool { false }
+    var controller: AnyObject? { nil }
+
+    func attach(layer: AVSampleBufferDisplayLayer, transport: any SampleBufferPiPTransport) {}
+    func syncController(forceRecreate: Bool = false) {}
+    func suppressAutomaticStart() {}
+    func toggle() {}
+    func armForBackground() {}
+    func startAutomaticallyIfPossible() {}
+}
+#else
 /// Picture in Picture for an `AVSampleBufferDisplayLayer` (MPV `vo_avfoundation`).
 @MainActor
 final class DirectPlayPictureInPicture: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -245,3 +266,4 @@ final class DirectPlayPictureInPicture: NSObject, AVPictureInPictureControllerDe
         }
     }
 }
+#endif

@@ -108,7 +108,9 @@ struct SearchView: View {
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if !os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
+        #endif
         .ignoresSafeArea(edges: .top)
         .animation(ZelefinMotion.sidebarChrome, value: searchChromeTopInset)
         .animation(ZelefinMotion.sidebarChrome, value: isSidebarVisible)
@@ -165,7 +167,7 @@ struct MacSearchPill: View {
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.45))
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
                 .accessibilityLabel(AppLanguage.string("common.clear", default: "Clear"))
             }
         }
@@ -222,7 +224,11 @@ private struct SearchTabChrome: View {
             if showsTitleRow {
                 HStack(spacing: 12) {
                     Text(AppLanguage.string("search.title", default: "Search"))
+                        #if os(tvOS)
+                        .font(.system(size: 40, weight: .bold))
+                        #else
                         .font(.largeTitle.weight(.bold))
+                        #endif
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -249,6 +255,9 @@ private struct SearchTabChrome: View {
                         prompt: Text(scope.searchPrompt).foregroundStyle(.white.opacity(0.45))
                     )
                     .focused($searchFieldFocused)
+                    #if os(tvOS)
+                    .font(.system(size: 24, weight: .semibold))
+                    #endif
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.webSearch)
@@ -265,7 +274,7 @@ private struct SearchTabChrome: View {
                                 .foregroundStyle(.white.opacity(0.45))
                                 .contentShape(Rectangle().inset(by: -10))
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                         .accessibilityLabel(AppLanguage.string("common.clear", default: "Clear"))
                     }
                 }
@@ -285,7 +294,7 @@ private struct SearchTabChrome: View {
                             .frame(width: 46, height: 46)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                     .zelefinLiquidGlassCircle()
                     .zIndex(1)
                     .accessibilityLabel(AppLanguage.string("search.cancel_search", default: "Cancel search"))
@@ -351,7 +360,7 @@ private struct SearchScopeBar: View {
                         }
                         .contentShape(Capsule(style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
                 .accessibilityAddTraits(scope == option ? .isSelected : [])
             }
         }
@@ -474,7 +483,13 @@ enum SearchScope: String, CaseIterable, Identifiable, Hashable, Sendable {
 
 enum SearchGenreGrid {
     static let spacing: CGFloat = 12
-    static let horizontalInset: CGFloat = 36
+    static var horizontalInset: CGFloat {
+        #if os(tvOS)
+        48
+        #else
+        36
+        #endif
+    }
 
     static func columnCount(gridWidth _: CGFloat, isRegularWidth: Bool, isPortrait: Bool) -> Int {
         if !isRegularWidth { return 3 }
@@ -485,6 +500,9 @@ enum SearchGenreGrid {
     /// Window orientation, not content width — opening the sidebar must not flip 7 columns to 5.
     @MainActor
     static func isWindowPortrait() -> Bool? {
+        #if os(tvOS)
+        return false
+        #else
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         switch scene?.interfaceOrientation {
@@ -495,6 +513,7 @@ enum SearchGenreGrid {
         default:
             return nil
         }
+        #endif
     }
 }
 
@@ -563,7 +582,7 @@ private struct SearchPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: reservedHeaderHeight)
@@ -721,7 +740,7 @@ private struct SearchPage: View {
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             .padding(.horizontal, 16)
@@ -749,7 +768,7 @@ private struct SearchPage: View {
                 } label: {
                     SearchGenreTile(genre: genre, compact: genreColumnCount >= 5)
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
             }
         }
         .padding(.horizontal, SearchGenreGrid.horizontalInset / 2)
@@ -782,7 +801,7 @@ private struct SearchPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             Menu {
                 Button(AppLanguage.string("common.play", default: "Play"), systemImage: "play.fill") {
@@ -814,7 +833,7 @@ private struct SearchPage: View {
                     .frame(width: 32, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -852,7 +871,7 @@ private struct SearchPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -1014,10 +1033,10 @@ struct SeerrRequestRow: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             Button(action: onRequest) { pill }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
                 .disabled(!canRequestNow)
         }
         .padding(.horizontal, 16)

@@ -98,6 +98,31 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
 }
 
 extension AppTab {
+    /// Tabs hidden on Apple TV. The sidebar customization record does not exist there.
+    static let tvHiddenStorageKey = "zelefin.tv-hidden-tabs"
+    static var defaultHiddenRaw: String {
+        hiddenByDefault.map(\.rawValue).sorted().joined(separator: ",")
+    }
+
+    static func isShown(_ tab: AppTab, hiddenRaw: String) -> Bool {
+        guard tab.canHide else { return true }
+        let hidden = Set(hiddenRaw.split(separator: ",").map(String.init))
+        return !hidden.contains(tab.rawValue)
+    }
+
+    static func hiddenRaw(setting tab: AppTab, shown: Bool, current: String) -> String {
+        var hidden = Set(current.split(separator: ",").map(String.init))
+        if shown || !tab.canHide {
+            hidden.remove(tab.rawValue)
+        } else {
+            hidden.insert(tab.rawValue)
+        }
+        return hidden.sorted().joined(separator: ",")
+    }
+}
+
+#if !os(tvOS)
+extension AppTab {
     static func defaultCustomization() -> TabViewCustomization {
         var customization = TabViewCustomization()
         applyHiddenDefaults(to: &customization)
@@ -114,6 +139,7 @@ extension AppTab {
         }
     }
 }
+#endif
 
 /// The dock, Mac sidebar, and Interface settings icon for a library. YouTube and recordings libraries get
 /// their own; the rest share Library's. A library with "Anime" in its name can use one of the anime icons instead.

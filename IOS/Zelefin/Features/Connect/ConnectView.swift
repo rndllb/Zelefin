@@ -23,6 +23,11 @@ struct ConnectView: View {
     @State private var quickConnectCode: String?
     @State private var isStartingQuickConnect = false
     @State private var quickConnectTask: Task<Void, Never>?
+    @State private var quickConnectGeneration = 0
+    #if os(tvOS)
+    @State private var prefersPassword = false
+    @State private var quickConnectAttempt = 0
+    #endif
     @State private var loginDisclaimer: String?
     @State private var splashscreenURL: URL?
     @State private var isPickingProfile = false
@@ -51,17 +56,42 @@ struct ConnectView: View {
                     }
                 )
             } else {
+                #if os(tvOS)
+                tvSignIn
+                #else
                 signInScroll
+                #endif
             }
         }
         .tint(LoginPalette.periwinkle)
         .onAppear {
             if address.isEmpty { address = storedAddress }
             if username.isEmpty { username = storedUsername }
+            #if os(tvOS)
+            if focusedField == nil {
+                focusedField = storedAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .server : .usePassword
+            }
+            #endif
         }
         .onDisappear {
             persistCredentials()
             cancelQuickConnect()
+        }
+        .onChange(of: serverTypeRaw) { _, _ in
+            #if os(tvOS)
+            if serverType == .silo {
+                cancelQuickConnect()
+                if focusedField == .usePassword || focusedField == .useQuickConnect || focusedField == .retryQuickConnect {
+                    focusedField = .username
+                }
+            }
+            #else
+            if serverType != .jellyfin {
+                cancelQuickConnect()
+            }
+            #endif
+            signInError = nil
+            testMessage = nil
         }
         .task(id: address) { await loadBranding() }
         .alert(AppLanguage.string("ui.password_help", default: "Password help"), isPresented: $showsPasswordHelp) {
@@ -72,7 +102,7 @@ struct ConnectView: View {
     }
 
     private var signInScroll: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 0) {
                 brandBlock
                     .padding(.top, horizontalSizeClass == .regular ? 56 : 28)
@@ -145,13 +175,6 @@ struct ConnectView: View {
             )
         }
         .frame(maxWidth: .infinity)
-        .onChange(of: serverTypeRaw) { _, _ in
-            if serverType != .jellyfin {
-                cancelQuickConnect()
-            }
-            signInError = nil
-            testMessage = nil
-        }
     }
 
     private var serverType: SignInServerType {
@@ -226,12 +249,36 @@ struct ConnectView: View {
 
     @ViewBuilder
     private var accessGatewaySection: some View {
+        #if os(tvOS)
+        Button {
+            showsAccessGateway.toggle()
+        } label: {
+            HStack {
+                Text("Advanced: access gateway")
+                Spacer()
+                Image(systemName: showsAccessGateway ? "chevron.up" : "chevron.down")
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
+            .modifier(TVLoginFocus())
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .focused($focusedField, equals: .gatewayToggle)
+        .font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(LoginPalette.captionText)
+        .padding(.top, 8)
+        if showsAccessGateway {
+            accessGatewayFields
+        }
+        #else
         DisclosureGroup("Advanced: access gateway") {
             accessGatewayFields
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(LoginPalette.captionText)
         .padding(.top, 8)
+        #endif
     }
 
     @ViewBuilder
@@ -580,29 +627,43 @@ struct ConnectView: View {
 
     private func startQuickConnect() {
         guard !isUsingQuickConnect, !trimmedAddress.isEmpty else { return }
-        signInError = nil
-        testMessage = nil
-        isStartingQuickConnect = true
-        quickConnectCode = nil
-
         persistCredentials()
         let serverAddress = address
+        let type = serverType
+        quickConnectTask?.cancel()
         quickConnectTask = Task {
-            do {
-                try await session.connectUsingQuickConnect(serverAddress: serverAddress) { code in
-                    quickConnectCode = code
-                }
-            } catch is CancellationError {
-                // Cancelled from this screen.
-            } catch {
-                if !Task.isCancelled {
-                    signInError = error.localizedDescription
-                }
-            }
-            if !Task.isCancelled {
+            await performQuickConnect(serverAddress: serverAddress, serverType: type)
+        }
+    }
+
+    /// One Quick Connect attempt. A newer attempt, or cancel, bumps `quickConnectGeneration`
+    /// so this one cannot clear the code that replaced it.
+    private func performQuickConnect(serverAddress: String, serverType: SignInServerType) async {
+        quickConnectGeneration += 1
+        let generation = quickConnectGeneration
+        isStartingQuickConnect = true
+        quickConnectCode = nil
+        signInError = nil
+        var finished = false
+        defer {
+            if quickConnectGeneration == generation {
                 isStartingQuickConnect = false
-                quickConnectCode = nil
+                if !finished {
+                    quickConnectCode = nil
+                }
             }
+        }
+        do {
+            try await session.connectUsingQuickConnect(serverAddress: serverAddress, serverType: serverType) { code in
+                guard quickConnectGeneration == generation else { return }
+                quickConnectCode = code
+            }
+            finished = true
+        } catch is CancellationError {
+            return
+        } catch {
+            guard quickConnectGeneration == generation, !Task.isCancelled else { return }
+            signInError = error.localizedDescription
         }
     }
 
@@ -633,6 +694,7 @@ struct ConnectView: View {
     }
 
     private func cancelQuickConnect() {
+        quickConnectGeneration += 1
         quickConnectTask?.cancel()
         quickConnectTask = nil
         isStartingQuickConnect = false
@@ -642,6 +704,9 @@ struct ConnectView: View {
 
 private enum ConnectField: Hashable {
     case server, username, password, gatewayID, gatewaySecret
+    #if os(tvOS)
+    case signIn, testConnection, usePassword, useQuickConnect, gatewayToggle, retryQuickConnect
+    #endif
 }
 
 private struct ConnectSignInBackdrop: View, Equatable {
@@ -668,3 +733,627 @@ private struct ConnectSignInBackdrop: View, Equatable {
         .accessibilityHidden(true)
     }
 }
+
+#if os(tvOS)
+extension ConnectView {
+    /// Two columns inside the 16:9 safe area: server on the left, Quick Connect or a password on the right.
+    private var tvSignIn: some View {
+        HStack(alignment: .center, spacing: 56) {
+            tvLeadingColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .focusSection()
+            Rectangle()
+                .fill(LoginPalette.divider)
+                .frame(width: 1, height: 460)
+            tvTrailingColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .focusSection()
+        }
+        .padding(.horizontal, 12)
+        .defaultFocus($focusedField, tvPreferredFocus)
+        .onChange(of: prefersPassword) { _, wantsPassword in
+            let next: ConnectField = wantsPassword ? .username : .usePassword
+            focusedField = next
+            Task { @MainActor in
+                focusedField = next
+            }
+        }
+        .task(id: tvQuickConnectWatch) { await maintainQuickConnect() }
+    }
+
+    private var tvQuickConnectWatch: String {
+        "\(serverTypeRaw)|\(trimmedAddress)|\(prefersPassword)|\(quickConnectAttempt)"
+    }
+
+    private var tvLeadingColumn: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 16) {
+                ConnectBrandMark(size: 84)
+                Text(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(LoginPalette.primaryText)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
+
+            ConnectBackendPicker(selection: serverTypeBinding, tileSize: 76, pinsLeading: true)
+
+            tvServerField
+
+            if let disclaimer = loginDisclaimer, !disclaimer.isEmpty {
+                Text(disclaimer)
+                    .font(.system(size: 16))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            tvAction(
+                isCheckingConnection
+                    ? AppLanguage.string("ui.testing", default: "TESTING…")
+                    : AppLanguage.string("ui.test_connection", default: "TEST CONNECTION"),
+                field: .testConnection,
+                busy: isCheckingConnection,
+                enabled: !trimmedAddress.isEmpty && !isCheckingConnection && !isSigningIn
+            ) {
+                Task { await checkConnection() }
+            }
+            .accessibilityLabel(AppLanguage.string("connect.test_connection", default: "Test server connection"))
+
+            if let testMessage {
+                Text(testMessage)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(testDidSucceed ? LoginPalette.success : LoginPalette.failure)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            accessGatewaySection
+
+            if ReviewDemo.isEnabled {
+                Button {
+                    session.connectReviewDemo()
+                } label: {
+                    Text(AppLanguage.string("connect.try_demo", default: "Try Review Demo"))
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(LoginPalette.periwinkle)
+                        .modifier(TVLoginFocus())
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                .disabled(isSigningIn)
+            }
+        }
+        .frame(maxWidth: 540, alignment: .leading)
+    }
+
+    private var tvTrailingColumn: some View {
+        Group {
+            if serverType == .silo || prefersPassword {
+                tvPasswordCard
+            } else {
+                tvQuickConnectCard
+            }
+        }
+        .frame(maxWidth: 680, alignment: .leading)
+    }
+
+    private var tvQuickConnectCard: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(AppLanguage.format("connect.tv_qc_title", default: "%@ Quick Connect", serverType.title))
+                .font(.system(size: 16, weight: .bold))
+                .tracking(1.4)
+                .foregroundStyle(LoginPalette.captionText)
+
+            if trimmedAddress.isEmpty {
+                Text(AppLanguage.string("connect.enter_server_for_code", default: "Enter the server address to get a Quick Connect code."))
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            } else if let message = signInError, quickConnectCode == nil, !isStartingQuickConnect {
+                Text(message)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(LoginPalette.failure)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+                tvAction(
+                    AppLanguage.string("connect.try_again", default: "Try again"),
+                    field: .retryQuickConnect
+                ) {
+                    signInError = nil
+                    quickConnectAttempt += 1
+                }
+            } else {
+                tvCodeDigits(quickConnectCode)
+                    .frame(maxWidth: .infinity)
+                if quickConnectCode != nil {
+                    Text(AppLanguage.format(
+                        "connect.tv_quick_connect_help",
+                        default: "On a signed-in %@ device, open Quick Connect and enter this code.",
+                        serverType.title
+                    ))
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.white)
+                        Text(AppLanguage.string("connect.waiting_approval", default: "Waiting for approval…"))
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(LoginPalette.captionText)
+                    }
+                } else {
+                    Text(AppLanguage.string("connect.getting_code", default: "Getting a Quick Connect code…"))
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(LoginPalette.secondaryText)
+                }
+            }
+
+            tvAction(
+                AppLanguage.string("connect.use_password", default: "Use username and password"),
+                field: .usePassword
+            ) {
+                prefersPassword = true
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(LoginCardBackground())
+    }
+
+    private var tvPasswordCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(
+                serverType == .silo
+                    ? AppLanguage.string("connect.silo_account", default: "Silo account")
+                    : AppLanguage.string("connect.username_and_password", default: "Username and password")
+            )
+            .font(.system(size: 16, weight: .bold))
+            .tracking(1.4)
+            .foregroundStyle(LoginPalette.captionText)
+
+            if serverType == .silo {
+                Text(AppLanguage.string("connect.silo_help", default: "Enter Silo's address and your Silo sign-in, then pick who's watching."))
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            tvCredentialField(
+                label: serverType == .silo
+                    ? AppLanguage.string("connect.username_or_email_caps", default: "USERNAME OR EMAIL")
+                    : AppLanguage.string("connect.username_caps", default: "USERNAME"),
+                systemImage: "person.fill",
+                text: username,
+                placeholder: serverType == .silo ? "username or you@example.com" : "username",
+                field: .username
+            ) {
+                TVLoginTextInput(
+                    text: $username,
+                    placeholder: serverType == .silo ? "username or you@example.com" : "username",
+                    keyboard: serverType == .silo ? .emailAddress : .default,
+                    contentType: .username,
+                    submit: .next,
+                    onSubmit: { focusedField = .password }
+                )
+            }
+
+            tvCredentialField(
+                label: AppLanguage.string("connect.password_caps", default: "PASSWORD"),
+                systemImage: "lock.fill",
+                text: password,
+                placeholder: AppLanguage.string("connect.password", default: "Password"),
+                secure: true,
+                field: .password,
+                trailing: {
+                    Button {
+                        showsPasswordHelp = true
+                    } label: {
+                        Text(AppLanguage.string("connect.forgot", default: "FORGOT"))
+                            .font(.system(size: 14, weight: .bold))
+                            .tracking(0.8)
+                            .foregroundStyle(LoginPalette.periwinkle)
+                            .modifier(TVLoginFocus())
+                    }
+                    .buttonStyle(TVPlainButtonStyle())
+                    .focusEffectDisabled()
+                }
+            ) {
+                TVLoginTextInput(
+                    text: $password,
+                    placeholder: AppLanguage.string("connect.password", default: "Password"),
+                    isSecure: true,
+                    contentType: .password,
+                    submit: .go,
+                    onSubmit: {
+                        guard canSubmit, !isSigningIn else { return }
+                        Task { await connect() }
+                    }
+                )
+            }
+
+            if let signInError {
+                Text(signInError)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(LoginPalette.failure)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            tvAction(
+                isSigningIn
+                    ? AppLanguage.string("ui.signing_in", default: "SIGNING IN…")
+                    : AppLanguage.string("ui.sign_in", default: "SIGN IN"),
+                field: .signIn,
+                prominent: true,
+                busy: isSigningIn,
+                enabled: canSubmit && !isSigningIn
+            ) {
+                Task { await connect() }
+            }
+            .accessibilityLabel(String(format: AppLanguage.string("connect.sign_in_with", default: "Sign in with %@"), serverType.title))
+
+            if serverType != .silo {
+                tvAction(
+                    AppLanguage.string("connect.use_quick_connect", default: "Use Quick Connect"),
+                    field: .useQuickConnect,
+                    enabled: !isSigningIn
+                ) {
+                    prefersPassword = false
+                }
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(LoginCardBackground())
+    }
+
+    private var tvServerField: some View {
+        tvCredentialField(
+            label: AppLanguage.string("connect.server_url_caps", default: "SERVER URL"),
+            systemImage: "link",
+            text: address,
+            placeholder: "https://media.example.com",
+            field: .server
+        ) {
+            TVLoginTextInput(
+                text: $address,
+                placeholder: "https://media.example.com",
+                keyboard: .URL,
+                contentType: .URL,
+                submit: .continue,
+                onSubmit: {
+                    focusedField = (serverType == .silo || prefersPassword) ? .username : .usePassword
+                }
+            )
+        }
+    }
+
+    private func tvCredentialField<Field: View, Trailing: View>(
+        label: String,
+        systemImage: String,
+        text: String,
+        placeholder: String,
+        secure: Bool = false,
+        field: ConnectField,
+        @ViewBuilder trailing: () -> Trailing,
+        @ViewBuilder content: () -> Field
+    ) -> some View {
+        let shown = text.isEmpty
+            ? placeholder
+            : (secure ? String(repeating: "•", count: text.count) : text)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 13, weight: .bold))
+                    .tracking(1.1)
+                    .foregroundStyle(LoginPalette.captionText)
+                Spacer(minLength: 8)
+                trailing()
+            }
+            ZStack(alignment: .leading) {
+                content()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .focused($focusedField, equals: field)
+                HStack(spacing: 12) {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(focusedField == field ? LoginPalette.primaryText : LoginPalette.iconTint)
+                        .frame(width: 22, height: 22)
+                    Text(shown)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(text.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .allowsHitTesting(false)
+            }
+            .frame(height: 58)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(focusedField == field ? 0.14 : 0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(focusedField == field ? Color.white : LoginPalette.divider, lineWidth: focusedField == field ? 3 : 1)
+            )
+        }
+    }
+
+    private func tvCredentialField<Field: View>(
+        label: String,
+        systemImage: String,
+        text: String,
+        placeholder: String,
+        secure: Bool = false,
+        field: ConnectField,
+        @ViewBuilder content: () -> Field
+    ) -> some View {
+        tvCredentialField(
+            label: label,
+            systemImage: systemImage,
+            text: text,
+            placeholder: placeholder,
+            secure: secure,
+            field: field,
+            trailing: { EmptyView() },
+            content: content
+        )
+    }
+
+    private func tvCodeDigits(_ code: String?) -> some View {
+        let digits = Array((code ?? "").filter(\.isNumber))
+        let shown = digits.count == 6 ? digits : Array(repeating: Character("•"), count: 6)
+        return HStack(spacing: 22) {
+            tvDigitGroup(Array(shown.prefix(3)), dimmed: code == nil)
+            tvDigitGroup(Array(shown.suffix(3)), dimmed: code == nil)
+        }
+        .overlay {
+            if code == nil {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(.white)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            code.map {
+                String(format: AppLanguage.string("connect.qc_code_a11y", default: "Quick Connect code %@"), $0)
+            } ?? AppLanguage.string("connect.getting_code", default: "Getting a Quick Connect code…")
+        )
+    }
+
+    private func tvDigitGroup(_ digits: [Character], dimmed: Bool) -> some View {
+        HStack(spacing: 10) {
+            ForEach(Array(digits.enumerated()), id: \.offset) { _, digit in
+                Text(String(digit))
+                    .font(.system(size: 52, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(LoginPalette.primaryText.opacity(dimmed ? 0 : 1))
+                    .frame(width: 76, height: 100)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(dimmed ? 0.06 : 0.12))
+                    )
+            }
+        }
+    }
+
+    private func tvAction(
+        _ title: String,
+        field: ConnectField,
+        prominent: Bool = false,
+        busy: Bool = false,
+        enabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(prominent ? LoginPalette.actionLabel : Color.white)
+                }
+                Text(title)
+                    .font(.system(size: 22, weight: .bold))
+                    .lineLimit(1)
+            }
+            .modifier(TVFocusedLabel(prominent: prominent))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background {
+                if prominent {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [LoginPalette.lavender, LoginPalette.sky],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                }
+            }
+            .overlay {
+                if !prominent {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.white.opacity(enabled ? 0.55 : 0.2), lineWidth: 1.5)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .modifier(TVLoginFocus())
+            .opacity(enabled ? 1 : 0.42)
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .disabled(!enabled)
+        .focused($focusedField, equals: field)
+    }
+
+    private var tvPreferredFocus: ConnectField {
+        if serverType == .silo || prefersPassword { return .username }
+        if storedAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .server }
+        return .usePassword
+    }
+
+    private func maintainQuickConnect() async {
+        guard serverType != .silo, !prefersPassword else { return }
+        let serverAddress = trimmedAddress
+        guard !serverAddress.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(650))
+        guard !Task.isCancelled else { return }
+        persistCredentials()
+        await performQuickConnect(serverAddress: serverAddress, serverType: serverType)
+    }
+}
+
+/// A text field with no system platter, so its corners are the rounded rectangle around it.
+struct TVLoginTextInput: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder: String
+    var isSecure = false
+    var keyboard: UIKeyboardType = .default
+    var contentType: UITextContentType?
+    var submit: UIReturnKeyType = .next
+    var onSubmit: () -> Void
+
+    func makeUIView(context: Context) -> TVLoginTextField {
+        let field = TVLoginTextField()
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        field.onSubmit = onSubmit
+        return field
+    }
+
+    func updateUIView(_ uiView: TVLoginTextField, context: Context) {
+        if uiView.text != text { uiView.text = text }
+        uiView.isSecureTextEntry = isSecure
+        uiView.keyboardType = keyboard
+        uiView.textContentType = contentType
+        uiView.returnKeyType = submit
+        uiView.textColor = .clear
+        uiView.tintColor = .white
+        uiView.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [
+                .foregroundColor: UIColor.clear,
+                .font: UIFont.systemFont(ofSize: 22, weight: .semibold)
+            ]
+        )
+        context.coordinator.onChange = { text = $0 }
+        context.coordinator.onSubmit = onSubmit
+        uiView.onSubmit = onSubmit
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: TVLoginTextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 280, height: 58)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onChange: { text = $0 }, onSubmit: onSubmit)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var onChange: (String) -> Void
+        var onSubmit: () -> Void
+
+        init(onChange: @escaping (String) -> Void, onSubmit: @escaping () -> Void) {
+            self.onChange = onChange
+            self.onSubmit = onSubmit
+        }
+
+        @objc func changed(_ field: UITextField) {
+            onChange(field.text ?? "")
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            onSubmit()
+            return false
+        }
+    }
+}
+
+/// UITextField whose own background and text rect stay inside the surrounding rounded box.
+final class TVLoginTextField: UITextField {
+    var onSubmit: () -> Void = {}
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        borderStyle = .none
+        backgroundColor = .clear
+        textColor = .white
+        tintColor = .white
+        font = .systemFont(ofSize: 22, weight: .semibold)
+        autocapitalizationType = .none
+        autocorrectionType = .no
+        spellCheckingType = .no
+        textAlignment = .left
+        contentVerticalAlignment = .center
+        setContentHuggingPriority(.defaultLow, for: .horizontal)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    private var isFadingChrome = false
+
+    override func layoutSubviews() {
+        guard !isFadingChrome else { return }
+        isFadingChrome = true
+        defer { isFadingChrome = false }
+        super.layoutSubviews()
+        backgroundColor = .clear
+        layer.backgroundColor = nil
+        fadeSystemChrome(in: self)
+    }
+
+    /// Fade the system platter without hiding views. Hiding them retriggers layout forever.
+    private func fadeSystemChrome(in view: UIView) {
+        for subview in view.subviews {
+            let name = NSStringFromClass(type(of: subview))
+            if name.contains("Specular") || name.contains("Highlight")
+                || name.contains("TextLayout") || name.contains("Canvas")
+                || name.contains("VisualEffect") || name.contains("Backdrop") {
+                if subview.alpha != 0 { subview.alpha = 0 }
+            }
+            fadeSystemChrome(in: subview)
+        }
+    }
+
+    override func textRect(forBounds bounds: CGRect) -> CGRect {
+        centeredLine(in: bounds)
+    }
+
+    override func editingRect(forBounds bounds: CGRect) -> CGRect {
+        centeredLine(in: bounds)
+    }
+
+    override func placeholderRect(forBounds bounds: CGRect) -> CGRect {
+        centeredLine(in: bounds)
+    }
+
+    private func centeredLine(in bounds: CGRect) -> CGRect {
+        let height = ceil(font?.lineHeight ?? 26)
+        let y = bounds.minY + max(0, (bounds.height - height) / 2)
+        let x = bounds.minX + 50
+        return CGRect(x: x, y: y, width: max(0, bounds.width - 66), height: height)
+    }
+}
+
+/// The sign-in button sits on its own gradient, so its label stays navy. Other buttons stay white.
+private struct TVFocusedLabel: ViewModifier {
+    var prominent: Bool
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominent ? LoginPalette.actionLabel : Color.white)
+    }
+}
+#endif

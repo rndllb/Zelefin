@@ -59,6 +59,7 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             if alert.kind == .seerrRequest {
                 RequestLiveActivityBridge.notePush(alertID: alert.id, body: alert.body)
             }
+            #if !os(tvOS)
             let content = UNMutableNotificationContent()
             content.title = alert.title
             content.body = alert.body
@@ -70,6 +71,7 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
                 trigger: nil
             )
             center.add(request)
+            #endif
         }
     }
 
@@ -88,6 +90,9 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        #if os(tvOS)
+        completionHandler([])
+        #else
         let content = notification.request.content
         let info = content.userInfo
         if SessionDisplayMessage.isPush(info)
@@ -110,8 +115,10 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         // Quiet hours / mute-while-open / mute-while-playing hold banners back here.
         let suppress = LibraryAlertSettings.shouldSuppressPresentation(appIsForeground: true)
         completionHandler(suppress ? [] : [.banner, .sound, .list])
+        #endif
     }
 
+    #if !os(tvOS)
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
@@ -133,6 +140,7 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             }
         }
     }
+    #endif
 
     private func remember(_ destination: LibraryAlertDestination?) {
         switch destination {

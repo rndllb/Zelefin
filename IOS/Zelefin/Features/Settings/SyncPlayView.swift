@@ -61,7 +61,7 @@ struct SyncPlayView: View {
             }
             .zelefinRowBackground()
         }
-        .listStyle(.insetGrouped)
+        .zelefinInsetGroupedList()
         .refreshable { await load(showProgress: false) }
         .zelefinSettingsChrome(title: AppLanguage.string("settings.syncplay", default: "SyncPlay"))
         .task { await load() }

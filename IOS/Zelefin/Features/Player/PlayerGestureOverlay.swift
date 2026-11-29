@@ -55,7 +55,9 @@ struct PlayerGestureOverlay: View {
                         .onTapGesture(count: 1) {
                             onToggleControls()
                         }
+                        #if !os(tvOS)
                         .simultaneousGesture(edgePan(kind: .brightness, height: geo.size.height))
+                        #endif
 
                     Color.clear
                         .contentShape(Rectangle())
@@ -65,7 +67,9 @@ struct PlayerGestureOverlay: View {
                         .onTapGesture(count: 1) {
                             onToggleControls()
                         }
+                        #if !os(tvOS)
                         .simultaneousGesture(edgePan(kind: .volume, height: geo.size.height))
+                        #endif
                 }
 
                 if let skipFlash {
@@ -83,10 +87,11 @@ struct PlayerGestureOverlay: View {
         }
     }
 
+    #if !os(tvOS)
     private func edgePan(kind: PanKind, height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
-                #if targetEnvironment(macCatalyst)
+                #if targetEnvironment(macCatalyst) || os(tvOS)
                 if kind == .brightness { return }
                 #endif
                 if controlsVisible, value.startLocation.y > height - bottomChromeHeight {
@@ -100,7 +105,7 @@ struct PlayerGestureOverlay: View {
                     activePan = kind
                     model.refreshDeviceVolume()
                     panStartVolume = DeviceVolume.level
-                    #if !targetEnvironment(macCatalyst)
+                    #if !targetEnvironment(macCatalyst) && !os(tvOS)
                     panStartBrightness = UIScreen.main.brightness
                     #endif
                 }
@@ -108,7 +113,7 @@ struct PlayerGestureOverlay: View {
                 let delta = -value.translation.height / max(height, 1)
                 switch kind {
                 case .brightness:
-                    #if !targetEnvironment(macCatalyst)
+                    #if !targetEnvironment(macCatalyst) && !os(tvOS)
                     let next = min(1, max(0, panStartBrightness + delta))
                     UIScreen.main.brightness = next
                     showHUD(.init(kind: .brightness, value: Double(next)))
@@ -123,6 +128,7 @@ struct PlayerGestureOverlay: View {
                 activePan = nil
             }
     }
+    #endif
 
     private func flashSkip(side: SkipFlash.Side) {
         let seconds: Int
@@ -134,7 +140,9 @@ struct PlayerGestureOverlay: View {
             seconds = Int(PlaybackPreferences.skipForward.rounded())
             model.skip(by: PlaybackPreferences.skipForward)
         }
+        #if !os(tvOS)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
         let flash = SkipFlash(side: side, seconds: seconds)
         withAnimation(.easeOut(duration: 0.12)) {
             skipFlash = flash

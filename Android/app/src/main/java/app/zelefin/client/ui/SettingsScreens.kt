@@ -215,9 +215,11 @@ enum class SettingsBarAction { Done, Back, Cancel }
 internal class SettingsChrome {
     var title by mutableStateOf<String?>(null)
     var onBack by mutableStateOf<(() -> Unit)?>(null)
-    /** Custom row editor. Saving writes the row and leaves the screen. */
-    var onSave by mutableStateOf<(() -> Unit)?>(null)
+    /** A Save button in the bar. [SettingsSaveAction.saved] swaps it to a disabled "Saved" check. */
+    var save by mutableStateOf<SettingsSaveAction?>(null)
 }
+
+internal class SettingsSaveAction(val saved: Boolean, val onSave: () -> Unit)
 
 internal val LocalSettingsChrome = compositionLocalOf { SettingsChrome() }
 
@@ -1263,17 +1265,24 @@ fun SettingsTopicScreen(
                     )
                 }
             }
-        } else if (id.startsWith(CustomHomeTopicPrefix)) {
+        } else if (chrome.save != null) {
             {
-                val label = stringResource(R.string.common_save)
-                SettingsGlassButton(label, { chrome.onSave?.invoke() }, circle = false) {
-                    Text(
+                val action = chrome.save
+                if (action != null) {
+                    val label = if (action.saved) "Saved" else "Save"
+                    SettingsGlassButton(
                         label,
-                        color = Color.White,
-                        fontFamily = ZelefinFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                    )
+                        { if (!action.saved) action.onSave() },
+                        circle = false,
+                    ) {
+                        Text(
+                            if (action.saved) "✓ Saved" else "Save",
+                            color = if (action.saved) Color.White.copy(alpha = 0.6f) else Color.White,
+                            fontFamily = ZelefinFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
+                        )
+                    }
                 }
             }
         } else {
@@ -1310,7 +1319,6 @@ fun SettingsTopicScreen(
                 id.startsWith(CustomHomeTopicPrefix) -> CustomHomeRowEditorTopic(
                     rowId = id.removePrefix(CustomHomeTopicPrefix),
                     onDeleted = onBack,
-                    onSaved = onBack,
                 )
                 else -> Text("Nothing to change here yet.", color = Secondary, fontFamily = ZelefinFont)
             }

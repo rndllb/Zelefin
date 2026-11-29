@@ -1,11 +1,12 @@
+/// Marks the layer that scales the current frame while the window is dragged.
+/// The Metal layer itself stays put so MoltenVK is not involved in the drag.
+let LayerHostScaleName = "zelefin.picture-scale"
+
+#if !os(tvOS)
 import AVFoundation
 import UIKit
 import Foundation
 import ZelefinMPV
-
-/// Marks the layer that scales the current frame while the window is dragged.
-/// The Metal layer itself stays put so MoltenVK is not involved in the drag.
-let LayerHostScaleName = "zelefin.picture-scale"
 
 #if targetEnvironment(macCatalyst)
 /// ZelefinMPV's Mac Catalyst slice (upstream MPVKit) has no `vo_avfoundation`; it draws with
@@ -81,8 +82,8 @@ final class MPVPlayback {
 
         let id: Int
         let kind: Kind
-        /// FFmpeg stream index inside the file. Matches Jellyfin's `MediaStream.Index` for embedded
-        /// streams of a file played as-is; nil for external subtitles.
+        /// FFmpeg stream index inside the file. Jellyfin's `MediaStream.Index` also counts sidecar
+        /// subtitles, so map it with `MPVTrackMatch.serverIndex`; nil for external subtitles.
         let streamIndex: Int?
         let language: String?
         let title: String?
@@ -280,6 +281,9 @@ private final class MPVCore: @unchecked Sendable {
             ("hwdec-software-fallback", "yes"),
             ("target-colorspace-hint", "yes"),
             ("ao", "audiounit"),
+            // Without it the audiounit output re-sets the session with mixWithOthers, and iOS never
+            // lists a mixable app as Now Playing: no Lock Screen or Control Center controls.
+            ("audio-exclusive", "yes"),
             ("keep-open", "yes"),
             ("idle", "yes"),
             ("input-default-bindings", "no"),
@@ -620,6 +624,79 @@ private final class MPVCore: @unchecked Sendable {
     }
 }
 
+#else
+import AVFoundation
+import UIKit
+
+/// Apple TV has no libmpv slice. These types keep the player compiling; playback uses AVPlayer.
+typealias MPVVideoLayer = AVSampleBufferDisplayLayer
+
+@MainActor
+final class MPVPlayback {
+    struct Track: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case audio
+            case subtitle
+        }
+
+        let id: Int
+        let kind: Kind
+        let streamIndex: Int?
+        let language: String?
+        let title: String?
+        let codec: String?
+        let channels: Int?
+        let isExternal: Bool
+        let isDefault: Bool
+        let isForced: Bool
+    }
+
+    enum Event: Sendable {
+        case time(Double)
+        case duration(Double)
+        case paused(Bool)
+        case buffering(Bool)
+        case firstFrame
+        case tracks([Track])
+        case audioSelected(Int?)
+        case subtitleSelected(Int?)
+        case videoSize(CGSize)
+        case ended
+        case failed(String)
+    }
+
+    struct Source {
+        var url: URL
+        var headers: [String: String]
+        var startPosition: TimeInterval?
+        var externalSubtitles: [ExternalSubtitleSidecar]
+    }
+
+    let displayLayer = MPVVideoLayer()
+    var onEvent: (Event) -> Void = { _ in }
+
+    init() throws {
+        throw ZelefinError.server("MPV is not available on Apple TV.")
+    }
+
+    func load(_ source: Source) {}
+    func play() {}
+    func pause() {}
+    func seek(to seconds: TimeInterval) {}
+    func setRate(_ rate: Float) {}
+    func setVolume(_ level: Float) {}
+    func selectAudio(_ id: Int) {}
+    func selectSubtitle(_ id: Int?) {}
+    func setSubtitleStyle(_ properties: [(name: String, value: String)]) {}
+    func setSubtitlePosition(_ position: Int) {}
+    func setSubtitleScale(_ scale: CGFloat) {}
+    func setFillsScreen(_ fills: Bool) {}
+    func noteSurfaceSize(_ size: CGSize) {}
+    func stats() -> MPVStats { MPVStats() }
+    func stop() {}
+}
+#endif
+
 /// A snapshot of mpv properties; nil where mpv has no value yet (before the first frame, audio-only).
 struct MPVStats: Equatable, Sendable {
     var videoCodec: String?
@@ -691,10 +768,14 @@ enum MPVTrackMatch {
         language: String?,
         in tracks: [MPVPlayback.Track],
         kind: MPVPlayback.Track.Kind,
-        externalSubtitles: [ExternalSubtitleSidecar] = []
+        externalSubtitles: [ExternalSubtitleSidecar] = [],
+        embeddedStreamIndices: [Int] = []
     ) -> MPVPlayback.Track? {
         let candidates = tracks.filter { $0.kind == kind }
-        if let jellyfinIndex, let exact = candidates.first(where: { !$0.isExternal && $0.streamIndex == jellyfinIndex }) {
+        if let jellyfinIndex,
+           let exact = candidates.first(where: {
+               !$0.isExternal && serverIndex(forFileStream: $0.streamIndex, embeddedStreamIndices: embeddedStreamIndices) == jellyfinIndex
+           }) {
             return exact
         }
         if kind == .subtitle, let jellyfinIndex,
@@ -708,13 +789,24 @@ enum MPVTrackMatch {
         return candidates.first { NativeLanguage.alpha2($0.language) == wanted }
     }
 
+    /// The server's stream index for a stream inside the file. mpv counts only the file's own
+    /// streams, but the server also numbers sidecar subtitles, usually ahead of them, so the nth
+    /// stream in the file is the nth embedded entry of the server's list. Without that list the
+    /// numbers are taken as equal.
+    static func serverIndex(forFileStream fileIndex: Int?, embeddedStreamIndices: [Int]) -> Int? {
+        guard let fileIndex else { return nil }
+        guard !embeddedStreamIndices.isEmpty else { return fileIndex }
+        return embeddedStreamIndices.indices.contains(fileIndex) ? embeddedStreamIndices[fileIndex] : fileIndex
+    }
+
     /// Maps an mpv subtitle (including sidecars from `sub-add`) back to Jellyfin's stream index.
     static func jellyfinSubtitleIndex(
         for track: MPVPlayback.Track,
         in plan: PlaybackPlan,
-        mpvTracks: [MPVPlayback.Track]
+        mpvTracks: [MPVPlayback.Track],
+        embeddedStreamIndices: [Int] = []
     ) -> Int? {
-        if !track.isExternal, let index = track.streamIndex {
+        if !track.isExternal, let index = serverIndex(forFileStream: track.streamIndex, embeddedStreamIndices: embeddedStreamIndices) {
             return index
         }
         if track.isExternal {

@@ -102,7 +102,9 @@ struct PlayerView: View {
             try? await Task.sleep(for: Self.presentationDuration)
             guard !Task.isCancelled else { return }
             presentationSettled = true
+            #if !os(tvOS)
             InterfaceOrientationLock.setPhoneLandscapeAllowed(true)
+            #endif
         }
         .task {
             session.rememberNowPlaying(activeItem)
@@ -124,7 +126,9 @@ struct PlayerView: View {
             isOnScreen = false
             sharePlay.playerClosed(activeItem.id)
             LibraryAlertSettings.endPlaybackPresence(alertPresence)
+            #if !os(tvOS)
             InterfaceOrientationLock.setPhoneLandscapeAllowed(false)
+            #endif
             if let time = model?.currentTime {
                 session.updateNowPlayingPosition(time)
             }
@@ -239,6 +243,8 @@ struct PlayerView: View {
             playerWasBackgrounded = true
             if PlaybackPreferences.autoPictureInPictureOnLeave {
                 model?.startPictureInPictureIfPossible()
+            } else {
+                model?.pauseForBackground()
             }
         case .active:
             let pipActive = model?.isPictureInPictureActive ?? false
@@ -935,7 +941,9 @@ struct PlayerView: View {
                 onPictureInPictureActive: { model.setNativePictureInPictureActive($0) },
                 onControllerReady: { controller in
                     model.applyNativeAutomaticPictureInPicture = { allowed in
+                        #if !os(tvOS)
                         controller.canStartPictureInPictureAutomaticallyFromInline = allowed
+                        #endif
                     }
                 }
             )
@@ -1516,10 +1524,12 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
         let controller = AVPlayerViewController()
         controller.player = player
         controller.delegate = context.coordinator
+        #if !os(tvOS)
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = allowsAutomaticPictureInPicture
-        controller.showsPlaybackControls = !hidesSystemChrome
         controller.updatesNowPlayingInfoCenter = true
+        #endif
+        controller.showsPlaybackControls = !hidesSystemChrome
         context.coordinator.install(on: controller)
         onControllerReady(controller)
         return controller
@@ -1532,7 +1542,9 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
         }
         controller.player = player
         controller.delegate = context.coordinator
+        #if !os(tvOS)
         controller.canStartPictureInPictureAutomaticallyFromInline = allowsAutomaticPictureInPicture
+        #endif
         controller.showsPlaybackControls = !hidesSystemChrome
         context.coordinator.onSkip = onSkip
         context.coordinator.onPictureInPictureActive = onPictureInPictureActive

@@ -61,6 +61,7 @@ struct ReportIssueView: View {
             .task {
                 exportURL = ZelefinLog.shared.exportFile(header: ZelefinLog.header(session: session))
             }
+            #if !os(tvOS)
             .sheet(isPresented: $showsMailComposer) {
                 MailComposeView(
                     subject: mailSubject,
@@ -72,6 +73,7 @@ struct ReportIssueView: View {
                 }
                 .ignoresSafeArea()
             }
+            #endif
         }
     }
 
@@ -126,10 +128,12 @@ struct ReportIssueView: View {
 
     private func emailSupport() {
         mailFallbackNotice = nil
+        #if !os(tvOS)
         if MailComposeView.canSendMail {
             showsMailComposer = true
             return
         }
+        #endif
 
         var components = URLComponents()
         components.scheme = "mailto"

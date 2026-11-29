@@ -1,7 +1,9 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+#if !os(tvOS)
 import PhotosUI
+#endif
 import JellyfinAPI
 
 struct ProfileView: View {
@@ -10,7 +12,9 @@ struct ProfileView: View {
     @State private var statusIsError = false
     @State private var isUpdatingPhoto = false
     @State private var localAvatar: UIImage?
+    #if !os(tvOS)
     @State private var pickerItem: PhotosPickerItem?
+    #endif
     @State private var tokenVisible = false
     @State private var tokenCopied = false
     @State private var showsSiloAvatarPicker = false
@@ -92,10 +96,12 @@ struct ProfileView: View {
 
         }
         .zelefinSettingsChrome(title: AppLanguage.string("settings.profile", default: "Profile"))
+        #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await uploadPhoto(item) }
         }
+        #endif
         .alert(
             "PIN for \(pinProfile?.name ?? "this profile")",
             isPresented: Binding(
@@ -323,7 +329,9 @@ struct ProfileView: View {
 
     private func copyAccessToken() {
         guard !accessToken.isEmpty else { return }
+        #if !os(tvOS)
         UIPasteboard.general.string = accessToken
+        #endif
         tokenCopied = true
         statusIsError = false
         status = "Access token copied."
@@ -384,6 +392,9 @@ struct ProfileView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(AppLanguage.string("ui.change_profile_picture", default: "Change Profile Picture"))
         } else {
+            #if os(tvOS)
+            profileAvatar
+            #else
             ZStack(alignment: .bottomTrailing) {
                 profileAvatar
                 PhotosPicker(selection: $pickerItem, matching: .images, preferredItemEncoding: .compatible) {
@@ -393,6 +404,7 @@ struct ProfileView: View {
                 .offset(x: 2, y: 2)
                 .accessibilityLabel(AppLanguage.string("ui.change_profile_picture", default: "Change Profile Picture"))
             }
+            #endif
         }
     }
 
@@ -415,6 +427,7 @@ struct ProfileView: View {
         .accessibilityHidden(true)
     }
 
+    #if !os(tvOS)
     private func uploadPhoto(_ item: PhotosPickerItem) async {
         let image: UIImage
         do {
@@ -453,6 +466,7 @@ struct ProfileView: View {
             status = error.localizedDescription
         }
     }
+    #endif
 
     private func removePhoto() async {
         isUpdatingPhoto = true
@@ -598,6 +612,7 @@ struct UserAvatarView: View {
     }
 }
 
+#if !os(tvOS)
 enum PickedProfileImage {
     static func load(_ item: PhotosPickerItem) async throws -> UIImage {
         if let picked = try await item.loadTransferable(type: ProfilePickerImage.self) {
@@ -629,6 +644,7 @@ private struct ProfilePickerImage: Transferable {
         return ProfilePickerImage(image: image)
     }
 }
+#endif
 
 /// The small camera glyph overlaid on the avatar. A standalone `View` value
 /// (rather than a main-actor-isolated computed property) so it can be built

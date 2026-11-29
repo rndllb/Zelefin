@@ -10,7 +10,7 @@ struct TitleMoreInfoView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 28) {
                     if let overview = item.overview, !overview.isEmpty {
                         Text(overview)

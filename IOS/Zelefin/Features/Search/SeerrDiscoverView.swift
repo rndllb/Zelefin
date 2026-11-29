@@ -135,7 +135,7 @@ struct SeerrDiscoverGridView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             if isLoading && titles.isEmpty {
                 ProgressView()
                     .frame(maxWidth: .infinity)
@@ -159,8 +159,10 @@ struct SeerrDiscoverGridView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(query.title)
         .navigationBarTitleDisplayMode(.large)
+        #if !os(tvOS)
         .toolbarBackground(Color.zelefinPage, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .task { await load(page: 1, replace: true) }
     }
 

@@ -1,5 +1,7 @@
 import AVFoundation
+#if !os(tvOS)
 import MediaPlayer
+#endif
 import SwiftUI
 import UIKit
 
@@ -11,18 +13,23 @@ enum DeviceVolume {
     }
 
     static func set(_ value: Float) {
+        #if os(tvOS)
+        // The Siri Remote owns the system volume.
+        #else
         let clamped = min(1, max(0, value))
         if apply(clamped) { return }
         // Slider may not exist until the hidden host is in the hierarchy.
         Task { @MainActor in
             _ = apply(clamped)
         }
+        #endif
     }
 
     static func adjust(by delta: Float) {
         set(level + delta)
     }
 
+    #if !os(tvOS)
     /// Called by [DeviceVolumeHost] when the hidden MPVolumeView is ready.
     fileprivate static func bind(slider: UISlider?) {
         volumeSlider = slider
@@ -37,8 +44,16 @@ enum DeviceVolume {
     }
 
     private static weak var volumeSlider: UISlider?
+    #endif
 }
 
+#if os(tvOS)
+/// The Siri Remote owns the system volume. There is no hidden volume view to drive.
+@MainActor
+struct DeviceVolumeHost: View {
+    var body: some View { Color.clear.frame(width: 0, height: 0) }
+}
+#else
 /// Off-screen MPVolumeView so [DeviceVolume] can drive the system volume slider.
 @MainActor
 struct DeviceVolumeHost: UIViewRepresentable {
@@ -78,3 +93,4 @@ struct DeviceVolumeHost: UIViewRepresentable {
         }
     }
 }
+#endif

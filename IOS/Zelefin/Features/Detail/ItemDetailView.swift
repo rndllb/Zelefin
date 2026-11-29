@@ -1,7 +1,9 @@
 import AVFoundation
 import Combine
 import SwiftUI
+#if !os(tvOS)
 import SafariServices
+#endif
 
 struct ItemDetailView: View {
     @Environment(SessionStore.self) private var session
@@ -251,7 +253,7 @@ struct ItemDetailView: View {
                         chromeVisible: $youtubeChromeVisible
                     )
                 } else if let item {
-                    ScrollView {
+                    ScrollView(showsIndicators: true) {
                         VStack(alignment: .leading, spacing: 0) {
                             hero(for: item, width: geo.size.width, height: heroLock.height(for: geo.size))
 
@@ -419,7 +421,7 @@ struct ItemDetailView: View {
                     .frame(width: ZelefinPillMetrics.height, height: ZelefinPillMetrics.height)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .zelefinLiquidGlassCircle()
             .accessibilityLabel(AppLanguage.string("common.more", default: "More"))
             DetailDownloadSharePill(item: item, seasons: seasons, episodes: episodes)
@@ -541,7 +543,7 @@ struct ItemDetailView: View {
                         .frame(width: 175, height: 45)
                         .background(Color.white, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
             } else {
                 HStack(spacing: 10) {
                     playProgressButton(for: playbackItem, allowRelatedDownload: true)
@@ -580,7 +582,7 @@ struct ItemDetailView: View {
             .frame(width: 175, height: 45)
             .background(Color.white, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .accessibilityLabel(item.playbackPosition > 5 ? "Resume" : AppLanguage.string("common.play", default: "Play"))
         .accessibilityValue(item.playActionDurationLabel ?? "")
     }
@@ -642,7 +644,7 @@ struct ItemDetailView: View {
                 .padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .accessibilityLabel(AppLanguage.string("detail.more_information", default: "More information"))
     }
 
@@ -679,7 +681,7 @@ struct ItemDetailView: View {
                 .padding(.horizontal, 16)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .accessibilityLabel(selectedSeasonTitle)
             .accessibilityHint(AppLanguage.string("ui.choose_a_season", default: "Choose a season"))
 
@@ -698,7 +700,7 @@ struct ItemDetailView: View {
                                         width: wideCardWidth
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .zelefinPosterButton()
 
                                 PlaybackQueueOverflowButton(
                                     item: card.episode,
@@ -755,7 +757,7 @@ struct ItemDetailView: View {
                                 width: wideCardWidth
                             )
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                     }
                 }
                 .padding(.horizontal, 16)
@@ -775,7 +777,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.trailers", default: "Trailers"))
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: DetailRowLayout.spacing) {
@@ -790,7 +792,7 @@ struct ItemDetailView: View {
                                 width: wideCardWidth
                             )
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                     }
                 }
                 .padding(.horizontal, 16)
@@ -817,7 +819,7 @@ struct ItemDetailView: View {
                                 width: wideCardWidth
                             )
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                     }
                 }
                 .padding(.horizontal, 16)
@@ -835,7 +837,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.related", default: "Related"))
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             posterScroller(related)
         }
@@ -848,7 +850,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.cast_crew", default: "Cast & Crew"))
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: DetailRowLayout.spacing) {
@@ -867,7 +869,7 @@ struct ItemDetailView: View {
                                 width: DetailRowLayout.cardWidth(fitting: 10, in: rowWidth)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .zelefinPosterButton()
                     }
                 }
                 .padding(.horizontal, 16)
@@ -885,7 +887,7 @@ struct ItemDetailView: View {
                 } label: {
                     SectionHeader(title: group.title)
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
 
                 posterScroller(group.items)
             }
@@ -901,7 +903,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: collections.count > 1 ? membership.collection.browsingCardTitle : AppLanguage.string("detail.collection", default: "Collection"))
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
 
             posterScroller(membership.items)
         }
@@ -920,7 +922,7 @@ struct ItemDetailView: View {
                             size: rowPosterSize
                         )
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             .padding(.horizontal, 16)
@@ -1510,7 +1512,7 @@ private struct TrailerListView: View {
     let onPlay: (TitleTrailer) -> Void
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(trailers) { trailer in
                     Button {
@@ -1522,7 +1524,7 @@ private struct TrailerListView: View {
                             imageURL: thumbnailURL(trailer)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             .padding(16)
@@ -1530,11 +1532,13 @@ private struct TrailerListView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(AppLanguage.string("detail.trailers", default: "Trailers"))
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .navigationBarBackButtonHidden(false)
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(Color.zelefinPage, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
     }
 }
 
@@ -1543,7 +1547,7 @@ private struct CastCrewListView: View {
     let people: [CreditPerson]
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(people, id: \.self) { person in
                     NavigationLink {
@@ -1576,7 +1580,7 @@ private struct CastCrewListView: View {
                                 .foregroundStyle(.white.opacity(0.35))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             .padding(16)
@@ -1584,14 +1588,30 @@ private struct CastCrewListView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(AppLanguage.string("detail.cast_crew", default: "Cast & Crew"))
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(Color.zelefinPage, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
     }
 }
 
-struct TrailerSafariView: UIViewControllerRepresentable {
+struct TrailerSafariView: View {
+    let url: URL
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        #if os(tvOS)
+        Color.clear.task { openURL(url) }
+        #else
+        TrailerSafariController(url: url)
+        #endif
+    }
+}
+
+#if !os(tvOS)
+private struct TrailerSafariController: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
@@ -1606,6 +1626,7 @@ struct TrailerSafariView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
+#endif
 
 /// A collection's titles split into rows by kind, with the hero's summary line.
 private struct CollectionMemberGroup: Identifiable {

@@ -1,6 +1,8 @@
 import SwiftUI
 import JellyfinAPI
+#if !os(tvOS)
 import PhotosUI
+#endif
 import UIKit
 
 struct UserManagementView: View {
@@ -92,7 +94,9 @@ struct UserAccountEditorView: View {
     @State private var confirmResetPassword = false
     @State private var pendingAdministrator: Bool?
     @State private var localAvatar: UIImage?
+    #if !os(tvOS)
     @State private var pickerItem: PhotosPickerItem?
+    #endif
     @State private var isUpdatingPhoto = false
     @FocusState private var passwordField: PasswordField?
 
@@ -137,10 +141,12 @@ struct UserAccountEditorView: View {
         }
         .zelefinSettingsChrome(title: account.name)
         .task { await loadSupport() }
+        #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await uploadPhoto(item) }
         }
+        #endif
         .onChange(of: ratingID) { _, newValue in
             guard ratingsReady else { return }
             applyRatingSelection(newValue)
@@ -216,12 +222,14 @@ struct UserAccountEditorView: View {
                     .frame(width: 72, height: 72)
                     .accessibilityHidden(true)
 
+                    #if !os(tvOS)
                     PhotosPicker(selection: $pickerItem, matching: .images, preferredItemEncoding: .compatible) {
                         SettingsCameraBadge()
                     }
                     .disabled(isUpdatingPhoto)
                     .offset(x: 2, y: 2)
                     .accessibilityLabel(AppLanguage.string("ui.change_profile_picture", default: "Change Profile Picture"))
+                    #endif
                 }
 
                 VStack(spacing: 4) {
@@ -540,6 +548,7 @@ struct UserAccountEditorView: View {
         }
     }
 
+    #if !os(tvOS)
     private func uploadPhoto(_ item: PhotosPickerItem) async {
         let image: UIImage
         do {
@@ -576,6 +585,7 @@ struct UserAccountEditorView: View {
             report(error, isError: true)
         }
     }
+    #endif
 
     private func removePhoto() async {
         isUpdatingPhoto = true

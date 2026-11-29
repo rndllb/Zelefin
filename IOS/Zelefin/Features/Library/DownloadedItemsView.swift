@@ -31,7 +31,7 @@ struct DownloadedItemsView: View {
                     description: Text(AppLanguage.string("ui.movies_and_episodes_you_download_will_show", default: "Movies and episodes you download will show up here for offline playback."))
                 )
             } else {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(entries) { entry in
                             switch entry {

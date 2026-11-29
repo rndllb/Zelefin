@@ -29,7 +29,7 @@ struct SessionsView: View {
                     }
                     .zelefinRowBackground()
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
             } else {
                 List {
                     remoteActivitySection
@@ -66,7 +66,7 @@ struct SessionsView: View {
                         .zelefinRowBackground()
                     }
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
                 .refreshable { await load(showProgress: false) }
             }
         }
@@ -244,7 +244,7 @@ struct SessionDetailView: View {
                         .zelefinRowBackground()
                     }
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
             } else if errorMessage != nil {
                 ContentUnavailableView(
                     "Session Unavailable",

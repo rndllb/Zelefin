@@ -4,7 +4,11 @@ import UIKit
 struct MainTabView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.appLanguage) private var appLanguage
+    #if os(tvOS)
+    @AppStorage(AppTab.tvHiddenStorageKey) private var tvHiddenTabsRaw = AppTab.defaultHiddenRaw
+    #else
     @AppStorage(AppTab.customizationStorageKey) private var tabCustomization = AppTab.defaultCustomization()
+    #endif
     @AppStorage(AppTab.orderStorageKey) private var tabOrderRaw = AppTab.defaultOrderRaw
     @AppStorage(AppTab.hiddenDefaultsAppliedKey) private var hiddenDefaultsApplied = false
     @AppStorage(AppTab.favoritesHiddenDefaultKey) private var favoritesHiddenDefaultApplied = false
@@ -43,7 +47,7 @@ struct MainTabView: View {
         NavigationSplitView {
             // Drawn by hand: Catalyst's sidebar list has a fixed 46 pt row on the Mac, where the TV
             // and Music apps use 32 pt.
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 // The TV app's layout: Search, Home, and Discover, then everything the iPhone's Library
                 // page holds under a Library heading. There's no Library page on the Mac.
                 VStack(spacing: 2) {
@@ -248,6 +252,9 @@ struct MainTabView: View {
                     tabRoot(tab)
                 }
                 .zelefinSidebarLayout()
+                #if os(tvOS)
+                .focusSection()
+                #endif
             } label: {
                 dockLabel(
                     tab.title,
@@ -257,7 +264,9 @@ struct MainTabView: View {
                 )
             }
                 .customizationID(tab.customizationID)
+                #if !os(tvOS)
                 .customizationBehavior(tab.canHide ? .automatic : .reorderable, for: .sidebar, .tabBar)
+                #endif
             }
 
             ForEach(dockLibraries) { library in
@@ -270,6 +279,9 @@ struct MainTabView: View {
                         )
                     }
                     .zelefinSidebarLayout()
+                    #if os(tvOS)
+                    .focusSection()
+                    #endif
                 } label: {
                     dockLabel(
                         library.name,
@@ -279,7 +291,9 @@ struct MainTabView: View {
                     )
                 }
                 .customizationID("app.zelefin.library.\(library.id)")
+                #if !os(tvOS)
                 .customizationBehavior(.disabled, for: .sidebar, .tabBar)
+                #endif
             }
 
             Tab(value: DockSelection.search, role: .search) {
@@ -287,6 +301,9 @@ struct MainTabView: View {
                     SearchView()
                 }
                 .zelefinSidebarLayout()
+                #if os(tvOS)
+                .focusSection()
+                #endif
             } label: {
                 dockLabel(
                     AppLanguage.string("common.search", default: "Search"),
@@ -296,9 +313,12 @@ struct MainTabView: View {
                 )
             }
             .customizationID("app.zelefin.tab.search")
+            #if !os(tvOS)
             .customizationBehavior(.disabled, for: .sidebar, .tabBar)
+            #endif
         }
         .tabViewStyle(.sidebarAdaptable)
+        #if !os(tvOS)
         .tabViewCustomization(tabCustomizationBinding)
         .tabViewSidebarBottomBar {
             ProfileMenu(diameter: 36, showsName: true)
@@ -307,7 +327,10 @@ struct MainTabView: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        #endif
+        #if !os(tvOS)
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+        #endif
         .modifier(MiniPlayerDockChrome(isEnabled: session.nowPlayingItem != nil))
         .background(TabBarTitleApplier(showsTitles: showsDockTitles, selection: dockSelection))
         .onAppear {
@@ -315,10 +338,12 @@ struct MainTabView: View {
             resolveStartSelectionIfNeeded()
             TabBarTitleChrome.libraryIcons = dockLibraryIcons
             TabBarTitleChrome.applyAfterRestore(showsTitles: showsDockTitles)
+            #if !os(tvOS)
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(350))
                 SearchFieldWarmup.perform()
             }
+            #endif
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -360,12 +385,14 @@ struct MainTabView: View {
         .accessibilityLabel(title)
     }
 
+    #if !os(tvOS)
     private var tabCustomizationBinding: Binding<TabViewCustomization> {
         Binding(
             get: { tabCustomization },
             set: { tabCustomization = $0 }
         )
     }
+    #endif
 
     /// If the chosen start page is hidden from the dock, land on Home so launch never opens a missing tab.
     private func resolveStartSelectionIfNeeded() {
@@ -376,6 +403,7 @@ struct MainTabView: View {
     }
 
     private func applyHiddenTabDefaultsIfNeeded() {
+        #if !os(tvOS)
         if !hiddenDefaultsApplied {
             AppTab.applyHiddenDefaults(to: &tabCustomization)
             hiddenDefaultsApplied = true
@@ -391,6 +419,7 @@ struct MainTabView: View {
             AppTab.hide([.liveTV], in: &tabCustomization)
             liveTVHiddenDefaultApplied = true
         }
+        #endif
     }
 
     private var pinnedLibraries: [MediaLibrary] {
@@ -406,9 +435,13 @@ struct MainTabView: View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             return ordered
         }
+        #if os(tvOS)
+        return ordered.filter { AppTab.isShown($0, hiddenRaw: tvHiddenTabsRaw) }
+        #else
         return ordered.filter { tab in
             !tab.canHide || tabCustomization[sidebarVisibility: tab.customizationID] != .hidden
         }
+        #endif
     }
 
     private var phoneDock: (tabs: [AppTab], libraries: [MediaLibrary]) {

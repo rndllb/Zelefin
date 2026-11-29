@@ -94,6 +94,7 @@ struct LibraryView: View {
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if !os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .top) {
             FloatingPageHeader(
@@ -112,7 +113,7 @@ struct LibraryView: View {
                             .frame(width: 45, height: 45)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                     .zelefinLiquidGlassCircle()
                     .disabled(isRollingRandom)
                     .accessibilityLabel(AppLanguage.string("library.random", default: "Random Title"))
@@ -125,12 +126,13 @@ struct LibraryView: View {
                             .frame(width: 45, height: 45)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                     .zelefinLiquidGlassCircle()
                     .accessibilityLabel(AppLanguage.string("library.arrange", default: "Arrange Library"))
                 }
             }
         }
+        #endif
         .sheet(isPresented: $showsOrganize) {
             NavigationStack {
                 LibraryOrganizeView(
@@ -208,7 +210,7 @@ struct LibraryView: View {
                         countCaption: roomCounts[library.id]?.caption
                     )
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
             }
         }
         .padding(.horizontal, 16)
@@ -268,7 +270,7 @@ struct LibraryView: View {
         } label: {
             LibraryJumpTile(title: title, systemImage: systemImage)
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
     }
 
     private var collections: some View {
@@ -289,7 +291,7 @@ struct LibraryView: View {
                             )
                         }
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             .padding(.horizontal, 16)
@@ -710,7 +712,7 @@ private struct LibraryOrganizeView: View {
     private let rowStride: CGFloat = 84
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 28) {
                 Text(AppLanguage.string("library.arrange_footer", default: "Hold a room and drag it up or down. The eye hides it from Library."))
                     .font(.subheadline)
@@ -755,7 +757,9 @@ private struct LibraryOrganizeView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(AppLanguage.string("library.arrange_title", default: "Arrange"))
         .navigationBarTitleDisplayMode(.inline)
+        #if !os(tvOS)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }
@@ -820,7 +824,7 @@ private struct LibraryOrganizeView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .accessibilityHidden(true)
         }
         .padding(.leading, 6)
@@ -861,7 +865,7 @@ private struct LibraryOrganizeView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .accessibilityHidden(true)
         }
         .padding(.leading, 16)
@@ -875,6 +879,9 @@ private struct LibraryOrganizeView: View {
     }
 
     private func dragGesture(for id: String) -> some Gesture {
+        #if os(tvOS)
+        TapGesture()
+        #else
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 if draggingID != id {
@@ -897,6 +904,7 @@ private struct LibraryOrganizeView: View {
                 dragTranslation = 0
                 draggingID = nil
             }
+        #endif
     }
 
     private func targetIndex(from index: Int) -> Int {
@@ -969,7 +977,7 @@ struct LibraryGenresView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ZStack {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     if isLoading {
                         PageLoadingIndicator()
                     } else if genres.isEmpty {
@@ -993,7 +1001,7 @@ struct LibraryGenresView: View {
                                         )
                                     }
                                 }
-                                .buttonStyle(.plain)
+                                .zelefinPosterButton()
                                 .id(genre.id)
                             }
                         }
@@ -1070,7 +1078,7 @@ struct LibraryItemsView: View {
     private var catalogBody: some View {
         ScrollViewReader { proxy in
             ZStack {
-                ScrollView {
+                ScrollView(showsIndicators: true) {
                     if isLoading && items.isEmpty {
                         PageLoadingIndicator()
                     } else if !items.isEmpty, shownItems.isEmpty {
@@ -1100,7 +1108,7 @@ struct LibraryItemsView: View {
                                             imageURL: session.library?.primaryURL(for: item)
                                         )
                                     }
-                                    .buttonStyle(.plain)
+                                    .zelefinPosterButton()
                                     .id(item.id)
                                 }
                             }

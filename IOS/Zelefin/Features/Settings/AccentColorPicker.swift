@@ -163,11 +163,13 @@ struct CustomAccentColorControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            #if !os(tvOS)
             ColorPicker(selection: pickerColor, supportsOpacity: false) {
                 Text(AppLanguage.string("Mix your own", default: "Mix your own"))
                     .font(.subheadline.weight(.medium))
             }
             .tint(activeColor)
+            #endif
 
             HStack(spacing: 0) {
                 Text("#")

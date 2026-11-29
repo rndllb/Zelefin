@@ -11,6 +11,9 @@ enum AccountSwitchPIN {
     private static let biometricsPrefix = "zelefin.account-pin.biometrics."
 
     static var biometricsName: String {
+        #if os(tvOS)
+        return "Passcode"
+        #else
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
@@ -28,12 +31,17 @@ enum AccountSwitchPIN {
         @unknown default:
             return "Face ID or Touch ID"
         }
+        #endif
     }
 
     static var canUseBiometrics: Bool {
+        #if os(tvOS)
+        return false
+        #else
         let context = LAContext()
         var error: NSError?
         return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        #endif
     }
 
     static func isValidPIN(_ pin: String) -> Bool {
@@ -99,6 +107,9 @@ enum AccountSwitchPIN {
 
     @MainActor
     static func authenticateBiometrics(reason: String) async -> Bool {
+        #if os(tvOS)
+        return false
+        #else
         guard canUseBiometrics else { return false }
         let context = LAContext()
         context.localizedFallbackTitle = "Enter PIN"
@@ -110,6 +121,7 @@ enum AccountSwitchPIN {
         } catch {
             return false
         }
+        #endif
     }
 
     private static func digest(_ pin: String, accountID: String) -> Data {

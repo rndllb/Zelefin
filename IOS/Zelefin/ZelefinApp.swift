@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+#if !os(tvOS)
 enum InterfaceOrientationLock {
     @MainActor
     private static var allowsLandscapeOnPhone = false
@@ -42,6 +43,7 @@ enum InterfaceOrientationLock {
         UIDevice.current.orientation == .landscapeRight ? .landscapeLeft : .landscapeRight
     }
 }
+#endif
 
 #if targetEnvironment(macCatalyst)
 /// Loads `ZelefinMacBridge.bundle` (AppKit) from the app's PlugIns folder. Catalyst's split view can't
@@ -193,12 +195,14 @@ final class ZelefinAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    #if !os(tvOS)
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
         InterfaceOrientationLock.mask
     }
+    #endif
 
     func application(
         _ application: UIApplication,

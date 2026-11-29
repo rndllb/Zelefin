@@ -34,7 +34,11 @@ struct CapsuleProgressBar: View {
 
 enum PosterMetrics {
     static var landscapeSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 460, height: 259)
+        #else
         CGSize(width: 280, height: 158)
+        #endif
     }
 
     static func landscapeSize(width: CGFloat) -> CGSize {
@@ -58,7 +62,11 @@ enum PosterMetrics {
     }
 
     static var portraitSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 240, height: 360)
+        #else
         CGSize(width: 124, height: 186)
+        #endif
     }
 
     static var aboutCardHeight: CGFloat {
@@ -78,11 +86,19 @@ enum PosterMetrics {
     }
 
     static var cornerRadius: CGFloat {
+        #if os(tvOS)
+        16
+        #else
         10
+        #endif
     }
 
     static var rowSpacing: CGFloat {
+        #if os(tvOS)
+        28
+        #else
         10
+        #endif
     }
 
     static var heroHeight: CGFloat {
@@ -90,7 +106,11 @@ enum PosterMetrics {
     }
 
     static func heroHeight(for size: CGSize) -> CGFloat {
+        #if os(tvOS)
+        min(480, max(340, size.height * 0.42))
+        #else
         HeroSizePreferences.current.height(for: size)
+        #endif
     }
 
 }
@@ -303,7 +323,11 @@ struct SectionHeader: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(title)
+                #if os(tvOS)
+                .font(.system(size: 28, weight: .semibold))
+                #else
                 .font(.title3.weight(.semibold))
+                #endif
                 .foregroundStyle(.white)
             if showsChevron {
                 Image(systemName: "chevron.forward")
@@ -312,7 +336,7 @@ struct SectionHeader: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, PosterGridLayout.horizontalInset)
     }
 }
 
@@ -1247,7 +1271,7 @@ private struct HeroBackgroundExtensionModifier: ViewModifier {
     @Environment(\.tabBarPlacement) private var tabBarPlacement
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, *), tabBarPlacement == .sidebar {
+        if #available(iOS 26, tvOS 26, *), tabBarPlacement == .sidebar {
             content.backgroundExtensionEffect()
         } else {
             content
@@ -1255,6 +1279,7 @@ private struct HeroBackgroundExtensionModifier: ViewModifier {
     }
 }
 
+#if !os(tvOS)
 private struct FeaturedHeroPagePan: UIGestureRecognizerRepresentable {
     var isEnabled: Bool
     var onPage: (Int) -> Void
@@ -1304,6 +1329,7 @@ private struct FeaturedHeroPagePan: UIGestureRecognizerRepresentable {
         }
     }
 }
+#endif
 
 struct FeaturedHero: View {
     let items: [MediaItem]
@@ -1317,6 +1343,9 @@ struct FeaturedHero: View {
     @State private var playbackError: String?
     @State private var pauseDwell = false
     @State private var detailItem: MediaItem?
+    #if os(tvOS)
+    @FocusState private var playFocused: Bool
+    #endif
 
     private static let dwell: TimeInterval = 6
     private static let dotSize: CGFloat = 7
@@ -1340,6 +1369,10 @@ struct FeaturedHero: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        #if os(tvOS)
+        .focusSection()
+        .defaultFocus($playFocused, true)
+        #endif
         .onAppear {
             if selection == nil {
                 selection = slides.first?.id
@@ -1427,6 +1460,9 @@ struct FeaturedHero: View {
             }
             .zelefinHeroBackgroundExtension()
             .contentShape(Rectangle())
+            #if os(tvOS)
+            .allowsHitTesting(false)
+            #else
             .onTapGesture {
                 detailItem = item
             }
@@ -1442,11 +1478,12 @@ struct FeaturedHero: View {
             .accessibilityAction(.default) {
                 detailItem = item
             }
+            #endif
 
             VStack(spacing: 16) {
                 VStack(spacing: 5) {
-                    TitleLogo(item: item, maxHeight: 92)
-                        .frame(maxWidth: 300)
+                    TitleLogo(item: item, maxHeight: heroLogoHeight)
+                        .frame(maxWidth: heroLogoWidth)
 
                     HStack(spacing: 8) {
                         Text(item.heroMetadataLine)
@@ -1473,9 +1510,13 @@ struct FeaturedHero: View {
                             .padding(.vertical, 13)
                             .background(Color.white, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
+                    #if os(tvOS)
+                    .focused($playFocused)
+                    #endif
                     .accessibilityLabel(AppLanguage.string("common.play", default: "Play"))
 
+                    #if !os(tvOS)
                     PlaybackQueueOverflowButton(
                         item: item,
                         context: .featured,
@@ -1483,12 +1524,29 @@ struct FeaturedHero: View {
                         usesHeroChrome: true,
                         onMenuVisibilityChange: { pauseDwell = $0 }
                     )
+                    #endif
                 }
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 56)
         }
         .frame(width: size.width, height: size.height)
+    }
+
+    private var heroLogoHeight: CGFloat {
+        #if os(tvOS)
+        140
+        #else
+        92
+        #endif
+    }
+
+    private var heroLogoWidth: CGFloat {
+        #if os(tvOS)
+        520
+        #else
+        300
+        #endif
     }
 
     private func moveSelection(by delta: Int) {
@@ -1523,7 +1581,7 @@ extension View {
     /// Circular Liquid Glass bezel so content (the avatar) sits inside the ring, not over it.
     @ViewBuilder
     func zelefinLiquidGlassCircle(interactive: Bool = true) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(interactive ? .regular.interactive() : .regular, in: Circle())
         } else {
             self
@@ -1538,7 +1596,7 @@ extension View {
 
     @ViewBuilder
     func zelefinLiquidGlassCapsule(interactive: Bool = true) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.glassEffect(interactive ? .regular.interactive() : .regular, in: Capsule(style: .continuous))
         } else {
             self
@@ -1551,6 +1609,9 @@ extension View {
     }
 
     func zelefinPageChrome(_ title: String) -> some View {
+        #if os(tvOS)
+        self.navigationTitle(title)
+        #else
         self
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -1560,11 +1621,12 @@ extension View {
                 }
             }
             .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
     }
 
     @ViewBuilder
     func zelefinScrollEdgeBlur() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.scrollEdgeEffectStyle(.soft, for: .top)
         } else {
             self
@@ -1573,7 +1635,7 @@ extension View {
 
     @ViewBuilder
     func zelefinScrollEdgeHidden() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, tvOS 26, *) {
             self.scrollEdgeEffectHidden(true, for: .top)
         } else {
             self
@@ -1592,9 +1654,13 @@ extension View {
     }
 
     func zelefinLibraryListRow() -> some View {
+        #if os(tvOS)
+        self.listRowBackground(Color.black)
+        #else
         self
             .listRowBackground(Color.black)
             .listRowSeparatorTint(Color.white.opacity(0.16))
+        #endif
     }
 }
 
@@ -1696,9 +1762,11 @@ struct InteractivePopGestureEnabler: UIViewControllerRepresentable {
         }
 
         private func enablePopGesture() {
+            #if !os(tvOS)
             guard let navigationController, let pop = navigationController.interactivePopGestureRecognizer else { return }
             pop.isEnabled = navigationController.viewControllers.count > 1
             pop.delegate = self
+            #endif
         }
     }
 }
@@ -1949,12 +2017,16 @@ enum ScreenInsets {
     /// Live status bar height from the scene; 24 (iPad) before a scene is attached.
     @MainActor
     static var statusBar: CGFloat {
+        #if os(tvOS)
+        return 0
+        #else
         for scene in UIApplication.shared.connectedScenes {
             if let height = (scene as? UIWindowScene)?.statusBarManager?.statusBarFrame.height, height > 0 {
                 return height
             }
         }
         return 24
+        #endif
     }
 
     @MainActor
@@ -2031,7 +2103,13 @@ enum DetailRowLayout {
 }
 
 enum PosterGridLayout {
-    static let horizontalInset: CGFloat = 16
+    static var horizontalInset: CGFloat {
+        #if os(tvOS)
+        48
+        #else
+        16
+        #endif
+    }
 
     #if targetEnvironment(macCatalyst)
     /// The TV app's library grid on the Mac: posters at least 240 pt wide, six across a full-screen window.
@@ -2136,7 +2214,39 @@ extension View {
     func zelefinSidebarLayout() -> some View {
         modifier(SidebarLayoutModifier())
     }
+
+    /// Poster and shelf buttons. The plain style on Apple TV paints a white platter, and the card style draws no ring the remote can follow.
+    @ViewBuilder
+    func zelefinPosterButton() -> some View {
+        #if os(tvOS)
+        self.buttonStyle(TVPosterButtonStyle())
+        #else
+        self.buttonStyle(.plain)
+        #endif
+    }
 }
+
+#if os(tvOS)
+private struct TVPosterButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .overlay {
+                RoundedRectangle(cornerRadius: PosterMetrics.cornerRadius, style: .continuous)
+                    .strokeBorder(Color.white, lineWidth: isFocused ? 5 : 0)
+            }
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+struct TVPosterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVPosterButtonBody(configuration: configuration)
+    }
+}
+#endif
 
 private struct SidebarLayoutModifier: ViewModifier {
     @Environment(\.tabBarPlacement) private var tabBarPlacement
@@ -2158,10 +2268,14 @@ private struct SidebarLayoutModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.zelefinSidebarLayout, layout)
+            #if !os(tvOS)
             .geometryGroup()
+            #endif
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            #if !os(tvOS)
             .animation(ZelefinMotion.sidebarChrome, value: layout)
             .animation(ZelefinMotion.sidebarChrome, value: tabBarPlacement)
+            #endif
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { width in
@@ -2558,7 +2672,9 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        #if targetEnvironment(macCatalyst)
+        #if os(tvOS)
+        content.navigationTitle(title)
+        #elseif targetEnvironment(macCatalyst)
         macChrome(content)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
@@ -2601,6 +2717,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
     }
     #endif
 
+    #if !os(tvOS)
     @ViewBuilder
     private func padChrome(_ content: Content) -> some View {
         if contentIgnoresTopSafeArea {
@@ -2664,6 +2781,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
                 }
         }
     }
+    #endif
 }
 
 extension View {
@@ -2685,3 +2803,125 @@ extension View {
         )
     }
 }
+
+/// A continuous slider on iPhone, iPad, and Mac. Apple TV has no slider, so the value steps with buttons.
+struct ZelefinSlider: View {
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var step: Double?
+
+    var body: some View {
+        #if os(tvOS)
+        HStack(spacing: 16) {
+            Button {
+                nudge(-resolvedStep)
+            } label: {
+                Image(systemName: "minus")
+            }
+            Button {
+                nudge(resolvedStep)
+            } label: {
+                Image(systemName: "plus")
+            }
+        }
+        .buttonStyle(.bordered)
+        #else
+        if let step {
+            Slider(value: $value, in: range, step: step)
+        } else {
+            Slider(value: $value, in: range)
+        }
+        #endif
+    }
+
+    #if os(tvOS)
+    private var resolvedStep: Double {
+        if let step, step > 0 { return step }
+        return max((range.upperBound - range.lowerBound) / 20, 0.01)
+    }
+
+    private func nudge(_ delta: Double) {
+        let next = value + delta
+        value = min(range.upperBound, max(range.lowerBound, next))
+    }
+    #endif
+}
+
+extension View {
+    /// Inset grouped lists are an iPhone style. Apple TV uses a plain list.
+    @ViewBuilder
+    func zelefinInsetGroupedList() -> some View {
+        #if os(tvOS)
+        listStyle(.plain)
+        #else
+        listStyle(.insetGrouped)
+        #endif
+    }
+
+    @ViewBuilder
+    func zelefinHiddenScrollBackground() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        scrollContentBackground(.hidden)
+        #endif
+    }
+}
+
+#if os(tvOS)
+/// iPhone and iPad navigation-bar modifiers. Apple TV has no status bar or navigation bar,
+/// so the same calls compile and do nothing.
+enum ZelefinNavigationTitleMode {
+    case automatic
+    case inline
+    case large
+}
+
+enum ZelefinToolbarBars {
+    case navigationBar
+    case tabBar
+    case bottomBar
+}
+
+enum ZelefinSearchPlacement {
+    case navigationBarDrawer(displayMode: ZelefinSearchDisplayMode)
+}
+
+enum ZelefinSearchDisplayMode {
+    case automatic
+    case always
+}
+
+enum ZelefinTextSelection {
+    case enabled
+    case disabled
+}
+
+extension View {
+    func navigationBarTitleDisplayMode(_ mode: ZelefinNavigationTitleMode) -> some View { self }
+
+    func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { self }
+
+    func statusBarHidden(_ hidden: Bool = true) -> some View { self }
+
+    func textSelection(_ selectability: ZelefinTextSelection) -> some View { self }
+
+    func toolbar(_ visibility: Visibility, for bars: ZelefinToolbarBars...) -> some View { self }
+
+    func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ZelefinToolbarBars...) -> some View { self }
+
+    func toolbarBackground(_ visibility: Visibility, for bars: ZelefinToolbarBars...) -> some View { self }
+
+    func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ZelefinToolbarBars...) -> some View { self }
+
+    func toolbarColorScheme(_ colorScheme: ColorScheme, for bars: ZelefinToolbarBars...) -> some View { self }
+
+    func searchable(
+        text: Binding<String>,
+        placement: ZelefinSearchPlacement,
+        prompt: Text? = nil
+    ) -> some View {
+        searchable(text: text, prompt: prompt)
+    }
+}
+#endif

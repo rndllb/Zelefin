@@ -1,5 +1,7 @@
 import SwiftUI
+#if !os(tvOS)
 import PhotosUI
+#endif
 
 struct SiloAvatarPickerView: View {
     @Environment(SessionStore.self) private var session
@@ -7,7 +9,9 @@ struct SiloAvatarPickerView: View {
 
     @State private var styleID = SiloProfileAvatars.styles[0].id
     @State private var batch = 0
+    #if !os(tvOS)
     @State private var pickerItem: PhotosPickerItem?
+    #endif
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var localPreview: UIImage?
@@ -22,7 +26,7 @@ struct SiloAvatarPickerView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     styleRow
@@ -64,10 +68,12 @@ struct SiloAvatarPickerView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
+            #if !os(tvOS)
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
                 Task { await upload(item) }
             }
+            #endif
         }
     }
 
@@ -147,6 +153,9 @@ struct SiloAvatarPickerView: View {
     }
 
     private var photosRow: some View {
+        #if os(tvOS)
+        EmptyView()
+        #else
         PhotosPicker(selection: $pickerItem, matching: .images, preferredItemEncoding: .compatible) {
             Label(AppLanguage.string("ui.choose_photo", default: "Choose Photo"), systemImage: "photo.on.rectangle")
                 .font(.body.weight(.medium))
@@ -156,6 +165,7 @@ struct SiloAvatarPickerView: View {
         .buttonStyle(.bordered)
         .disabled(isSaving)
         .accessibilityLabel("Upload a photo")
+        #endif
     }
 
     private func isCurrent(_ preset: SiloProfileAvatars.Preset) -> Bool {
@@ -179,6 +189,7 @@ struct SiloAvatarPickerView: View {
         }
     }
 
+    #if !os(tvOS)
     private func upload(_ item: PhotosPickerItem) async {
         let image: UIImage
         do {
@@ -213,6 +224,7 @@ struct SiloAvatarPickerView: View {
             errorMessage = error.localizedDescription
         }
     }
+    #endif
 
     private func remove() async {
         isSaving = true

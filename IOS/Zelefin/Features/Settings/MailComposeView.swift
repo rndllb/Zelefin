@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import MessageUI
 import SwiftUI
 import UIKit
@@ -53,3 +54,4 @@ struct MailComposeView: UIViewControllerRepresentable {
         }
     }
 }
+#endif

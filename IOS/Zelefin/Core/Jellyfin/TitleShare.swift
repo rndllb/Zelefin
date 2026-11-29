@@ -177,6 +177,7 @@ struct TitleShare: Hashable, Identifiable, Sendable {
 enum TitleSharePresenter {
     @MainActor
     static func present(_ share: TitleShare) {
+        #if !os(tvOS)
         let activity = UIActivityViewController(activityItems: share.activityItems, applicationActivities: nil)
         activity.excludedActivityTypes = [.addToReadingList, .assignToContact]
         guard let presenter = topViewController() else { return }
@@ -186,8 +187,12 @@ enum TitleSharePresenter {
             popover.permittedArrowDirections = []
         }
         presenter.present(activity, animated: true)
+        #else
+        _ = share
+        #endif
     }
 
+    #if !os(tvOS)
     @MainActor
     private static func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -199,4 +204,5 @@ enum TitleSharePresenter {
         }
         return controller
     }
+    #endif
 }

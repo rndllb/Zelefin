@@ -54,7 +54,7 @@ struct ScheduledTasksView: View {
                         .zelefinRowBackground()
                     }
                 }
-                .listStyle(.insetGrouped)
+                .zelefinInsetGroupedList()
                 .refreshable { await load(showProgress: false) }
             }
         }

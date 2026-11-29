@@ -178,8 +178,15 @@ struct SavedAccountBox: Codable, Equatable, Sendable {
 /// Persists signed-in accounts. Keychain is preferred; UserDefaults is used when
 /// the process has no keychain entitlement (common in unsigned Simulator runs, status -34018).
 struct SessionVault: Sendable {
+    /// Apple TV keeps its own sign-in. A session saved by iPhone, iPad, or Mac
+    /// must not open the TV app straight into the library.
+    #if os(tvOS)
+    private let defaultsKey = "zelefin.saved-session.tv"
+    private let service = "app.zelefin.client.session.tv"
+    #else
     private let defaultsKey = "zelefin.saved-session"
     private let service = "app.zelefin.client.session"
+    #endif
     private let account = "current"
 
     func load() throws -> SavedSession? {

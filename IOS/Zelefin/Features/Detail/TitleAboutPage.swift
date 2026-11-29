@@ -7,7 +7,7 @@ struct TitleAboutPage: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-            ScrollView {
+            ScrollView(showsIndicators: true) {
                 if let overview = item.overview, !overview.isEmpty {
                     Text(overview)
                         .font(.body)

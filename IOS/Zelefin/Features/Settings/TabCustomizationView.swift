@@ -2,7 +2,11 @@ import SwiftUI
 
 struct TabCustomizationView: View {
     @Environment(SessionStore.self) private var session
+    #if os(tvOS)
+    @AppStorage(AppTab.tvHiddenStorageKey) private var tvHiddenTabsRaw = AppTab.defaultHiddenRaw
+    #else
     @AppStorage(AppTab.customizationStorageKey) private var tabCustomization = AppTab.defaultCustomization()
+    #endif
     @AppStorage(AppTab.orderStorageKey) private var tabOrderRaw = AppTab.defaultOrderRaw
     @AppStorage(HomeLayoutPreferences.mergeContinueAndNextUpKey) private var mergeContinueAndNextUp = false
     @AppStorage(HomeRowKind.orderStorageKey) private var homeRowOrder = HomeRowKind.defaultOrderRaw
@@ -240,18 +244,24 @@ struct TabCustomizationView: View {
                 #else
                 Button(AppLanguage.string("settings.reset_tabs", default: "Reset Tabs")) {
                     tabOrderRaw = AppTab.defaultOrderRaw
+                    #if os(tvOS)
+                    tvHiddenTabsRaw = AppTab.defaultHiddenRaw
+                    #else
                     tabCustomization = AppTab.defaultCustomization()
+                    #endif
                 }
                 #endif
             }
             .zelefinRowBackground()
         }
         .zelefinSettingsChrome(title: AppLanguage.string("settings.interface", default: "Interface"))
+        #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 EditButton()
             }
         }
+        #endif
         .onChange(of: mergeContinueAndNextUp) {
             Task {
                 await session.refreshHome()
@@ -489,6 +499,15 @@ struct TabCustomizationView: View {
                         }
                     }
                 }
+                #if os(tvOS)
+                .contextMenu {
+                    Button(role: .destructive) {
+                        deleteCustomHomeRow(id: id)
+                    } label: {
+                        Label(AppLanguage.string("common.delete", default: "Delete"), systemImage: "trash")
+                    }
+                }
+                #else
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         deleteCustomHomeRow(id: id)
@@ -496,6 +515,7 @@ struct TabCustomizationView: View {
                         Label(AppLanguage.string("common.delete", default: "Delete"), systemImage: "trash")
                     }
                 }
+                #endif
             }
         }
     }
@@ -564,7 +584,11 @@ struct TabCustomizationView: View {
     private var enabledDockTabCount: Int {
         AppTab.ordered(from: tabOrderRaw).filter { tab in
             if session.hidesLiveTV && tab == .liveTV { return false }
+            #if os(tvOS)
+            return AppTab.isShown(tab, hiddenRaw: tvHiddenTabsRaw)
+            #else
             return !tab.canHide || tabCustomization[sidebarVisibility: tab.customizationID] != .hidden
+            #endif
         }.count
     }
 
@@ -604,6 +628,18 @@ struct TabCustomizationView: View {
     }
 
     private func visibilityBinding(for tab: AppTab) -> Binding<Bool> {
+        #if os(tvOS)
+        Binding(
+            get: { AppTab.isShown(tab, hiddenRaw: tvHiddenTabsRaw) },
+            set: { isOn in
+                let alreadyOn = AppTab.isShown(tab, hiddenRaw: tvHiddenTabsRaw)
+                if isOn, !alreadyOn, !canEnableAnotherDockItem {
+                    return
+                }
+                tvHiddenTabsRaw = AppTab.hiddenRaw(setting: tab, shown: isOn, current: tvHiddenTabsRaw)
+            }
+        )
+        #else
         Binding(
             get: { tabCustomization[sidebarVisibility: tab.customizationID] != .hidden },
             set: { isOn in
@@ -614,13 +650,16 @@ struct TabCustomizationView: View {
                 tabCustomization[sidebarVisibility: tab.customizationID] = isOn ? .automatic : .hidden
             }
         )
+        #endif
     }
 
     private func moveTabs(from offsets: IndexSet, to destination: Int) {
         var order = AppTab.ordered(from: tabOrderRaw)
         order.move(fromOffsets: offsets, toOffset: destination)
         tabOrderRaw = AppTab.raw(from: order)
+        #if !os(tvOS)
         tabCustomization.resetSectionOrder()
+        #endif
     }
 }
 
@@ -635,7 +674,8 @@ struct CustomHomeRowEditorView: View {
     @State private var showFilters = false
     @State private var showSort = false
     @State private var confirmDelete = false
-    @State private var savedTitle: String?
+    /// True after Save until the next edit, so the button reads "Saved" and the page stays open.
+    @State private var justSaved = false
 
     init(rowID: String) {
         self.rowID = rowID
@@ -676,8 +716,17 @@ struct CustomHomeRowEditorView: View {
         .zelefinSettingsChrome(title: AppLanguage.string("settings.custom_row", default: "Custom Row"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(AppLanguage.string("common.save", default: "Save")) { save() }
-                    .fontWeight(.semibold)
+                Button {
+                    save()
+                } label: {
+                    if justSaved {
+                        Label(AppLanguage.string("common.saved", default: "Saved"), systemImage: "checkmark")
+                    } else {
+                        Text(AppLanguage.string("common.save", default: "Save"))
+                    }
+                }
+                .fontWeight(.semibold)
+                .disabled(justSaved)
             }
         }
         .catalogFilterSheets(
@@ -690,26 +739,15 @@ struct CustomHomeRowEditorView: View {
             Button(AppLanguage.string("common.delete", default: "Delete"), role: .destructive) { deleteRow() }
             Button(AppLanguage.string("common.cancel", default: "Cancel"), role: .cancel) {}
         }
-        .alert(
-            AppLanguage.string("settings.custom_row_saved", default: "Custom row saved"),
-            isPresented: Binding(
-                get: { savedTitle != nil },
-                set: { if !$0 { savedTitle = nil } }
-            )
-        ) {
-            Button(AppLanguage.string("common.ok", default: "OK")) {
-                savedTitle = nil
-                dismiss()
-            }
-        } message: {
-            Text(savedConfirmation)
-        }
         .task { await loadOptions() }
         .onChange(of: browseQuery) { _, _ in
             draft = draft.withQuery(browseQuery)
         }
         .onChange(of: draft.scope) { _, _ in
             Task { await loadOptions() }
+        }
+        .onChange(of: draft) { _, _ in
+            justSaved = false
         }
     }
 
@@ -723,18 +761,6 @@ struct CustomHomeRowEditorView: View {
         }
     }
 
-    private var savedConfirmation: String {
-        let trimmed = savedTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let title = trimmed.isEmpty
-            ? AppLanguage.string("settings.custom_row", default: "Custom Row")
-            : trimmed
-        return AppLanguage.format(
-            "settings.custom_row_saved_detail",
-            default: "“%@” is saved.",
-            title
-        )
-    }
-
     private func save() {
         var next = draft.withQuery(browseQuery)
         if next.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -742,11 +768,11 @@ struct CustomHomeRowEditorView: View {
         }
         draft = next
         CustomHomeRows.update(next)
+        justSaved = true
         Task {
             await session.refreshHome()
             await session.pushDisplayPreferences()
         }
-        savedTitle = next.title
     }
 
     private func deleteRow() {

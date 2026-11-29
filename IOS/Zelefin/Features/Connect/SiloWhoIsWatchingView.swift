@@ -16,8 +16,26 @@ struct SiloWhoIsWatchingView: View {
     @State private var selectedID: String?
     @State private var pin = ""
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #if os(tvOS)
+    private enum TVProfileFocus: Hashable {
+        case profile(String)
+        case pin
+        case submit
+        case footer
+    }
+
+    @FocusState private var tvFocus: TVProfileFocus?
+    #endif
 
     var body: some View {
+        #if os(tvOS)
+        tvWatching
+        #else
+        phoneWatching
+        #endif
+    }
+
+    private var phoneWatching: some View {
         ZStack {
             ZStack {
                 LoginPalette.canvas
@@ -168,10 +186,230 @@ struct SiloWhoIsWatchingView: View {
         selectedID = profile.id
         if profile.hasPin {
             pin = ""
+            #if os(tvOS)
+            tvFocus = .pin
+            #endif
             return
         }
         Task { await onSelect(profile, nil) }
     }
+
+    #if os(tvOS)
+    private var tvWatching: some View {
+        ZStack {
+            LoginPalette.canvas.ignoresSafeArea()
+            LoginCanvasGlow(isRegularWidth: true)
+            VStack(spacing: 28) {
+                Text(AppLanguage.string("connect.who_is_watching_alt", default: "Who's watching?"))
+                    .font(.system(size: 48, weight: .semibold))
+                    .foregroundStyle(LoginPalette.primaryText)
+                    .accessibilityAddTraits(.isHeader)
+
+                if let notice, !notice.isEmpty {
+                    Text(notice)
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(Color(red: 1, green: 0.8, blue: 0.45))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 80)
+                }
+
+                if profiles.isEmpty {
+                    Text(AppLanguage.string("connect.no_profiles", default: "This account has no household profiles yet."))
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(LoginPalette.secondaryText)
+                } else {
+                    tvProfileRow
+                }
+
+                if let selected, selected.hasPin {
+                    tvPinRow(for: selected)
+                }
+
+                if let errorMessage, !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(LoginPalette.failure)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 80)
+                }
+
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                }
+
+                if let footerTitle, onFooter != nil {
+                    Button {
+                        onFooter?()
+                    } label: {
+                        Text(footerTitle)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(LoginPalette.primaryText)
+                            .padding(.vertical, 14)
+                            .padding(.horizontal, 28)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5)
+                            )
+                            .modifier(TVLoginFocus())
+                    }
+                    .buttonStyle(TVPlainButtonStyle())
+                    .focusEffectDisabled()
+                    .disabled(isBusy)
+                    .focused($tvFocus, equals: .footer)
+                    .accessibilityLabel(footerTitle)
+                }
+            }
+            .padding(.horizontal, 64)
+            .padding(.vertical, 36)
+        }
+        .defaultFocus($tvFocus, profiles.first.map { .profile($0.id) } ?? .footer)
+    }
+
+    private var tvProfileRow: some View {
+        GeometryReader { geo in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 36) {
+                    Spacer(minLength: 8)
+                    ForEach(profiles) { profile in
+                        Button {
+                            choose(profile)
+                        } label: {
+                            VStack(spacing: 14) {
+                                ZStack(alignment: .bottomTrailing) {
+                                    HouseholdProfileAvatar(profile: profile, size: 148)
+                                    if profile.hasPin {
+                                        Image(systemName: "lock.fill")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 32, height: 32)
+                                            .background(Circle().fill(Color.black.opacity(0.72)))
+                                            .offset(x: 6, y: 6)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .modifier(TVAvatarFocus(isCurrent: profile.id == currentID, isSelected: profile.id == selectedID))
+                                Text(profile.name)
+                                    .font(.system(size: 22, weight: .semibold))
+                                    .foregroundStyle(LoginPalette.primaryText)
+                                    .lineLimit(1)
+                                if profile.isChild {
+                                    Text(AppLanguage.string("connect.kids", default: "Kids"))
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(LoginPalette.captionText)
+                                }
+                            }
+                            .frame(width: 180)
+                        }
+                        .buttonStyle(TVPlainButtonStyle())
+                        .focusEffectDisabled()
+                        .disabled(isBusy)
+                        .focused($tvFocus, equals: .profile(profile.id))
+                        .accessibilityLabel(accessibilityLabel(for: profile))
+                    }
+                    Spacer(minLength: 8)
+                }
+                .frame(minWidth: geo.size.width)
+            }
+            .focusSection()
+        }
+        .frame(height: 250)
+    }
+
+    private func tvPinRow(for profile: SiloProfile) -> some View {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("PIN for \(profile.name)")
+                    .font(.system(size: 14, weight: .bold))
+                    .tracking(1.1)
+                    .foregroundStyle(LoginPalette.captionText)
+                ZStack(alignment: .leading) {
+                    TVLoginTextInput(
+                        text: $pin,
+                        placeholder: AppLanguage.string("connect.pin", default: "PIN"),
+                        isSecure: true,
+                        keyboard: .numberPad,
+                        contentType: .oneTimeCode,
+                        submit: .go,
+                        onSubmit: {
+                            let trimmed = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !trimmed.isEmpty, !isBusy else { return }
+                            Task { await onSelect(profile, pin) }
+                        }
+                    )
+                    .focused($tvFocus, equals: .pin)
+                    Text(pin.isEmpty ? AppLanguage.string("connect.pin", default: "PIN") : String(repeating: "•", count: pin.count))
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(pin.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
+                        .padding(.leading, 20)
+                        .allowsHitTesting(false)
+                }
+                .frame(height: 58)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.white.opacity(tvFocus == .pin ? 0.14 : 0.08))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(tvFocus == .pin ? Color.white : LoginPalette.divider, lineWidth: tvFocus == .pin ? 3 : 1)
+                )
+            }
+            .frame(width: 360)
+
+            Button {
+                Task { await onSelect(profile, pin) }
+            } label: {
+                Text(AppLanguage.string("common.continue", default: "Continue"))
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(LoginPalette.actionLabel)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [LoginPalette.lavender, LoginPalette.sky],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                    )
+                    .modifier(TVLoginFocus())
+                    .opacity(pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy ? 0.42 : 1)
+            }
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+            .disabled(pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+            .focused($tvFocus, equals: .submit)
+            .frame(width: 240)
+            .padding(.top, 22)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private struct TVAvatarFocus: ViewModifier {
+        @Environment(\.isFocused) private var isFocused
+        var isCurrent: Bool
+        var isSelected: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            Color.white,
+                            lineWidth: isFocused ? 4 : ((isSelected || isCurrent) ? 2 : 0)
+                        )
+                )
+                .scaleEffect(isFocused ? 1.06 : 1)
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+        }
+    }
+    #endif
 
     private func accessibilityLabel(for profile: SiloProfile) -> String {
         var parts = [profile.name]

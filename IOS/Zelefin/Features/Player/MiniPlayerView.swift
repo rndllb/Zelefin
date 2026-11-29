@@ -69,13 +69,13 @@ private struct RootPlayerRouting: ViewModifier {
 /// Scroll-down / scroll-up motion is owned by `tabBarMinimizeBehavior` on `MainTabView`.
 struct MiniPlayerView: View {
     var body: some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, tvOS 26.0, *) {
             MiniPlayerAccessory()
         }
     }
 }
 
-@available(iOS 26.0, *)
+@available(iOS 26.0, tvOS 26.0, *)
 private struct MiniPlayerAccessory: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -217,6 +217,9 @@ struct MiniPlayerDockChrome: ViewModifier {
     var isEnabled: Bool
 
     func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+        #else
         if #available(iOS 26.1, *) {
             content
                 .tabBarMinimizeBehavior(.onScrollDown)
@@ -236,6 +239,7 @@ struct MiniPlayerDockChrome: ViewModifier {
         } else {
             content
         }
+        #endif
     }
 }
 
