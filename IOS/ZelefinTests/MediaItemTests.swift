@@ -2539,6 +2539,16 @@ final class MiniPlayerHomeBandTests: XCTestCase {
         )
         XCTAssertFalse(
             MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: band,
+                windowBounds: phone,
+                className: "FloatingTabBar",
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+        XCTAssertFalse(
+            MiniPlayerHomeBand.shouldSilencePan(
                 viewFrame: phone,
                 windowBounds: phone,
                 className: "UIHostingView",

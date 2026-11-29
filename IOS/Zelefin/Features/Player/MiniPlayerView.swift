@@ -253,6 +253,7 @@ enum MiniPlayerHomeBand {
         if isScrollView || isTabBar || isControl { return false }
         let name = className.lowercased()
         if name.contains("scrollview") { return false }
+        if name.contains("floatingtabbar") { return false }
         if name.contains("accessory") { return true }
         let band = CGRect(
             x: windowBounds.minX,

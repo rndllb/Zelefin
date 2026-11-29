@@ -635,6 +635,7 @@ struct CustomHomeRowEditorView: View {
     @State private var showFilters = false
     @State private var showSort = false
     @State private var confirmDelete = false
+    @State private var savedTitle: String?
 
     init(rowID: String) {
         self.rowID = rowID
@@ -689,6 +690,20 @@ struct CustomHomeRowEditorView: View {
             Button(AppLanguage.string("common.delete", default: "Delete"), role: .destructive) { deleteRow() }
             Button(AppLanguage.string("common.cancel", default: "Cancel"), role: .cancel) {}
         }
+        .alert(
+            AppLanguage.string("settings.custom_row_saved", default: "Custom row saved"),
+            isPresented: Binding(
+                get: { savedTitle != nil },
+                set: { if !$0 { savedTitle = nil } }
+            )
+        ) {
+            Button(AppLanguage.string("common.ok", default: "OK")) {
+                savedTitle = nil
+                dismiss()
+            }
+        } message: {
+            Text(savedConfirmation)
+        }
         .task { await loadOptions() }
         .onChange(of: browseQuery) { _, _ in
             draft = draft.withQuery(browseQuery)
@@ -708,14 +723,30 @@ struct CustomHomeRowEditorView: View {
         }
     }
 
+    private var savedConfirmation: String {
+        let trimmed = savedTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let title = trimmed.isEmpty
+            ? AppLanguage.string("settings.custom_row", default: "Custom Row")
+            : trimmed
+        return AppLanguage.format(
+            "settings.custom_row_saved_detail",
+            default: "“%@” is saved.",
+            title
+        )
+    }
+
     private func save() {
-        let next = draft.withQuery(browseQuery)
+        var next = draft.withQuery(browseQuery)
+        if next.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            next.title = AppLanguage.string("settings.custom_row", default: "Custom Row")
+        }
+        draft = next
         CustomHomeRows.update(next)
         Task {
             await session.refreshHome()
             await session.pushDisplayPreferences()
         }
-        dismiss()
+        savedTitle = next.title
     }
 
     private func deleteRow() {

@@ -50,10 +50,12 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -554,6 +556,7 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit, onSaved: () -
     }
     var draft by remember(rowId) { mutableStateOf(existing) }
     var query by remember(rowId) { mutableStateOf(existing.browseQuery) }
+    var savedTitle by remember(rowId) { mutableStateOf<String?>(null) }
     val latestDraft by rememberUpdatedState(draft)
     val latestQuery by rememberUpdatedState(query)
     val latestSaved by rememberUpdatedState(onSaved)
@@ -565,9 +568,28 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit, onSaved: () -
             CustomHomeRows.update(context, saved)
             model.pushDisplayPreferences()
             model.refreshLibrary()
-            latestSaved()
+            savedTitle = title
         }
         onDispose { chrome.onSave = null }
+    }
+
+    savedTitle?.let { title ->
+        AlertDialog(
+            onDismissRequest = {
+                savedTitle = null
+                latestSaved()
+            },
+            title = { Text("Custom row saved") },
+            text = { Text("“$title” is saved.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    savedTitle = null
+                    latestSaved()
+                }) {
+                    Text(stringResource(R.string.common_ok))
+                }
+            },
+        )
     }
 
     SettingsHeader(stringResource(R.string.ui_name))
