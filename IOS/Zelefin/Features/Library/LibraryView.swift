@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Library rows take the width of the page they are on. Backdrop art has its own ideal
+/// width; that must not become the row width on iPhone.
+enum LibraryPageLayout {
+    static func contentWidth(pageWidth: CGFloat) -> CGFloat? {
+        guard pageWidth.isFinite, pageWidth > 1 else { return nil }
+        return pageWidth
+    }
+}
+
 struct LibraryView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.tabBarPlacement) private var tabBarPlacement
@@ -54,29 +63,34 @@ struct LibraryView: View {
                     description: Text(errorMessage)
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            if let catalogCounts, catalogCounts.showsHeaderStats {
-                                LibraryServerStats(counts: catalogCounts)
+                // The page width, not a backdrop's ideal width. `scrollClipDisabled` otherwise
+                // lets a room band lay out at an iPad-sized width and center the overflow on iPhone.
+                GeometryReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 32) {
+                            VStack(alignment: .leading, spacing: 16) {
+                                if let catalogCounts, catalogCounts.showsHeaderStats {
+                                    LibraryServerStats(counts: catalogCounts)
+                                }
+                                rooms
                             }
-                            rooms
+                            if showsJumpRow {
+                                jumpRow
+                            }
+                            if !collectionCovers.isEmpty {
+                                collections
+                            }
                         }
-                        if showsJumpRow {
-                            jumpRow
-                        }
-                        if !collectionCovers.isEmpty {
-                            collections
-                        }
+                        .frame(width: LibraryPageLayout.contentWidth(pageWidth: proxy.size.width), alignment: .leading)
+                        .padding(.top, RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
+                        .padding(.bottom, 32)
                     }
-                    .padding(.top, RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
-                    .padding(.bottom, 32)
+                    .scrollClipDisabled()
+                    .zelefinScrollEdgeBlur()
+                    .zelefinPinnedBottomEdge()
+                    .zelefinHeaderScrollVisibility($headerVisible)
+                    .refreshable { await load() }
                 }
-                .scrollClipDisabled()
-                .zelefinScrollEdgeBlur()
-                .zelefinPinnedBottomEdge()
-                .zelefinHeaderScrollVisibility($headerVisible)
-                .refreshable { await load() }
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
@@ -506,41 +520,43 @@ private struct LibraryRoomBand: View {
     }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            wash
-            LinearGradient(
-                colors: [
-                    Color.black.opacity(0.82),
-                    Color.black.opacity(0.38),
-                    Color.black.opacity(0.12)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(library.name)
-                        .font(.title.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.75)
-                    if let caption {
-                        Text(caption)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.62))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if showsArtwork {
-                    fan
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(library.name)
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                if let caption {
+                    Text(caption)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.62))
                 }
             }
-            .padding(.leading, 20)
-            .padding(.trailing, 16)
+            // minWidth 0 lets a long name wrap inside the phone instead of widening the row.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+            if showsArtwork {
+                fan
+            }
         }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
+        .padding(.leading, 20)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+        .background {
+            ZStack {
+                wash
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.82),
+                        Color.black.opacity(0.38),
+                        Color.black.opacity(0.12)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
+        }
         .posterCard(cornerRadius: 18)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -636,15 +652,20 @@ private struct LibraryRoomBand: View {
                 .foregroundStyle(.white.opacity(0.34))
                 .frame(width: posterSize.width, height: posterSize.height)
         } else {
-            HStack(spacing: overlap) {
+            // Fixed stack width so the posters stay inside the row instead of stretching it.
+            let step = posterSize.width + overlap
+            let width = posterSize.width + step * CGFloat(max(art.count - 1, 0))
+            ZStack(alignment: .leading) {
                 ForEach(Array(art.enumerated()), id: \.element.id) { index, item in
                     PosterImage(url: session.library?.primaryURL(for: item), contentMode: .fill)
                         .frame(width: posterSize.width, height: posterSize.height)
                         .posterCard(cornerRadius: 8)
                         .shadow(color: .black.opacity(0.5), radius: 8, x: -3, y: 2)
+                        .offset(x: step * CGFloat(index))
                         .zIndex(Double(index))
                 }
             }
+            .frame(width: width, height: posterSize.height, alignment: .leading)
         }
     }
 

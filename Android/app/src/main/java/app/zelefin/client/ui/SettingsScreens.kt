@@ -215,6 +215,8 @@ enum class SettingsBarAction { Done, Back, Cancel }
 internal class SettingsChrome {
     var title by mutableStateOf<String?>(null)
     var onBack by mutableStateOf<(() -> Unit)?>(null)
+    /** Custom row editor. Saving writes the row and leaves the screen. */
+    var onSave by mutableStateOf<(() -> Unit)?>(null)
 }
 
 internal val LocalSettingsChrome = compositionLocalOf { SettingsChrome() }
@@ -1261,6 +1263,19 @@ fun SettingsTopicScreen(
                     )
                 }
             }
+        } else if (id.startsWith(CustomHomeTopicPrefix)) {
+            {
+                val label = stringResource(R.string.common_save)
+                SettingsGlassButton(label, { chrome.onSave?.invoke() }, circle = false) {
+                    Text(
+                        label,
+                        color = Color.White,
+                        fontFamily = ZelefinFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                    )
+                }
+            }
         } else {
             null
         },
@@ -1295,6 +1310,7 @@ fun SettingsTopicScreen(
                 id.startsWith(CustomHomeTopicPrefix) -> CustomHomeRowEditorTopic(
                     rowId = id.removePrefix(CustomHomeTopicPrefix),
                     onDeleted = onBack,
+                    onSaved = onBack,
                 )
                 else -> Text("Nothing to change here yet.", color = Secondary, fontFamily = ZelefinFont)
             }

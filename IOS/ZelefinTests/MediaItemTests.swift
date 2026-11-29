@@ -2468,4 +2468,84 @@ final class SidebarLayoutMetricsTests: XCTestCase {
         )
         XCTAssertEqual(PosterGridLayout.columnCount(expandedWidth: 100), 3)
     }
+
+    func testLibraryRowsUseThePageTheyAreOn() {
+        XCTAssertEqual(LibraryPageLayout.contentWidth(pageWidth: 440), 440)
+        XCTAssertEqual(LibraryPageLayout.contentWidth(pageWidth: 834), 834)
+        XCTAssertNil(LibraryPageLayout.contentWidth(pageWidth: 0))
+        XCTAssertNil(LibraryPageLayout.contentWidth(pageWidth: .nan))
+    }
+}
+
+final class MiniPlayerHomeBandTests: XCTestCase {
+    private let phone = CGRect(x: 0, y: 0, width: 440, height: 956)
+
+    func testHomeIndicatorBandSilencesTheAccessoryPan() {
+        let band = CGRect(x: 0, y: 900, width: 440, height: 80)
+        XCTAssertTrue(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: band,
+                windowBounds: phone,
+                className: "Platter",
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+        XCTAssertTrue(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: phone,
+                windowBounds: phone,
+                className: "NowPlayingAccessory",
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+        let searchCircle = CGRect(x: 380, y: 900, width: 52, height: 52)
+        XCTAssertFalse(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: searchCircle,
+                windowBounds: phone,
+                className: "SearchButton",
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+    }
+
+    func testScrollViewAndTabBarKeepTheirPans() {
+        let band = CGRect(x: 0, y: 900, width: 440, height: 80)
+        XCTAssertFalse(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: band,
+                windowBounds: phone,
+                className: "UIScrollView",
+                isScrollView: true,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+        XCTAssertFalse(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: band,
+                windowBounds: phone,
+                className: "UITabBar",
+                isScrollView: false,
+                isTabBar: true,
+                isControl: false
+            )
+        )
+        XCTAssertFalse(
+            MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: phone,
+                windowBounds: phone,
+                className: "UIHostingView",
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
+        )
+    }
 }

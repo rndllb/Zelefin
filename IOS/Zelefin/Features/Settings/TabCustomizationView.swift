@@ -715,6 +715,7 @@ struct CustomHomeRowEditorView: View {
             await session.refreshHome()
             await session.pushDisplayPreferences()
         }
+        dismiss()
     }
 
     private func deleteRow() {

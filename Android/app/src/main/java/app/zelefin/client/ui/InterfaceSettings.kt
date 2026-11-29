@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -542,9 +543,10 @@ private fun ReorderRow(
 
 /** Editor for a custom Home filter row (Interface → custom-home:&lt;id&gt;). */
 @Composable
-fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
+fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit, onSaved: () -> Unit) {
     val model: ZelefinModel = viewModel()
     val context = LocalContext.current
+    val chrome = LocalSettingsChrome.current
     val existing = CustomHomeRows.row(rowId)
     if (existing == null) {
         Text("This custom row was removed.", color = InterfaceCaption, fontFamily = FontFamily.SansSerif)
@@ -552,14 +554,20 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
     }
     var draft by remember(rowId) { mutableStateOf(existing) }
     var query by remember(rowId) { mutableStateOf(existing.browseQuery) }
+    val latestDraft by rememberUpdatedState(draft)
+    val latestQuery by rememberUpdatedState(query)
+    val latestSaved by rememberUpdatedState(onSaved)
 
-    fun persist(next: CustomHomeRow, nextQuery: CatalogBrowseQuery = query) {
-        val saved = next.withQuery(nextQuery)
-        draft = saved
-        query = nextQuery
-        CustomHomeRows.update(context, saved)
-        model.pushDisplayPreferences()
-        model.refreshLibrary()
+    DisposableEffect(rowId) {
+        chrome.onSave = {
+            val title = latestDraft.title.ifBlank { "Custom Row" }
+            val saved = latestDraft.copy(title = title).withQuery(latestQuery)
+            CustomHomeRows.update(context, saved)
+            model.pushDisplayPreferences()
+            model.refreshLibrary()
+            latestSaved()
+        }
+        onDispose { chrome.onSave = null }
     }
 
     SettingsHeader(stringResource(R.string.ui_name))
@@ -568,7 +576,7 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
             label = "Title",
             value = draft.title,
             icon = Icons.Outlined.Tune,
-            onChange = { persist(draft.copy(title = it.ifBlank { "Custom Row" })) },
+            onChange = { draft = draft.copy(title = it) },
             placeholder = "Custom Row",
         )
     }
@@ -579,7 +587,7 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
             label = "Scope",
             choices = CustomHomeRowScope.entries.map { SettingsChoice(it, it.title) },
             selected = draft.resolvedScope,
-            onSelect = { scope -> persist(draft.copy(scope = scope.raw)) },
+            onSelect = { scope -> draft = draft.copy(scope = scope.raw) },
         )
     }
     SettingsFooter("Movies is the default. Shows and Movies & Shows browse those libraries with the same filters.")
@@ -591,18 +599,15 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
             choices = CatalogSortField.entries.map { SettingsChoice(it, it.title) },
             selected = query.sort,
             onSelect = { field ->
-                persist(
-                    draft,
-                    query.copy(
-                        sort = field,
-                        sortAscending = if (field.allowsDirection) query.sortAscending else true,
-                    ),
+                query = query.copy(
+                    sort = field,
+                    sortAscending = if (field.allowsDirection) query.sortAscending else true,
                 )
             },
         )
         if (query.sort.allowsDirection) {
             SettingsToggleRow(stringResource(R.string.ui_ascending), query.sortAscending, onChange = { on ->
-                persist(draft, query.copy(sortAscending = on))
+                query = query.copy(sortAscending = on)
             })
         }
     }
@@ -612,7 +617,7 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
         CatalogStatusFilter.entries.forEach { status ->
             SettingsToggleRow(status.title, status in query.statuses, onChange = { on ->
                 val next = if (on) query.statuses + status else query.statuses - status
-                persist(draft, query.copy(statuses = next))
+                query = query.copy(statuses = next)
             })
         }
     }
