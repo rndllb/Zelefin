@@ -21,7 +21,7 @@ Apple TV, Android TV, and Roku TV are coming; all three are in development now.
 <img src="https://img.shields.io/badge/SyncPlay-Jellyfin-00A4DC?style=flat-square&labelColor=111111" alt="SyncPlay" />
 <img src="https://img.shields.io/badge/Seerr%20%C2%B7%20Ombi-requests-22c55e?style=flat-square&labelColor=111111" alt="Seerr and Ombi" />
 
-[Jump](#what-you-get) · [Servers](#servers) · [Platforms](#who-gets-what) · [Run](#run-it) · [Plugin](https://github.com/rndllb/Zelefin-Plugin) · [Site](https://zelefin.app)
+[Jump](#what-you-get) · [Servers](#servers) · [Platforms](#who-gets-what) · [Run](#run-it) · [Changelog](CHANGELOG.md) · [Plugin](https://github.com/rndllb/Zelefin-Plugin) · [Site](https://zelefin.app)
 
 </div>
 
@@ -113,7 +113,7 @@ Movies and episodes for offline play. Downloads tab with storage totals. Progres
 
 ### ▶️ Playback
 
-Play, pause, skip, speed, audio, subtitles, chapters. Resume from the server. Direct play when the device can decode; transcode only when it cannot. MPV by default on both platforms, with every audio and subtitle track in the file in the menus; AetherEngine and Apple’s player on iPhone, ExoPlayer on Android.
+Play, pause, skip, speed, audio, subtitles, chapters. Resume from the server. Direct play when the device can decode; transcode only when it cannot. MPV by default on both platforms, with every audio and subtitle track in the file in the menus; AetherEngine and Apple’s player on iPhone, ExoPlayer on Android. Playback pauses when you leave the app, unless Picture in Picture When Leaving is on.
 
 </td>
 <td width="33%" valign="top">
