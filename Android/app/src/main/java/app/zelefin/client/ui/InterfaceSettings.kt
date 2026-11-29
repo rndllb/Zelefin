@@ -582,7 +582,10 @@ fun CustomHomeRowEditorTopic(rowId: String, onDeleted: () -> Unit) {
             label = "Title",
             value = draft.title,
             icon = Icons.Outlined.Tune,
-            onChange = { draft = draft.copy(title = it) },
+            onChange = {
+                draft = draft.copy(title = it)
+                justSaved = false
+            },
             placeholder = "Custom Row",
         )
     }
