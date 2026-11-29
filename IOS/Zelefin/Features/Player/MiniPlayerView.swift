@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Shared zoom between the mini player artwork and the full-screen player, like Apple Music's
 /// Now Playing. `RootView` owns the namespace; the accessory marks the source.
@@ -128,6 +129,9 @@ private struct MiniPlayerAccessory: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel(for: item))
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text(AppLanguage.string("common.close", default: "Close"))) {
+            session.clearNowPlaying()
+        }
     }
 
     private func compact(_ item: MediaItem) -> some View {
@@ -137,6 +141,9 @@ private struct MiniPlayerAccessory: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
             Spacer(minLength: 6)
+            transportButton(systemImage: "xmark", label: AppLanguage.string("common.close", default: "Close")) {
+                session.clearNowPlaying()
+            }
             transportButton(systemImage: "play.fill", label: AppLanguage.string("common.play", default: "Play")) {
                 session.presentNowPlaying()
             }
@@ -147,9 +154,16 @@ private struct MiniPlayerAccessory: View {
         .onTapGesture {
             session.presentNowPlaying()
         }
+        .contextMenu {
+            Button(AppLanguage.string("common.play", default: "Play")) { session.presentNowPlaying() }
+            Button(AppLanguage.string("player.stop", default: "Stop"), role: .destructive) { session.clearNowPlaying() }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel(for: item))
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text(AppLanguage.string("common.close", default: "Close"))) {
+            session.clearNowPlaying()
+        }
     }
 
     @ViewBuilder
@@ -209,6 +223,7 @@ struct MiniPlayerDockChrome: ViewModifier {
                 .tabViewBottomAccessory(isEnabled: isEnabled) {
                     MiniPlayerView()
                 }
+                .background(MiniPlayerDragShield(isActive: isEnabled))
         } else if #available(iOS 26.0, *) {
             content
                 .tabBarMinimizeBehavior(.onScrollDown)
@@ -217,8 +232,138 @@ struct MiniPlayerDockChrome: ViewModifier {
                         MiniPlayerView()
                     }
                 }
+                .background(MiniPlayerDragShield(isActive: isEnabled))
         } else {
             content
+        }
+    }
+}
+
+/// Which pans a swipe through the black home-indicator band is allowed to move.
+/// Scroll views still drive `tabBarMinimizeBehavior`. The accessory's own pan does not.
+enum MiniPlayerHomeBand {
+    static func shouldSilencePan(
+        viewFrame: CGRect,
+        windowBounds: CGRect,
+        className: String,
+        isScrollView: Bool,
+        isTabBar: Bool,
+        isControl: Bool
+    ) -> Bool {
+        if isScrollView || isTabBar || isControl { return false }
+        let name = className.lowercased()
+        if name.contains("scrollview") { return false }
+        if name.contains("floatingtabbar") { return false }
+        if name.contains("accessory") { return true }
+        let band = CGRect(
+            x: windowBounds.minX,
+            y: windowBounds.maxY - 48,
+            width: windowBounds.width,
+            height: 48
+        )
+        guard viewFrame.intersects(band) else { return false }
+        guard viewFrame.height > 20, viewFrame.height < windowBounds.height * 0.45 else { return false }
+        guard viewFrame.width > windowBounds.width * 0.4 else { return false }
+        return true
+    }
+}
+
+/// The now-playing accessory's pan covers the black band behind the home indicator.
+/// A swipe there morphs the icon between the inline and expanded slots. Scrolling still
+/// collapses the bar through `tabBarMinimizeBehavior`; this only turns that pan off.
+private struct MiniPlayerDragShield: UIViewRepresentable {
+    var isActive: Bool
+
+    func makeUIView(context: Context) -> ShieldView {
+        let view = ShieldView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ uiView: ShieldView, context: Context) {
+        uiView.isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        uiView.isActive = isActive
+        uiView.apply()
+    }
+
+    static func dismantleUIView(_ uiView: ShieldView, coordinator: ()) {
+        uiView.restore()
+    }
+
+    final class ShieldView: UIView {
+        var isActive = false
+        var isPhone = false
+        private var disabled: [UIPanGestureRecognizer] = []
+        private var retriesLeft = 0
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            DispatchQueue.main.async { [weak self] in self?.apply() }
+        }
+
+        func apply() {
+            guard isActive, isPhone, window != nil else {
+                restore()
+                return
+            }
+            silenceAccessoryPans()
+            // The accessory is installed after this view, so look again once it is on screen.
+            guard retriesLeft == 0 else { return }
+            retriesLeft = 4
+            retry()
+        }
+
+        func restore() {
+            retriesLeft = 0
+            for pan in disabled {
+                pan.isEnabled = true
+            }
+            disabled.removeAll()
+        }
+
+        private func retry() {
+            guard retriesLeft > 0 else { return }
+            retriesLeft -= 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, self.isActive, self.isPhone, self.window != nil else { return }
+                self.silenceAccessoryPans()
+                self.retry()
+            }
+        }
+
+        private func silenceAccessoryPans() {
+            guard let window else { return }
+            var stack = window.subviews
+            var index = 0
+            while index < stack.count {
+                let view = stack[index]
+                index += 1
+                if view is UIScrollView { continue }
+                if shouldSilence(view, in: window) {
+                    for case let pan as UIPanGestureRecognizer in view.gestureRecognizers ?? [] where pan.isEnabled {
+                        pan.isEnabled = false
+                        disabled.append(pan)
+                    }
+                }
+                stack.append(contentsOf: view.subviews)
+            }
+        }
+
+        /// Short, wide chrome that reaches into the home-indicator band. Full-screen
+        /// containers and the scroll view stay interactive.
+        private func shouldSilence(_ view: UIView, in window: UIWindow) -> Bool {
+            if view is UIScrollView || view is UITabBar || view is UIControl { return false }
+            let name = String(describing: type(of: view)).lowercased()
+            if name.contains("scrollview") { return false }
+            return MiniPlayerHomeBand.shouldSilencePan(
+                viewFrame: view.convert(view.bounds, to: window),
+                windowBounds: window.bounds,
+                className: name,
+                isScrollView: false,
+                isTabBar: false,
+                isControl: false
+            )
         }
     }
 }
