@@ -13,12 +13,7 @@ struct RootView: View {
         let _ = appLanguage
         rootContent
             .environment(\.nowPlayingTransition, nowPlayingTransition)
-            .sheet(item: $profileSheet) { destination in
-                ProfileSheetContainer(destination: destination)
-                    .environment(session)
-                    .environment(downloads)
-                    .environment(\.playsInLocalCover, true)
-            }
+            .modifier(ProfileSheetPresenter(profileSheet: $profileSheet))
             .modifier(RootNotificationModifier(profileSheet: $profileSheet))
             .modifier(RootSessionLifecycleModifier(profileSheet: $profileSheet))
             .sheet(item: Binding(
@@ -233,6 +228,15 @@ private struct RootSessionLifecycleModifier: ViewModifier {
                     Task { await deepLinks.flushPending(session: session) }
                 }
             }
+            // A fresh sign-in (Add User included) can fire first-run setup while the profile
+            // sheet is still up. The setup cover is anchored under that sheet, and on Apple TV
+            // the sheet leaves the whole tree disabled, so the cover inherited disabled buttons
+            // with no focus and no way out. Close the sheet so setup is the only thing presented.
+            .onChange(of: session.needsFirstRunSetup) { _, needsSetup in
+                if needsSetup {
+                    profileSheet = nil
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 guard session.isSignedIn, !session.isReviewDemo else { return }
                 if phase == .active {
@@ -264,5 +268,41 @@ private func notificationString(_ object: Any?) -> String? {
         return uuid.uuidString
     default:
         return nil
+    }
+}
+
+/// Profile, Settings and the account sheets. Apple TV has no sheets worth the name, so they take the
+/// whole screen there.
+private struct ProfileSheetPresenter: ViewModifier {
+    @Binding var profileSheet: ProfileSheet?
+    @Environment(SessionStore.self) private var session
+    @Environment(DownloadStore.self) private var downloads
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        // A full-screen cover answers Menu by closing itself, even from a pushed page. An overlay
+        // keeps Menu as Back inside Settings, the way the rest of the app behaves.
+        content
+            .disabled(profileSheet != nil)
+            .overlay {
+                if let destination = profileSheet {
+                    ProfileSheetContainer(destination: destination)
+                        .id(destination)
+                        .environment(session)
+                        .environment(downloads)
+                        .environment(\.playsInLocalCover, true)
+                        .background(Color.zelefinPage.ignoresSafeArea())
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: profileSheet)
+        #else
+        content.sheet(item: $profileSheet) { destination in
+            ProfileSheetContainer(destination: destination)
+                .environment(session)
+                .environment(downloads)
+                .environment(\.playsInLocalCover, true)
+        }
+        #endif
     }
 }

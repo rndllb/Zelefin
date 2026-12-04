@@ -49,7 +49,7 @@ struct ActivityLogView: View {
                 .refreshable { await load(showProgress: false) }
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.activity_log", default: "Activity Log"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.activity_log", default: "Activity Log"), systemImage: "list.bullet.rectangle.fill")
         .task { await load() }
     }
 
@@ -127,7 +127,7 @@ struct ServerBackupsView: View {
                 .refreshable { await load(showProgress: false) }
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.backups", default: "Backups"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.backups", default: "Backups"), systemImage: "archivebox.fill")
         .task { await load() }
         .confirmationDialog(
             "Restore this backup?",
@@ -212,7 +212,7 @@ struct ServerBrandingView: View {
             }
 
             Section {
-                TextField(AppLanguage.string("ui.login_disclaimer", default: "Login Disclaimer"), text: $branding.loginDisclaimer, axis: .vertical)
+                ZelefinSettingsTextField(AppLanguage.string("ui.login_disclaimer", default: "Login Disclaimer"), text: $branding.loginDisclaimer, axis: .vertical)
                     .lineLimit(3...8)
                 if canEdit {
                     Toggle(AppLanguage.string("ui.show_splashscreen", default: "Show Splashscreen"), isOn: $branding.splashscreenEnabled)
@@ -228,7 +228,7 @@ struct ServerBrandingView: View {
             .disabled(!canEdit)
 
             Section {
-                TextField("CSS", text: $branding.customCSS, axis: .vertical)
+                ZelefinSettingsTextField("CSS", text: $branding.customCSS, axis: .vertical)
                     .lineLimit(4...12)
                     .font(.footnote.monospaced())
             } header: {
@@ -259,7 +259,7 @@ struct ServerBrandingView: View {
                 .zelefinRowBackground()
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.branding", default: "Branding"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.branding", default: "Branding"), systemImage: "paintbrush.fill")
         .task { await load() }
         #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in

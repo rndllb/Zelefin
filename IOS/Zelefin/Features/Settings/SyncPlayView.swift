@@ -29,7 +29,7 @@ struct SyncPlayView: View {
                 .zelefinRowBackground()
             }
             Section {
-                TextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
+                ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
                 Button(AppLanguage.string("common.create", default: "Create")) {
                     Task { await create() }
                 }
@@ -63,7 +63,7 @@ struct SyncPlayView: View {
         }
         .zelefinInsetGroupedList()
         .refreshable { await load(showProgress: false) }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.syncplay", default: "SyncPlay"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.syncplay", default: "SyncPlay"), systemImage: "person.3.fill")
         .task { await load() }
     }
 
@@ -138,7 +138,7 @@ struct SyncPlayPlaySheet: View {
                     SettingsStatusText(text: errorMessage, isError: true)
                 }
                 Section {
-                    TextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
+                    ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
                     Button(AppLanguage.string("ui.start", default: "Start")) {
                         Task { await createAndPlay() }
                     }

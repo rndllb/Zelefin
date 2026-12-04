@@ -56,7 +56,7 @@ struct UserManagementView: View {
                 }
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.users", default: "Users"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.users", default: "Users"), systemImage: "person.badge.key.fill")
         .task { await reload() }
         .refreshable { await reload() }
     }
@@ -139,7 +139,7 @@ struct UserAccountEditorView: View {
                 .zelefinRowBackground()
             }
         }
-        .zelefinSettingsChrome(title: account.name)
+        .zelefinSettingsChrome(title: account.name, systemImage: "person.badge.key.fill")
         .task { await loadSupport() }
         #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in
@@ -258,7 +258,7 @@ struct UserAccountEditorView: View {
 
     private var usernameSection: some View {
         Section {
-            TextField("Username", text: $username)
+            ZelefinSettingsTextField("Username", text: $username)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button(AppLanguage.string("ui.save_username", default: "Save Username")) {
@@ -302,12 +302,12 @@ struct UserAccountEditorView: View {
 
     private var passwordSection: some View {
         Section {
-            SecureField(AppLanguage.string("ui.new_password", default: "New Password"), text: $newPassword)
+            ZelefinSettingsTextField(AppLanguage.string("ui.new_password", default: "New Password"), text: $newPassword, secure: true, contentType: .newPassword)
                 .textContentType(.newPassword)
                 .focused($passwordField, equals: .newPassword)
                 .submitLabel(.next)
                 .onSubmit { passwordField = .confirm }
-            SecureField(AppLanguage.string("ui.confirm_password", default: "Confirm Password"), text: $confirmPassword)
+            ZelefinSettingsTextField(AppLanguage.string("ui.confirm_password", default: "Confirm Password"), text: $confirmPassword, secure: true, contentType: .newPassword)
                 .textContentType(.newPassword)
                 .focused($passwordField, equals: .confirm)
                 .submitLabel(.go)

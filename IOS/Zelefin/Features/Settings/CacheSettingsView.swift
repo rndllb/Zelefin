@@ -33,7 +33,7 @@ struct CacheSettingsView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.cache", default: "Cache"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.cache", default: "Cache"), systemImage: "internaldrive.fill")
         .task { artwork = ArtworkCache.shared.usage() }
         .confirmationDialog(
             "Clear this image cache?",
@@ -106,7 +106,7 @@ struct MetadataSettingsView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.metadata", default: "Metadata"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.metadata", default: "Metadata"), systemImage: "doc.text.fill")
         .task { metadata = CacheInventory.metadataUsage() }
         .onChange(of: autoRefreshMissingMetadata) { _, isOn in
             if isOn {

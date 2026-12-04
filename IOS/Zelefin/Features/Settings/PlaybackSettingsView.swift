@@ -35,7 +35,7 @@ struct PlaybackSettingsView: View {
             watchingSection
             themeMediaSection
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("home.playback", default: "Playback"))
+        .zelefinSettingsChrome(title: AppLanguage.string("home.playback", default: "Playback"), systemImage: "play.fill")
         .task { await loadServerPreferences() }
         .onChange(of: useNativeVideoPlayer) {
             if !useNativeVideoPlayer {

@@ -24,7 +24,12 @@ struct SettingsView: View {
             deviceSection
             aboutSection
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.title", default: "Settings"))
+        .zelefinSettingsChrome(
+            title: AppLanguage.string("settings.title", default: "Settings"),
+            systemImage: "gearshape.fill",
+            subtitle: tvPanelSubtitle,
+            avatarURL: tvPanelAvatarURL
+        )
         .task {
             await session.detectIntroSkipper()
         }
@@ -52,17 +57,17 @@ struct SettingsView: View {
             NavigationLink {
                 ProfileView()
             } label: {
-                HStack(spacing: 14) {
-                    UserAvatarView(url: session.avatarURL, diameter: 48)
+                HStack(spacing: Self.rowSpacing) {
+                    UserAvatarView(url: session.avatarURL, diameter: Self.avatarDiameter)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(accountDisplayName)
-                            .font(.body.weight(.semibold))
+                            .font(Self.titleFont.weight(.semibold))
                         Text(session.isSiloServer ? AppLanguage.string("settings.silo_account", default: "Silo account") : session.isEmbyServer ? AppLanguage.string("settings.emby_account", default: "Emby account") : AppLanguage.string("settings.jellyfin_account", default: "Jellyfin account"))
-                            .font(.caption)
+                            .font(Self.subtitleFont)
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Self.rowPadding + 2)
             }
             .accessibilityLabel("\(accountDisplayName), \(AppLanguage.string("settings.account_info", default: "Account info"))")
 
@@ -181,6 +186,22 @@ struct SettingsView: View {
         .zelefinRowBackground()
     }
 
+    private var tvPanelAvatarURL: URL? {
+        #if os(tvOS)
+        session.avatarURL
+        #else
+        nil
+        #endif
+    }
+
+    private var tvPanelSubtitle: String? {
+        #if os(tvOS)
+        accountDisplayName
+        #else
+        nil
+        #endif
+    }
+
     private var interfaceSubtitle: String {
         #if targetEnvironment(macCatalyst)
         AppLanguage.string("settings.interface_subtitle_mac", default: "Home, sidebar, accent color")
@@ -202,13 +223,14 @@ struct SettingsView: View {
         Button {
             showsLibraryScanConfirm = true
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: Self.rowSpacing) {
                 settingsIcon("arrow.clockwise")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AppLanguage.string("settings.scan_libraries", default: "Scan Libraries"))
+                        .font(Self.titleFont)
                         .foregroundStyle(.primary)
                     Text(libraryScanMessage ?? AppLanguage.string("settings.scan_libraries_subtitle", default: "Look for new files and refresh metadata"))
-                        .font(.caption)
+                        .font(Self.subtitleFont)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -225,26 +247,45 @@ struct SettingsView: View {
         NavigationLink {
             destination()
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: Self.rowSpacing) {
                 settingsIcon(systemImage)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
+                        .font(Self.titleFont)
                     Text(subtitle)
-                        .font(.caption)
+                        .font(Self.subtitleFont)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, Self.rowPadding)
         }
     }
 
     private func settingsIcon(_ systemImage: String) -> some View {
         Image(systemName: systemImage)
-            .font(.body.weight(.medium))
+            .font(Self.iconFont)
             .foregroundStyle(.tint)
-            .frame(width: 28, alignment: .center)
+            .frame(width: Self.iconWidth, alignment: .center)
     }
+
+    #if os(tvOS)
+    private static let avatarDiameter: CGFloat = 76
+    private static let rowSpacing: CGFloat = 24
+    private static let rowPadding: CGFloat = 8
+    private static let iconWidth: CGFloat = 60
+    private static let titleFont = Font.system(size: 34, weight: .semibold)
+    private static let subtitleFont = Font.system(size: 25, weight: .regular)
+    private static let iconFont = Font.system(size: 34, weight: .medium)
+    #else
+    private static let avatarDiameter: CGFloat = 48
+    private static let rowSpacing: CGFloat = 14
+    private static let rowPadding: CGFloat = 2
+    private static let iconWidth: CGFloat = 28
+    private static let titleFont = Font.body
+    private static let subtitleFont = Font.caption
+    private static let iconFont = Font.body.weight(.medium)
+    #endif
 
     private var serverProduct: String {
         session.isEmbyServer ? "Emby" : "Jellyfin"
@@ -422,8 +463,17 @@ struct SettingsAboutView: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
             )
+            #if os(tvOS)
+            .modifier(TVLoginFocus())
+            #endif
         }
+        #if os(tvOS)
+        // The system platter would sit behind this card and only show at its edges.
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        #else
         .buttonStyle(.plain)
+        #endif
     }
 
     private var aboutCredits: some View {
@@ -488,11 +538,22 @@ extension View {
             .zelefinAccentTint()
     }
 
-    func zelefinSettingsChrome(title: String) -> some View {
-        modifier(ZelefinSettingsListChrome())
+    func zelefinSettingsChrome(
+        title: String,
+        systemImage: String = "gearshape.fill",
+        subtitle: String? = nil,
+        avatarURL: URL? = nil
+    ) -> some View {
+        #if os(tvOS)
+        return modifier(ZelefinSettingsListChrome())
+            .modifier(TVSettingsPaneChrome(title: title, systemImage: systemImage, subtitle: subtitle, avatarURL: avatarURL))
+            .zelefinSettingsCanvas()
+        #else
+        return modifier(ZelefinSettingsListChrome())
             .zelefinSettingsCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 }
 
@@ -500,9 +561,16 @@ private struct ZelefinSettingsListChrome: ViewModifier {
     @Environment(\.zelefinSurfaces) private var surfaces
 
     func body(content: Content) -> some View {
+        #if os(tvOS)
+        // The Apple TV pane draws one backdrop behind the title panel and the list, so there is no seam.
+        content
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
+        #else
         content
             .zelefinInsetGroupedList()
             .zelefinHiddenScrollBackground()
             .background(surfaces.canvas.ignoresSafeArea())
+        #endif
     }
 }

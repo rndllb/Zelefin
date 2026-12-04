@@ -1254,11 +1254,12 @@ struct LiveTVProgramDetailView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             GeometryReader { geo in
+                let heroSize = HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height)
                 ScrollView(showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 0) {
                         hero(
-                            width: geo.size.width,
-                            height: heroLock.height(for: geo.size),
+                            width: heroSize.width,
+                            height: heroLock.height(for: heroSize),
                             now: context.date
                         )
 
@@ -1279,14 +1280,24 @@ struct LiveTVProgramDetailView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
+                #if os(tvOS)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .ignoresSafeArea(.container, edges: [.horizontal, .top])
+                #endif
                 .zelefinScrollEdgeHidden()
                 .zelefinPinnedBottomEdge()
-                .onAppear { heroLock.lock(geo.size) }
-                .onChange(of: geo.size.width) { heroLock.lock(geo.size) }
+                .onAppear { heroLock.lock(heroSize) }
+                .onChange(of: geo.size.width) {
+                    heroLock.lock(HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height))
+                }
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if os(tvOS)
+        .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        #else
         .ignoresSafeArea(edges: .top)
+        #endif
         .zelefinPushedChrome(contentIgnoresTopSafeArea: true, hidesToolbarBackground: true) {
             Menu {
                 if restartItem != nil {

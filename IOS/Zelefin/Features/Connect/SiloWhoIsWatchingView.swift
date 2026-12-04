@@ -334,6 +334,7 @@ struct SiloWhoIsWatchingView: View {
                         keyboard: .numberPad,
                         contentType: .oneTimeCode,
                         submit: .go,
+                        leadingInset: 20,
                         onSubmit: {
                             let trimmed = pin.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !trimmed.isEmpty, !isBusy else { return }
@@ -341,11 +342,13 @@ struct SiloWhoIsWatchingView: View {
                         }
                     )
                     .focused($tvFocus, equals: .pin)
-                    Text(pin.isEmpty ? AppLanguage.string("connect.pin", default: "PIN") : String(repeating: "•", count: pin.count))
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(pin.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
-                        .padding(.leading, 20)
-                        .allowsHitTesting(false)
+                    if pin.isEmpty {
+                        Text(AppLanguage.string("connect.pin", default: "PIN"))
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(LoginPalette.primaryText.opacity(0.45))
+                            .padding(.leading, 20)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(height: 58)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

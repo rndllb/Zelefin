@@ -4,6 +4,7 @@ struct TabCustomizationView: View {
     @Environment(SessionStore.self) private var session
     #if os(tvOS)
     @AppStorage(AppTab.tvHiddenStorageKey) private var tvHiddenTabsRaw = AppTab.defaultHiddenRaw
+    @AppStorage(TVDockPosition.storageKey) private var tvDockPositionRaw = TVDockPosition.side.rawValue
     #else
     @AppStorage(AppTab.customizationStorageKey) private var tabCustomization = AppTab.defaultCustomization()
     #endif
@@ -151,15 +152,32 @@ struct TabCustomizationView: View {
             }
             .zelefinRowBackground()
 
+            #if os(tvOS)
+            Section {
+                Picker(AppLanguage.string("settings.dock_position", default: "Dock Position"), selection: $tvDockPositionRaw) {
+                    ForEach(TVDockPosition.allCases) { position in
+                        Text(position.title).tag(position.rawValue)
+                    }
+                }
+            } header: {
+                Text(AppLanguage.string("settings.dock", default: "Dock"))
+            } footer: {
+                Text(AppLanguage.string("settings.dock_position_footer", default: "Where the navigation dock stays on screen. It never hides."))
+            }
+            .zelefinRowBackground()
+            #endif
+
             #if targetEnvironment(macCatalyst)
             sidebarSections
             #else
+            #if !os(tvOS)
             if !UIDevice.current.userInterfaceIdiom.isLargeScreen {
                 Section {
                     Toggle(AppLanguage.string("settings.show_tab_names", default: "Show Tab Names"), isOn: $showsTabNames)
                 }
                 .zelefinRowBackground()
             }
+            #endif
 
             Section {
                 ForEach(AppTab.ordered(from: tabOrderRaw).filter { tab in
@@ -254,7 +272,7 @@ struct TabCustomizationView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.interface", default: "Interface"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.interface", default: "Interface"), systemImage: "rectangle.3.group.fill")
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -687,7 +705,7 @@ struct CustomHomeRowEditorView: View {
     var body: some View {
         List {
             Section {
-                TextField(AppLanguage.string("settings.title_field", default: "Title"), text: $draft.title)
+                ZelefinSettingsTextField(AppLanguage.string("settings.title_field", default: "Title"), text: $draft.title)
                 Picker(AppLanguage.string("settings.scope", default: "Scope"), selection: $draft.scope) {
                     ForEach(CustomHomeRowScope.allCases) { scope in
                         Text(scope.title).tag(scope.rawValue)
@@ -713,7 +731,7 @@ struct CustomHomeRowEditorView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.custom_row", default: "Custom Row"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.custom_row", default: "Custom Row"), systemImage: "rectangle.3.group.fill")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -820,7 +838,7 @@ struct LibraryIconPickerView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: library.name)
+        .zelefinSettingsChrome(title: library.name, systemImage: "rectangle.3.group.fill")
     }
 
     private func tile(asset: String, title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {

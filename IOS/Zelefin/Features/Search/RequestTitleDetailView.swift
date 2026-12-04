@@ -44,9 +44,10 @@ struct RequestTitleDetailView: View {
 
     var body: some View {
         GeometryReader { geo in
+            let heroSize = HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height)
             ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 0) {
-                    hero(width: geo.size.width, height: heroLock.height(for: geo.size))
+                    hero(width: heroSize.width, height: heroLock.height(for: heroSize))
 
                     if let details {
                         if !details.trailers.isEmpty {
@@ -83,14 +84,24 @@ struct RequestTitleDetailView: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            #if os(tvOS)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .ignoresSafeArea(.container, edges: [.horizontal, .top])
+            #endif
             .zelefinScrollEdgeHidden()
             .zelefinPinnedBottomEdge()
-            .onAppear { heroLock.lock(geo.size) }
-            .onChange(of: geo.size.width) { heroLock.lock(geo.size) }
+            .onAppear { heroLock.lock(heroSize) }
+            .onChange(of: geo.size.width) {
+                heroLock.lock(HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height))
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if os(tvOS)
+        .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        #else
         .ignoresSafeArea(edges: .top)
+        #endif
         .zelefinPushedChrome(contentIgnoresTopSafeArea: true, hidesToolbarBackground: true) {
             moreMenu
         }

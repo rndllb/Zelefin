@@ -171,6 +171,22 @@ extension EnvironmentValues {
     @Entry var zelefinSurfaces = ZelefinSurfaces.default
 }
 
+extension LinearGradient {
+    /// Focus highlight on Apple TV: the accent as a gradient rather than a flat fill,
+    /// full strength at the top leading corner and deepening toward the bottom trailing.
+    static var zelefinAccentFocus: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .accentColor, location: 0),
+                .init(color: Color.accentColor.opacity(0.82), location: 0.55),
+                .init(color: Color.accentColor.opacity(0.64), location: 1),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+}
+
 struct ZelefinAccentTint: ViewModifier {
     @AppStorage(AccentPreferences.presetIdKey) private var presetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customHex = AccentPreferences.defaultCustomHex
@@ -202,12 +218,26 @@ struct ZelefinRowBackground: ViewModifier {
     @Environment(\.zelefinSurfaces) private var surfaces
 
     func body(content: Content) -> some View {
+        #if os(tvOS)
         content
-            .listRowBackground(
-                Rectangle()
-                    .fill(surfaces.raised)
-                    .ignoresSafeArea()
-            )
+            .listRowBackground(rowShape)
+            .listRowInsets(EdgeInsets(top: 8, leading: 28, bottom: 8, trailing: 28))
+        #else
+        content
+            .listRowBackground(rowShape)
+        #endif
+    }
+
+    /// Phone and iPad rows run edge to edge; Apple TV rows are rounded cards.
+    @ViewBuilder
+    private var rowShape: some View {
+        #if os(tvOS)
+        TVRowCard(fill: surfaces.raised)
+        #else
+        Rectangle()
+            .fill(surfaces.raised)
+            .ignoresSafeArea()
+        #endif
     }
 }
 
@@ -220,3 +250,17 @@ extension View {
         modifier(ZelefinRowBackground())
     }
 }
+
+#if os(tvOS)
+/// Row card on Apple TV. The system draws its white focus platter beneath the row background, so an
+/// opaque card hides it and leaves only a sliver of white at the edges. Clear the card when focused.
+private struct TVRowCard: View {
+    let fill: Color
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .fill(isFocused ? Color.clear : fill)
+    }
+}
+#endif

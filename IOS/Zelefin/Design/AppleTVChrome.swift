@@ -47,11 +47,22 @@ enum PosterMetrics {
 
     /// Episode still width; text stacks tightly under the image.
     static var episodeCardWidth: CGFloat {
+        #if os(tvOS)
+        // Near the landscape shelf cards so season rows read at TV size, not phone size.
+        420
+        #else
         252
+        #endif
     }
 
     /// The text stacked under an episode still.
-    static let episodeTextHeight: CGFloat = 132
+    static var episodeTextHeight: CGFloat {
+        #if os(tvOS)
+        128
+        #else
+        132
+        #endif
+    }
 
     static var episodeCardSize: CGSize {
         episodeCardSize(width: episodeCardWidth)
@@ -66,6 +77,16 @@ enum PosterMetrics {
         CGSize(width: 240, height: 360)
         #else
         CGSize(width: 124, height: 186)
+        #endif
+    }
+
+    /// Corner tags (quality, rating, watched) are sized for the small phone poster, while the
+    /// TV poster is roughly twice as large, so the tags grow with it on Apple TV.
+    static var badgeScale: CGFloat {
+        #if os(tvOS)
+        1.7
+        #else
+        1
         #endif
     }
 
@@ -107,7 +128,7 @@ enum PosterMetrics {
 
     static func heroHeight(for size: CGSize) -> CGFloat {
         #if os(tvOS)
-        min(480, max(340, size.height * 0.42))
+        min(620, max(420, size.height * 0.58))
         #else
         HeroSizePreferences.current.height(for: size)
         #endif
@@ -131,6 +152,20 @@ struct HeroHeightLock: Equatable {
         guard locked == nil || width != size.width else { return }
         width = size.width
         locked = PosterMetrics.heroHeight(for: size)
+    }
+}
+
+/// Size fed into `HeroHeightLock` so Home and every pushed detail hero share one vertical line.
+enum HeroLayoutMetrics {
+    /// On Apple TV, root and NavigationStack pages disagree about `GeometryProxy` height after
+    /// `ignoresSafeArea`. Always size against the screen minus the top overscan.
+    @MainActor
+    static func containerSize(width: CGFloat, layoutHeight: CGFloat) -> CGSize {
+        #if os(tvOS)
+        CGSize(width: width, height: max(1, UIScreen.main.bounds.height - ScreenInsets.top))
+        #else
+        CGSize(width: width, height: layoutHeight)
+        #endif
     }
 }
 
@@ -336,7 +371,12 @@ struct SectionHeader: View {
             }
             Spacer(minLength: 0)
         }
+        #if os(tvOS)
+        // Same left edge as Home hero copy and shelf cards.
+        .padding(.horizontal, TVHomeLayout.margin)
+        #else
         .padding(.horizontal, PosterGridLayout.horizontalInset)
+        #endif
     }
 }
 
@@ -607,7 +647,11 @@ struct EpisodeShowcaseCard: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.episodeOrdinalLabel ?? " ")
+                    #if os(tvOS)
+                    .font(.system(size: 17, weight: .semibold))
+                    #else
                     .font(.caption2.weight(.semibold))
+                    #endif
                     .tracking(0.7)
                     .foregroundStyle(.white.opacity(0.55))
                     .opacity(item.episodeOrdinalLabel == nil ? 0 : 1)
@@ -615,42 +659,74 @@ struct EpisodeShowcaseCard: View {
                     .padding(.bottom, 3)
 
                 Text(item.name)
+                    #if os(tvOS)
+                    .font(.system(size: 24, weight: .semibold))
+                    #else
                     .font(.subheadline.weight(.semibold))
+                    #endif
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.bottom, 4)
 
                 Text(item.overview ?? " ")
+                    #if os(tvOS)
+                    // TV Dynamic Type makes `.caption` oversized for this dense blurb.
+                    .font(.system(size: 17, weight: .regular))
+                    .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .topLeading)
+                    #else
                     .font(.caption)
+                    .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48, alignment: .topLeading)
+                    #endif
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(3)
                     .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48, alignment: .topLeading)
                     .padding(.bottom, 8)
 
                 HStack(spacing: 6) {
                     Image(systemName: "play.fill")
+                        #if os(tvOS)
+                        .font(.system(size: 14, weight: .bold))
+                        #else
                         .font(.system(size: 9, weight: .bold))
+                        #endif
                     if let runtime = item.runtimeLabel {
                         Text(runtime)
+                            #if os(tvOS)
+                            .font(.system(size: 17, weight: .semibold))
+                            #else
                             .font(.caption.weight(.semibold))
+                            #endif
                             .monospacedDigit()
                     }
                     Spacer(minLength: 4)
                     if showsOverflowIcon {
                         Image(systemName: "ellipsis")
+                            #if os(tvOS)
+                            .font(.system(size: 22, weight: .bold))
+                            #else
                             .font(.system(size: 16, weight: .bold))
+                            #endif
                             .foregroundStyle(.white.opacity(0.72))
                     } else {
                         Color.clear
+                            #if os(tvOS)
+                            .frame(width: 22, height: 22)
+                            #else
                             .frame(width: 16, height: 16)
+                            #endif
                     }
                 }
                 .foregroundStyle(.white.opacity(0.84))
             }
+            #if os(tvOS)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            #else
             .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 10)
+            #endif
             .frame(width: size.width, height: size.height - imageHeight, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
@@ -663,11 +739,11 @@ struct EpisodeShowcaseCard: View {
     }
 
     private var markSize: CGFloat {
-        22
+        22 * PosterMetrics.badgeScale
     }
 
     private var markPadding: CGFloat {
-        8
+        8 * PosterMetrics.badgeScale
     }
 
     private var accessibilityCaption: String {
@@ -742,19 +818,35 @@ struct LabeledPortraitCard: View {
         }
         .overlay(alignment: .bottomLeading) {
             Text(title)
-                .font(.subheadline.weight(.bold))
+                .font(titleFont)
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-                .frame(width: max(0, fittedWidth - 16), alignment: .leading)
-                .padding(.leading, 8)
-                .padding(.bottom, 8)
+                .frame(width: max(0, fittedWidth - textInset * 2), alignment: .leading)
+                .padding(.leading, textInset)
+                .padding(.bottom, textInset)
         }
         .clipped()
         .posterCard(cornerRadius: cornerRadius)
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .accessibilityLabel(title)
+    }
+
+    private var textInset: CGFloat {
+        #if os(tvOS)
+        14
+        #else
+        8
+        #endif
+    }
+
+    private var titleFont: Font {
+        #if os(tvOS)
+        .system(size: 24, weight: .bold)
+        #else
+        .subheadline.weight(.bold)
+        #endif
     }
 
     private var fallbackFill: some View {
@@ -958,7 +1050,7 @@ struct GenreCardBackdrop: View {
 }
 
 struct PosterWatchedMark: View {
-    var size: CGFloat = 22
+    var size: CGFloat = 22 * PosterMetrics.badgeScale
 
     var body: some View {
         Image(systemName: "checkmark.circle.fill")
@@ -987,17 +1079,18 @@ struct PosterRatingBadge: View {
     private var text: String { String(format: "%.1f", rating) }
 
     var body: some View {
-        HStack(spacing: 2) {
+        let scale = PosterMetrics.badgeScale
+        return HStack(spacing: 2 * scale) {
             Image(systemName: "star.fill")
-                .font(.system(size: 8, weight: .bold))
+                .font(.system(size: 8 * scale, weight: .bold))
                 .foregroundStyle(.yellow)
             Text(text)
-                .font(.system(size: 10, weight: .heavy))
+                .font(.system(size: 10 * scale, weight: .heavy))
                 .foregroundStyle(.white)
         }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 2.5)
-        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .padding(.horizontal, 5 * scale)
+        .padding(.vertical, 2.5 * scale)
+        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3 * scale, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
         .accessibilityElement()
         .accessibilityLabel("Rated \(text) out of 10")
@@ -1045,11 +1138,11 @@ struct PortraitPoster: View {
                 .overlay(alignment: .topLeading) {
                     if showsRating, rank == nil, let score = PosterRatingBadge.starScore(from: item.communityRating) {
                         PosterRatingBadge(rating: score)
-                            .padding(6)
+                            .padding(6 * PosterMetrics.badgeScale)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
-                    VStack(alignment: .trailing, spacing: 4) {
+                    VStack(alignment: .trailing, spacing: 4 * PosterMetrics.badgeScale) {
                         if showsWatched, item.isWatched {
                             PosterWatchedMark()
                         }
@@ -1057,7 +1150,7 @@ struct PortraitPoster: View {
                             PosterRatingBadge(rating: score)
                         }
                     }
-                    .padding(6)
+                    .padding(6 * PosterMetrics.badgeScale)
                 }
 
             if let rank {
@@ -1365,7 +1458,13 @@ struct FeaturedHero: View {
                 TimelineView(.periodic(from: .now, by: 1 / 30)) { context in
                     heroPageDots(progress: slideProgress(at: context.date))
                 }
+                #if os(tvOS)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, TVHomeLayout.margin)
+                .padding(.bottom, 44)
+                #else
                 .padding(.bottom, 14)
+                #endif
             }
         }
         .frame(width: size.width, height: size.height)
@@ -1457,6 +1556,15 @@ struct FeaturedHero: View {
                     startPoint: .center,
                     endPoint: .bottom
                 )
+
+                #if os(tvOS)
+                // Copy sits on the left, so darken that side for legibility.
+                LinearGradient(
+                    colors: [.black.opacity(0.8), .black.opacity(0.35), .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                #endif
             }
             .zelefinHeroBackgroundExtension()
             .contentShape(Rectangle())
@@ -1480,6 +1588,9 @@ struct FeaturedHero: View {
             }
             #endif
 
+            #if os(tvOS)
+            tvHeroCopy(item)
+            #else
             VStack(spacing: 16) {
                 VStack(spacing: 5) {
                     TitleLogo(item: item, maxHeight: heroLogoHeight)
@@ -1529,9 +1640,77 @@ struct FeaturedHero: View {
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 56)
+            #endif
         }
         .frame(width: size.width, height: size.height)
     }
+
+    #if os(tvOS)
+    /// Apple TV hero copy sits on the home margin, left aligned, with Play and More Info beneath it.
+    private func tvHeroCopy(_ item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            TitleLogo(item: item, maxHeight: heroLogoHeight, alignment: .leading)
+                .frame(width: heroLogoWidth, alignment: .leading)
+                .allowsHitTesting(false)
+
+            HStack(spacing: 12) {
+                Text(item.heroMetadataLine)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.86))
+                    .lineLimit(1)
+                if let rating = item.officialRating, !rating.isEmpty {
+                    RatingBadge(rating: rating)
+                }
+            }
+            .allowsHitTesting(false)
+
+            if let overview = item.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.system(size: 24))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .lineLimit(3)
+                    .frame(width: 860, alignment: .leading)
+                    .allowsHitTesting(false)
+            }
+
+            HStack(spacing: 16) {
+                Button {
+                    play(item)
+                } label: {
+                    Label(AppLanguage.string("common.play", default: "Play"), systemImage: "play.fill")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 44)
+                        .padding(.vertical, 16)
+                        .background(Color.white, in: Capsule())
+                        .modifier(TVLoginFocus(cornerRadius: 50))
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                .focused($playFocused)
+                .accessibilityLabel(AppLanguage.string("common.play", default: "Play"))
+
+                Button {
+                    detailItem = item
+                } label: {
+                    Label(AppLanguage.string("common.more_info", default: "More Info"), systemImage: "info.circle")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 44)
+                        .padding(.vertical, 16)
+                        .background(Color.white.opacity(0.2), in: Capsule())
+                        .modifier(TVLoginFocus(cornerRadius: 50))
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+            }
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, TVHomeLayout.margin)
+        .padding(.bottom, 92)
+    }
+    #endif
 
     private var heroLogoHeight: CGFloat {
         #if os(tvOS)
@@ -1771,6 +1950,56 @@ struct InteractivePopGestureEnabler: UIViewControllerRepresentable {
     }
 }
 
+#if os(tvOS)
+/// A NavigationStack push still reserves the top overscan / nav chrome on Apple TV.
+/// Home is a root page so it never pays that tax; hero detail pages clear it so their
+/// artwork meets the same top edge.
+struct TVHeroEdgeBleed: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller {
+        Controller()
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.clearChrome()
+    }
+
+    final class Controller: UIViewController {
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            clearChrome()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            clearChrome()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            clearChrome()
+        }
+
+        func clearChrome() {
+            if let navigationController {
+                navigationController.setNavigationBarHidden(true, animated: false)
+                navigationController.additionalSafeAreaInsets.top = 0
+            }
+            var node: UIViewController? = self
+            while let current = node {
+                current.additionalSafeAreaInsets.top = 0
+                node = current.parent
+            }
+        }
+    }
+}
+#endif
+
 enum RootPageChrome {
     static let hideAfter: CGFloat = 20
     static let headerRowHeight: CGFloat = 59
@@ -1992,10 +2221,11 @@ private struct HeaderScrollVisibilityModifier: ViewModifier {
     }
 }
 
-/// The top-right profile button. The iPad sidebar and the Mac's permanent sidebar carry their own.
+/// The top-right profile button. The iPad sidebar and the Mac's permanent sidebar carry their own,
+/// and so does the Apple TV dock.
 enum PageProfileButton {
     static func shows(tabBarPlacement: TabBarPlacement?) -> Bool {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(tvOS)
         false
         #else
         tabBarPlacement != .sidebar
@@ -2087,7 +2317,13 @@ enum SidebarLayoutMetrics {
 /// Detail-page rows on the Mac fit a set number of cards to the visible width (five episodes or trailers,
 /// eight posters, as in the TV app); the rest scroll sideways. iPhone and iPad keep their fixed sizes.
 enum DetailRowLayout {
-    static let inset: CGFloat = 16
+    static var inset: CGFloat {
+        #if os(tvOS)
+        TVHomeLayout.margin
+        #else
+        16
+        #endif
+    }
 
     static var spacing: CGFloat { PosterGridLayout.columnSpacing }
 
@@ -2125,10 +2361,47 @@ enum PosterGridLayout {
         #endif
     }
 
+    /// Vertical spacing between poster grid rows. Apple TV matches it to the column
+    /// spacing so the grid breathes evenly; other platforms keep their tighter rows.
+    static var gridRowSpacing: CGFloat {
+        #if os(tvOS)
+        columnSpacing
+        #else
+        20
+        #endif
+    }
+
+    /// Padding around a pushed poster grid. Apple TV pages run from the dock to the
+    /// screen's right edge, so their grids align on Home's margin instead of the inset.
+    static var pushedGridInsets: EdgeInsets {
+        #if os(tvOS)
+        EdgeInsets(top: 24, leading: TVHomeLayout.margin, bottom: 48, trailing: TVHomeLayout.margin)
+        #else
+        EdgeInsets(top: horizontalInset, leading: horizontalInset, bottom: horizontalInset, trailing: horizontalInset)
+        #endif
+    }
+
     static func columnCount(expandedWidth: CGFloat) -> Int {
         let inner = max(expandedWidth - horizontalInset * 2, PosterMetrics.portraitSize.width)
         let cell = PosterMetrics.portraitSize.width + PosterMetrics.rowSpacing
         return max(3, Int((inner + PosterMetrics.rowSpacing) / cell))
+    }
+
+    /// The width grids size themselves against: the measured page when there is one. Apple TV
+    /// pages carried no measured layout, so they fell back to a phone width and every catalog
+    /// grid clamped to its three-column minimum with posters stretched across the TV.
+    static func resolvedWidth(for layout: ZelefinSidebarLayout) -> CGFloat {
+        if layout.expandedWidth > 1 {
+            return layout.expandedWidth
+        }
+        if layout.contentWidth > 1 {
+            return layout.contentWidth
+        }
+        #if os(tvOS)
+        return UIScreen.main.bounds.width
+        #else
+        return 390
+        #endif
     }
 
     static func columns(for layout: ZelefinSidebarLayout) -> [GridItem] {
@@ -2137,16 +2410,15 @@ enum PosterGridLayout {
         // the same grid as Movies and Shows even without the measured layout.
         return [GridItem(.adaptive(minimum: macPosterWidth), spacing: macSpacing)]
         #else
-        let width: CGFloat
-        if layout.expandedWidth > 1 {
-            width = layout.expandedWidth
-        } else if layout.contentWidth > 1 {
-            width = layout.contentWidth
-        } else {
-            width = 390
-        }
-        let count = columnCount(expandedWidth: width)
+        #if os(tvOS)
+        // Adaptive, like the Mac: the dock and page margins vary, so the grid fits as many
+        // ~230 pt posters as its own width holds (six across beside the side dock) instead
+        // of a fixed count sized from an assumed width.
+        return [GridItem(.adaptive(minimum: 228), spacing: columnSpacing)]
+        #else
+        let count = columnCount(expandedWidth: resolvedWidth(for: layout))
         return Array(repeating: GridItem(.flexible(), spacing: columnSpacing), count: count)
+        #endif
         #endif
     }
 
@@ -2157,15 +2429,7 @@ enum PosterGridLayout {
     }
 
     static func landscapeColumns(for layout: ZelefinSidebarLayout) -> [GridItem] {
-        let width: CGFloat
-        if layout.expandedWidth > 1 {
-            width = layout.expandedWidth
-        } else if layout.contentWidth > 1 {
-            width = layout.contentWidth
-        } else {
-            width = 390
-        }
-        let count = landscapeColumnCount(expandedWidth: width)
+        let count = landscapeColumnCount(expandedWidth: resolvedWidth(for: layout))
         return Array(repeating: GridItem(.flexible(), spacing: PosterMetrics.rowSpacing), count: count)
     }
 
@@ -2177,15 +2441,7 @@ enum PosterGridLayout {
     }
 
     static func squareColumns(for layout: ZelefinSidebarLayout) -> [GridItem] {
-        let width: CGFloat
-        if layout.expandedWidth > 1 {
-            width = layout.expandedWidth
-        } else if layout.contentWidth > 1 {
-            width = layout.contentWidth
-        } else {
-            width = 390
-        }
-        let count = squareColumnCount(expandedWidth: width)
+        let count = squareColumnCount(expandedWidth: resolvedWidth(for: layout))
         return Array(repeating: GridItem(.flexible(), spacing: 18), count: count)
     }
 }
@@ -2235,7 +2491,7 @@ private struct TVPosterButtonBody: View {
         configuration.label
             .overlay {
                 RoundedRectangle(cornerRadius: PosterMetrics.cornerRadius, style: .continuous)
-                    .strokeBorder(Color.white, lineWidth: isFocused ? 5 : 0)
+                    .strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: isFocused ? 5 : 0)
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
@@ -2673,7 +2929,12 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(tvOS)
-        content.navigationTitle(title)
+        // Hero pages clear the push chrome so Movies/Shows/Library detail matches Home.
+        if contentIgnoresTopSafeArea {
+            content.background(TVHeroEdgeBleed())
+        } else {
+            content.navigationTitle(title)
+        }
         #elseif targetEnvironment(macCatalyst)
         macChrome(content)
             .toolbar(.hidden, for: .navigationBar)
@@ -2817,11 +3078,17 @@ struct ZelefinSlider: View {
                 nudge(-resolvedStep)
             } label: {
                 Image(systemName: "minus")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 28)
             }
             Button {
                 nudge(resolvedStep)
             } label: {
                 Image(systemName: "plus")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 28)
             }
         }
         .buttonStyle(.bordered)
@@ -2852,7 +3119,7 @@ extension View {
     @ViewBuilder
     func zelefinInsetGroupedList() -> some View {
         #if os(tvOS)
-        listStyle(.plain)
+        listStyle(.grouped)
         #else
         listStyle(.insetGrouped)
         #endif
@@ -2925,3 +3192,95 @@ extension View {
     }
 }
 #endif
+
+
+/// A settings text field. On Apple TV it is the same rounded box the sign-in screen uses, spanning
+/// the row edge to edge with a white outline when focused. Elsewhere it is a plain `TextField`.
+struct ZelefinSettingsTextField: View {
+    let title: String
+    @Binding var text: String
+    var secure = false
+    var axis: Axis = .horizontal
+    var keyboard: UIKeyboardType = .default
+    var contentType: UITextContentType?
+    #if os(tvOS)
+    @FocusState private var isFocused: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.zelefinSurfaces) private var surfaces
+    private static let tvHeight: CGFloat = 84
+    #endif
+
+    init(
+        _ title: String,
+        text: Binding<String>,
+        secure: Bool = false,
+        axis: Axis = .horizontal,
+        keyboard: UIKeyboardType = .default,
+        contentType: UITextContentType? = nil
+    ) {
+        self.title = title
+        self._text = text
+        self.secure = secure
+        self.axis = axis
+        self.keyboard = keyboard
+        self.contentType = contentType
+    }
+
+    var body: some View {
+        #if os(tvOS)
+        let shown = text.isEmpty ? title : (secure ? String(repeating: "•", count: text.count) : text)
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        ZStack(alignment: .leading) {
+            TVLoginTextInput(
+                text: $text,
+                placeholder: title,
+                isSecure: secure,
+                keyboard: keyboard,
+                contentType: contentType,
+                submit: .done,
+                height: Self.tvHeight,
+                fontSize: 32,
+                leadingInset: 28,
+                onSubmit: {}
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.tvHeight)
+            .focusEffectDisabled()
+            .focused($isFocused)
+            // The system draws its own pill over a text field. This opaque face sits above it, so
+            // the box is always ours and the same width as the cards around it.
+            shape
+                .fill(surfaces.raised)
+                .overlay { shape.fill(Color.white.opacity(isFocused ? 0.16 : 0)) }
+                .allowsHitTesting(false)
+            // The field keeps the text for the keyboard screen to preview. The face above hides it
+            // here, so the value is drawn again on top of the face.
+            Text(shown)
+                .font(.system(size: 32, weight: .semibold))
+                .foregroundStyle(text.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
+                .lineLimit(1)
+                .padding(.horizontal, 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .allowsHitTesting(false)
+        }
+        .frame(height: Self.tvHeight)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(isFocused ? Color.white : LoginPalette.divider, lineWidth: isFocused ? 3 : 1))
+        .scaleEffect(isFocused ? 1.02 : 1)
+        .animation(.easeOut(duration: 0.16), value: isFocused)
+        .opacity(isEnabled ? 1 : 0.5)
+        // The section's row card insets its content by 28 and 8. Pull the box out to the card's edge
+        // so the field is exactly as wide as every other row.
+        .padding(.horizontal, -28)
+        .padding(.vertical, -8)
+        #else
+        if secure {
+            SecureField(title, text: $text)
+        } else if axis == .vertical {
+            TextField(title, text: $text, axis: .vertical)
+        } else {
+            TextField(title, text: $text)
+        }
+        #endif
+    }
+}

@@ -40,7 +40,7 @@ struct PluginSettingsView: View {
             seerrSignInSection
             tmdbSection
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.plugins", default: "Plugins"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.plugins", default: "Plugins"), systemImage: "puzzlepiece.extension.fill")
         .task {
             if seerrUsername.isEmpty {
                 seerrUsername = session.session?.userName ?? ""
@@ -170,16 +170,16 @@ struct PluginSettingsView: View {
                         Text(service.name).tag(service.rawValue)
                     }
                 }
-                TextField(AppLanguage.string("settings.server", default: "Server"), text: $seerrURL)
+                ZelefinSettingsTextField(AppLanguage.string("settings.server", default: "Server"), text: $seerrURL, keyboard: .URL, contentType: .URL)
                     .textContentType(.URL)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                TextField(AppLanguage.string("connect.username_or_email", default: "Username or email"), text: $seerrUsername)
+                ZelefinSettingsTextField(AppLanguage.string("connect.username_or_email", default: "Username or email"), text: $seerrUsername, contentType: .username)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField(AppLanguage.string("connect.password", default: "Password"), text: $seerrPassword)
+                ZelefinSettingsTextField(AppLanguage.string("connect.password", default: "Password"), text: $seerrPassword, secure: true, contentType: .password)
                     .textContentType(.password)
                 Button(AppLanguage.string("connect.sign_in", default: "Sign In")) {
                     Task { await signInToSeerr() }
@@ -199,7 +199,7 @@ struct PluginSettingsView: View {
 
     private var tmdbSection: some View {
         Section {
-            SecureField(AppLanguage.string("ui.api_key_or_read_access_token", default: "API Key or Read Access Token"), text: $tmdbKey)
+            ZelefinSettingsTextField(AppLanguage.string("ui.api_key_or_read_access_token", default: "API Key or Read Access Token"), text: $tmdbKey, secure: true)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onSubmit { Task { await saveTMDBKey() } }

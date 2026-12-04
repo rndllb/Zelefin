@@ -1004,6 +1004,13 @@ struct MediaLibrary: Identifiable, Hashable, Sendable, Codable {
     let kind: MediaKind
     let libraryKind: LibraryKind
 
+    /// Name to show on a card. A server can send a library view with an empty name (the
+    /// box-set view does), which would leave the card blank, so fall back to the kind's label.
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? libraryKind.browseLabel : name
+    }
+
     /// Collections, then Movies, then Shows, then other rooms. Live TV and recordings stay last.
     var libraryCardRank: Int {
         if isLastOnLibrary { return 4 }

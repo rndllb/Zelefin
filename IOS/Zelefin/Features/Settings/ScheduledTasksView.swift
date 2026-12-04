@@ -58,7 +58,7 @@ struct ScheduledTasksView: View {
                 .refreshable { await load(showProgress: false) }
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.scheduled_tasks", default: "Scheduled Tasks"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.scheduled_tasks", default: "Scheduled Tasks"), systemImage: "clock.fill")
         .task { await monitor() }
     }
 
@@ -273,7 +273,7 @@ struct ScheduledTaskDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .zelefinSettingsChrome(title: task?.name ?? "Task")
+        .zelefinSettingsChrome(title: task?.name ?? "Task", systemImage: "clock.fill")
         .task { await monitor() }
     }
 

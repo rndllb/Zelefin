@@ -53,7 +53,7 @@ struct SiloAvatarPickerView: View {
                 }
                 .padding(20)
             }
-            .zelefinSettingsChrome(title: "Profile Picture")
+            .zelefinSettingsChrome(title: "Profile Picture", systemImage: "person.crop.circle.fill")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     CloseButton { dismiss() }

@@ -34,6 +34,7 @@ struct FirstRunSetupView: View {
     }
 
     @FocusState private var tvFocus: TVSetupFocus?
+    @Environment(\.isEnabled) private var tvIsEnabled
     #endif
 
     private var steps: [Step] {
@@ -440,6 +441,20 @@ extension FirstRunSetupView {
         .zelefinAccentTint()
         .interactiveDismissDisabled()
         .defaultFocus($tvFocus, preferredFocus)
+        .onAppear {
+            // defaultFocus alone leaves this cover unfocused when it was presented over a
+            // disabled tree; claim focus outright so the remote always lands somewhere.
+            if tvIsEnabled, tvFocus == nil {
+                tvFocus = preferredFocus
+            }
+        }
+        .onChange(of: tvIsEnabled) { _, isEnabled in
+            // The cover can appear while an Add User sheet is closing; once the tree is
+            // enabled, take the focus that could not be taken at presentation time.
+            if isEnabled, tvFocus == nil {
+                tvFocus = preferredFocus
+            }
+        }
         .onChange(of: stepIndex) { _, _ in
             tvFocus = preferredFocus
         }
@@ -794,9 +809,6 @@ extension FirstRunSetupView {
         focus: TVSetupFocus,
         @ViewBuilder content: () -> Field
     ) -> some View {
-        let shown = text.isEmpty
-            ? placeholder
-            : (secure ? String(repeating: "•", count: text.count) : text)
         return VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.system(size: 13, weight: .bold))
@@ -812,10 +824,12 @@ extension FirstRunSetupView {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(tvFocus == focus ? LoginPalette.primaryText : LoginPalette.iconTint)
                         .frame(width: 22, height: 22)
-                    Text(shown)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(text.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
-                        .lineLimit(1)
+                    if text.isEmpty {
+                        Text(placeholder)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(LoginPalette.primaryText.opacity(0.45))
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)

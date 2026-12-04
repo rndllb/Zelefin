@@ -29,7 +29,7 @@ struct ServerInfoView: View {
                 .zelefinRowBackground()
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.server_info", default: "Server Info"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.server_info", default: "Server Info"), systemImage: "server.rack")
         .overlay {
             if isLoading, snapshot == .empty {
                 ProgressView()

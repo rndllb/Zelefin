@@ -2174,6 +2174,19 @@ final class LibraryDiscoveryMappingTests: XCTestCase {
     }
 }
 
+final class TVDockPositionTests: XCTestCase {
+    func testResolveReadsTheStoredPositionAndFallsBackToTheSide() {
+        XCTAssertEqual(TVDockPosition.resolve("top"), .top)
+        XCTAssertEqual(TVDockPosition.resolve("side"), .side)
+        XCTAssertEqual(TVDockPosition.resolve(""), .side)
+        XCTAssertEqual(TVDockPosition.resolve("floating"), .side)
+    }
+
+    func testBothPositionsAreOffered() {
+        XCTAssertEqual(TVDockPosition.allCases, [.side, .top])
+    }
+}
+
 final class AppTabTests: XCTestCase {
     func testOrderedKeepsKnownTabsAndFillsMissing() {
         XCTAssertEqual(AppTab.ordered(from: "library,movies"), [.library, .movies, .home, .shows, .liveTV, .collections, .favorites])

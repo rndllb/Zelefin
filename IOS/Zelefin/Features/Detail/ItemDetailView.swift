@@ -62,7 +62,9 @@ struct ItemDetailView: View {
     @State private var mediaStreamRevision = 0
     @State private var audioTracks: [MediaTrack]?
     @State private var subtitleTracks: [MediaTrack]?
-    /// The files the hero's title can play from, for its version picker.
+    #if os(tvOS)
+    @FocusState private var tvPlayFocused: Bool
+    #endif
 
     init(itemID: String, preview: MediaItem? = nil, focusEpisodeID: String? = nil, downloadsOnly: Bool = false) {
         self.itemID = itemID
@@ -237,6 +239,7 @@ struct ItemDetailView: View {
 
     private var page: some View {
         GeometryReader { geo in
+            let heroSize = detailHeroSize(in: geo)
             Group {
                 if isLoading {
                     ProgressView().tint(.white)
@@ -255,7 +258,11 @@ struct ItemDetailView: View {
                 } else if let item {
                     ScrollView(showsIndicators: true) {
                         VStack(alignment: .leading, spacing: 0) {
-                            hero(for: item, width: geo.size.width, height: heroLock.height(for: geo.size))
+                            hero(for: item, width: heroSize.width, height: heroLock.height(for: heroSize))
+
+                            #if os(tvOS)
+                            tvHeroDetails(for: item)
+                            #endif
 
                             if item.kind == .collection {
                                 collectionMemberSections(for: item)
@@ -326,21 +333,34 @@ struct ItemDetailView: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled()
+                    #if os(tvOS)
+                    // Pushed pages still inset scroll content under the top overscan; drop it
+                    // so the hero starts on Home's top edge from Movies/Shows/Library too.
+                    .contentMargins(.top, 0, for: .scrollContent)
+                    .ignoresSafeArea(.container, edges: [.horizontal, .top])
+                    #endif
                     .zelefinScrollEdgeHidden()
                     .zelefinPinnedBottomEdge()
                 } else {
                     ContentUnavailableView(AppLanguage.string("detail.title_unavailable", default: "Title Unavailable"), systemImage: "film")
                 }
             }
-            .onAppear { heroLock.lock(geo.size) }
-            .onChange(of: geo.size.width) { heroLock.lock(geo.size) }
+            .onAppear { heroLock.lock(heroSize) }
+            .onChange(of: geo.size.width) { heroLock.lock(detailHeroSize(in: geo)) }
             .onChange(of: heroSizeRaw) {
                 heroLock = HeroHeightLock()
-                heroLock.lock(geo.size)
+                heroLock.lock(detailHeroSize(in: geo))
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
+        #if os(tvOS)
+        // Same measurement as Home: full page width and up to the top edge, so the hero art
+        // matches the featured banner instead of sitting inside the TV safe margins.
+        .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        .focusSection()
+        #else
         .ignoresSafeArea(edges: .top)
+        #endif
         .zelefinPushedChrome(
             contentIgnoresTopSafeArea: true,
             hidesToolbarBackground: true,
@@ -359,6 +379,11 @@ struct ItemDetailView: View {
             Task { await loadStreamTracks(for: item) }
         }
         .task { await load() }
+    }
+
+    /// Same container measure as Home so the artwork and copy share one vertical line.
+    private func detailHeroSize(in geo: GeometryProxy) -> CGSize {
+        HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height)
     }
 
     private func detailTrailingChrome(for item: MediaItem) -> some View {
@@ -429,7 +454,154 @@ struct ItemDetailView: View {
     }
 
     private func hero(for item: MediaItem, width: CGFloat, height: CGFloat) -> some View {
-        return VStack(spacing: 14) {
+        #if os(tvOS)
+        tvHero(for: item, width: width, height: height)
+        #else
+        phoneHero(for: item, width: width, height: height)
+        #endif
+    }
+
+    #if os(tvOS)
+    /// Left-aligned like Home's featured banner: same art size, same copy margin, TV-sized Play.
+    private func tvHero(for item: MediaItem, width: CGFloat, height: CGFloat) -> some View {
+        let playbackItem = heroPlaybackItem(for: item)
+        return ZStack(alignment: .bottomLeading) {
+            heroArtworkStack(for: item, width: width, height: height, tvLeadingScrim: true)
+
+            VStack(alignment: .leading, spacing: 20) {
+                TitleLogo(
+                    item: item,
+                    maxHeight: 140,
+                    fallbackFont: .system(size: 56, weight: .bold),
+                    alignment: .leading
+                )
+                .frame(width: 520, alignment: .leading)
+                .allowsHitTesting(false)
+
+                HStack(spacing: 12) {
+                    Text(detailMetadataLine(for: item))
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(1)
+                    if let rating = item.officialRating, !rating.isEmpty {
+                        RatingBadge(rating: rating)
+                    }
+                }
+                .allowsHitTesting(false)
+
+                if let overview = item.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.system(size: 24))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .lineLimit(3)
+                        .frame(width: 860, alignment: .leading)
+                        .allowsHitTesting(false)
+                }
+
+                // Same stack as Home's featured banner so the art reads the same size.
+                tvPlayRow(for: playbackItem, title: item)
+                    .padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, TVHomeLayout.margin)
+            .padding(.bottom, 92)
+        }
+        .frame(width: width, height: height)
+        .focusSection()
+        .defaultFocus($tvPlayFocused, true)
+    }
+
+    private func tvHeroDetails(for item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TitleSpecsRow(item: item)
+            TitleDirectorsLine(people: credits, itemKind: item.kind)
+        }
+        .padding(.horizontal, TVHomeLayout.margin)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private func tvPlayRow(for playbackItem: MediaItem, title: MediaItem) -> some View {
+        let showsVersionPicker = title.kind != .series && title.kind != .season
+            && (playbackItem.kind == .movie || playbackItem.kind == .episode)
+        return HStack(spacing: 16) {
+            if title.kind == .book || playbackItem.kind == .collection {
+                EmptyView()
+            } else if title.kind == .photo {
+                Button {
+                    viewingPhoto = title
+                } label: {
+                    Label(AppLanguage.string("detail.view", default: "View"), systemImage: "photo")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 44)
+                        .padding(.vertical, 16)
+                        .background(Color.white, in: Capsule())
+                        .modifier(TVLoginFocus(cornerRadius: 50))
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                .focused($tvPlayFocused)
+            } else {
+                Button {
+                    play(playbackItem, allowRelatedDownload: true)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 22, weight: .bold))
+                        if playbackItem.progress > 0.02, playbackItem.progress < 0.95 {
+                            CapsuleProgressBar(
+                                progress: playbackItem.progress,
+                                width: 72,
+                                height: 8
+                            )
+                        }
+                        Text(playbackItem.playActionDurationLabel ?? AppLanguage.string("common.play", default: "Play"))
+                            .font(.system(size: 26, weight: .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 44)
+                    .padding(.vertical, 16)
+                    .background(Color.white, in: Capsule())
+                    .modifier(TVLoginFocus(cornerRadius: 50))
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                .focused($tvPlayFocused)
+                .accessibilityLabel(playbackItem.playbackPosition > 5 ? "Resume" : AppLanguage.string("common.play", default: "Play"))
+
+                if showsVersionPicker {
+                    TitleVersionPicker(item: playbackItem, versions: session.mediaVersions[playbackItem.id] ?? [])
+                }
+
+                if moreInfo.hasDetails || !(title.overview?.isEmpty ?? true) {
+                    Button {
+                        showsMoreInfo = true
+                    } label: {
+                        Label(AppLanguage.string("common.more_info", default: "More Info"), systemImage: "info.circle")
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 44)
+                            .padding(.vertical, 16)
+                            .background(Color.white.opacity(0.2), in: Capsule())
+                            .modifier(TVLoginFocus(cornerRadius: 50))
+                    }
+                    .buttonStyle(TVPlainButtonStyle())
+                    .focusEffectDisabled()
+                }
+            }
+        }
+        .task(id: playbackItem.id) {
+            guard showsVersionPicker else { return }
+            await session.loadVersions(for: playbackItem.id)
+        }
+    }
+    #endif
+
+    private func phoneHero(for item: MediaItem, width: CGFloat, height: CGFloat) -> some View {
+        VStack(spacing: 14) {
             TitleLogo(
                 item: item,
                 maxHeight: 72,
@@ -469,42 +641,54 @@ struct ItemDetailView: View {
         .padding(.bottom, 24)
         .frame(width: width, height: height, alignment: .bottom)
         .background {
-            ZStack {
-                HeroArtwork(
-                    url: session.library?.backdropURL(for: item),
-                    placeholderURL: session.library?.primaryURL(for: item),
-                    size: CGSize(width: width, height: height)
-                )
+            heroArtworkStack(for: item, width: width, height: height, tvLeadingScrim: false)
+        }
+    }
 
-                if let player = theme.videoPlayer {
-                    ThemeVideoView(player: player) { theme.videoIsReady = true }
-                        .frame(width: width, height: height)
-                        .clipped()
-                        .opacity(theme.videoIsReady ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.6), value: theme.videoIsReady)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+    private func heroArtworkStack(for item: MediaItem, width: CGFloat, height: CGFloat, tvLeadingScrim: Bool) -> some View {
+        ZStack {
+            HeroArtwork(
+                url: session.library?.backdropURL(for: item),
+                placeholderURL: session.library?.primaryURL(for: item),
+                size: CGSize(width: width, height: height)
+            )
 
+            if let player = theme.videoPlayer {
+                ThemeVideoView(player: player) { theme.videoIsReady = true }
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .opacity(theme.videoIsReady ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.6), value: theme.videoIsReady)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            LinearGradient(
+                colors: [.black.opacity(0.5), .clear],
+                startPoint: .top,
+                endPoint: .center
+            )
+
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.28),
+                    .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
+                    .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
+                    .init(color: Color.zelefinPage, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            if tvLeadingScrim {
                 LinearGradient(
-                    colors: [.black.opacity(0.5), .clear],
-                    startPoint: .top,
-                    endPoint: .center
-                )
-
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.28),
-                        .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
-                        .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
-                        .init(color: Color.zelefinPage, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
+                    colors: [.black.opacity(0.8), .black.opacity(0.35), .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
                 )
             }
-            .zelefinHeroBackgroundExtension()
         }
+        .zelefinHeroBackgroundExtension()
     }
 
     /// What Play starts: the next episode for a show, the next unwatched title for a collection.
@@ -678,7 +862,7 @@ struct ItemDetailView: View {
                         .foregroundStyle(.white.opacity(0.55))
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
                 .contentShape(Rectangle())
             }
             .zelefinPosterButton()
@@ -702,6 +886,7 @@ struct ItemDetailView: View {
                                 }
                                 .zelefinPosterButton()
 
+                                #if !os(tvOS)
                                 PlaybackQueueOverflowButton(
                                     item: card.episode,
                                     context: .episode,
@@ -712,6 +897,7 @@ struct ItemDetailView: View {
                                 )
                                 .padding(.trailing, 2)
                                 .padding(.bottom, 2)
+                                #endif
                             }
                             .frame(width: episodeCardSize.width, height: episodeCardSize.height)
                             .accessibilityHidden(card.copy != EpisodeCarousel.homeCopy)
@@ -720,7 +906,11 @@ struct ItemDetailView: View {
                     .scrollTargetLayout()
                 }
                 .frame(height: episodeCardSize.height)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .contentMargins(.horizontal, DetailRowLayout.inset, for: .scrollContent)
+                #if os(tvOS)
+                .scrollClipDisabled()
+                .focusSection()
+                #endif
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $scrolledEpisodeID)
                 .onChange(of: scrolledEpisodeID) { _, newValue in
@@ -760,7 +950,7 @@ struct ItemDetailView: View {
                         .zelefinPosterButton()
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
             }
             .frame(height: landscapeCardHeight)
         }
@@ -795,7 +985,7 @@ struct ItemDetailView: View {
                         .zelefinPosterButton()
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
             }
             .frame(height: landscapeCardHeight)
         }
@@ -822,7 +1012,7 @@ struct ItemDetailView: View {
                         .zelefinPosterButton()
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
             }
             .frame(height: landscapeCardHeight)
         }
@@ -872,7 +1062,7 @@ struct ItemDetailView: View {
                         .zelefinPosterButton()
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
             }
         }
     }
@@ -925,7 +1115,7 @@ struct ItemDetailView: View {
                     .zelefinPosterButton()
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, DetailRowLayout.inset)
         }
         .frame(height: rowPosterSize?.height ?? PosterMetrics.portraitSize.height * sidebarLayout.scale)
     }

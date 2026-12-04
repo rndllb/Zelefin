@@ -1,6 +1,8 @@
 import CryptoKit
 import Foundation
+#if !os(tvOS)
 import LocalAuthentication
+#endif
 import Security
 import UIKit
 

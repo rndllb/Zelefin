@@ -9,7 +9,7 @@ struct QuickConnectAuthorizeRows: View {
     @State private var statusIsError = false
 
     var body: some View {
-        TextField(AppLanguage.string("ui.quick_connect_code", default: "Quick Connect code"), text: $code)
+        ZelefinSettingsTextField(AppLanguage.string("ui.quick_connect_code", default: "Quick Connect code"), text: $code, keyboard: .numberPad, contentType: .oneTimeCode)
             .keyboardType(.numberPad)
             .textContentType(.oneTimeCode)
             .textInputAutocapitalization(.never)

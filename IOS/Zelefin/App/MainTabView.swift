@@ -6,6 +6,7 @@ struct MainTabView: View {
     @Environment(\.appLanguage) private var appLanguage
     #if os(tvOS)
     @AppStorage(AppTab.tvHiddenStorageKey) private var tvHiddenTabsRaw = AppTab.defaultHiddenRaw
+    @AppStorage(TVDockPosition.storageKey) private var tvDockPositionRaw = TVDockPosition.side.rawValue
     #else
     @AppStorage(AppTab.customizationStorageKey) private var tabCustomization = AppTab.defaultCustomization()
     #endif
@@ -34,10 +35,90 @@ struct MainTabView: View {
         let _ = appLanguage
         #if targetEnvironment(macCatalyst)
         macSplitView
+        #elseif os(tvOS)
+        tvDockView
         #else
         tabView
         #endif
     }
+
+    #if os(tvOS)
+    /// Apple TV keeps its dock on screen, on the left or across the top, instead of the system tab
+    /// bar that hides once focus is in a page.
+    private var tvDockView: some View {
+        TVDockLayout(
+            entries: tvDockEntries,
+            selection: $dockSelection,
+            position: TVDockPosition.resolve(tvDockPositionRaw),
+            // Every dock page owns its own margins so a pushed hero can meet the dock
+            // the same way Home's featured banner does.
+            fullBleedPages: Set(tvDockEntries.map(\.id))
+        ) { selection in
+            tvPage(selection)
+        }
+        .onAppear {
+            applyHiddenTabDefaultsIfNeeded()
+            resolveStartSelectionIfNeeded()
+        }
+    }
+
+    private var tvDockEntries: [TVDockEntry<DockSelection>] {
+        var entries = enabledTabs.map { tab in
+            TVDockEntry(
+                id: DockSelection.tab(tab),
+                title: tab.title,
+                systemImage: tab.systemImage,
+                assetName: tab.iconAsset
+            )
+        }
+        entries += pinnedLibraries.map { library in
+            TVDockEntry(
+                id: DockSelection.library(library.id),
+                title: library.name,
+                systemImage: "square.grid.2x2",
+                assetName: LibraryIcon.asset(for: library, raw: libraryIconsRaw)
+            )
+        }
+        entries.append(
+            TVDockEntry(
+                id: DockSelection.search,
+                title: AppLanguage.string("common.search", default: "Search"),
+                systemImage: "magnifyingglass",
+                assetName: "IconsaxSearch"
+            )
+        )
+        return entries
+    }
+
+    @ViewBuilder
+    private func tvPage(_ selection: DockSelection) -> some View {
+        NavigationStack {
+            switch selection {
+            case .tab(let tab):
+                tabRoot(tab).tvMenuReturnsToDock()
+            case .library(let id):
+                if let library = session.libraries.first(where: { $0.id == id }) {
+                    CatalogBrowseView(
+                        title: library.name,
+                        libraryKind: library.libraryKind,
+                        libraryID: library.id
+                    )
+                    .tvMenuReturnsToDock()
+                }
+            case .search:
+                SearchView().tvMenuReturnsToDock()
+            case .discover:
+                SearchView(scope: .discover).tvMenuReturnsToDock()
+            case .recentlyAdded, .watchlist, .genres, .downloads:
+                // Mac sidebar rows. Apple TV's dock never selects them.
+                EmptyView()
+            }
+        }
+        // Measure the page like the other platforms do: poster grids size their columns
+        // from this layout, and without it they fell back to a phone width on the TV.
+        .zelefinSidebarLayout()
+    }
+    #endif
 
     #if targetEnvironment(macCatalyst)
     /// The Mac uses a split view: its sidebar runs the full window height with the close, minimize
@@ -1184,6 +1265,21 @@ private final class ProfileMenuHitButton: UIButton {
     override var intrinsicContentSize: CGSize {
         CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
     }
+
+    #if os(tvOS)
+    /// The button is a transparent overlay on the avatar, so tvOS draws no focus of its own.
+    /// A white ring matches the dock's focused pill.
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        let isFocused = context.nextFocusedView === self
+        coordinator.addCoordinatedAnimations {
+            self.layer.cornerRadius = self.bounds.height / 2
+            self.layer.borderColor = UIColor.white.cgColor
+            self.layer.borderWidth = isFocused ? 5 : 0
+            self.transform = isFocused ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
+        }
+    }
+    #endif
 }
 
 struct ProfileSheetContainer: View {
@@ -1192,6 +1288,23 @@ struct ProfileSheetContainer: View {
 
     var body: some View {
         NavigationStack {
+            sheetRoot
+        }
+    }
+
+    @ViewBuilder
+    private var sheetRoot: some View {
+        #if os(tvOS)
+        // Menu closes the overlay from the first page; pushed pages keep Menu as Back.
+        pages.onExitCommand { ProfilePresentation.dismiss() }
+        #else
+        pages
+        #endif
+    }
+
+    @ViewBuilder
+    private var pages: some View {
+        Group {
             switch destination {
             case .profile:
                 ProfileView()
@@ -1217,11 +1330,17 @@ struct ProfileSheetContainer: View {
 }
 
 private extension View {
+    @ViewBuilder
     func profileSheetToolbar(_ title: String, cancellation: Bool = false, action: @escaping () -> Void) -> some View {
+        #if os(tvOS)
+        // Full-screen on Apple TV: the Menu button closes it, so there is no Done button.
+        self
+        #else
         toolbar {
             ToolbarItem(placement: cancellation ? .cancellationAction : .confirmationAction) {
                 Button(title, action: action)
             }
         }
+        #endif
     }
 }

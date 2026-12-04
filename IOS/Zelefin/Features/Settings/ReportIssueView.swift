@@ -19,7 +19,7 @@ struct ReportIssueView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(AppLanguage.string("ui.whats_going_wrong", default: "What’s going wrong?"), text: $summary, axis: .vertical)
+                    ZelefinSettingsTextField(AppLanguage.string("ui.whats_going_wrong", default: "What’s going wrong?"), text: $summary, axis: .vertical)
                         .lineLimit(3...6)
                 } footer: {
                     Text(AppLanguage.string("Describe the problem in a sentence or two. The device log and diagnostics are included automatically.", default: "Describe the problem in a sentence or two. The device log and diagnostics are included automatically."))
@@ -52,7 +52,7 @@ struct ReportIssueView: View {
                     .zelefinRowBackground()
                 }
             }
-            .zelefinSettingsChrome(title: AppLanguage.string("ui.report_issue", default: "Report Issue"))
+            .zelefinSettingsChrome(title: AppLanguage.string("ui.report_issue", default: "Report Issue"), systemImage: "exclamationmark.bubble.fill")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.string("common.close", default: "Close")) { dismiss() }

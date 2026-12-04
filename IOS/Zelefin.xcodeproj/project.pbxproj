@@ -95,6 +95,8 @@
 		5B3486B548374FC4DD573D8A /* ScheduledTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F106C6492A4DC94C84E4680 /* ScheduledTask.swift */; };
 		5B5D9F463FB3E09EE5E9A695 /* ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D8AB5759D7649C01476168 /* ArtworkCache.swift */; };
 		5C260C643C1EB87FC04E8EB5 /* CacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D5715C9C8329E2D253C199A /* CacheTests.swift */; };
+		5D0C7E1A2B3F4A6C8D9E0F12 /* TVDockLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C7E1A2B3F4A6C8D9E0F11 /* TVDockLayout.swift */; };
+		5D0C7E1A2B3F4A6C8D9E0F14 /* TVSettingsChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C7E1A2B3F4A6C8D9E0F13 /* TVSettingsChrome.swift */; };
 		5D1F934E4ADEF5608F97D299 /* FirstRunSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A1654B5B98C27D30471577 /* FirstRunSetupView.swift */; };
 		5DE524EF7F17A92A6F0F75D7 /* UserAdminTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A8E1B72F3076BFF5FB5AEF9 /* UserAdminTests.swift */; };
 		5E5EE50726E1439EA85DCF72 /* TitleDirectorsLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD63CAF4BBE1455B93F87B4B /* TitleDirectorsLine.swift */; };
@@ -402,6 +404,8 @@
 		5BF1D880FC511E84A138A487 /* AccessGatewaySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessGatewaySection.swift; sourceTree = "<group>"; };
 		5C091BA2331F8DC32D4AABD5 /* ReviewDemoLibraryClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDemoLibraryClient.swift; sourceTree = "<group>"; };
 		5C120BBA9446D6A5300B71FC /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		5D0C7E1A2B3F4A6C8D9E0F11 /* TVDockLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVDockLayout.swift; sourceTree = "<group>"; };
+		5D0C7E1A2B3F4A6C8D9E0F13 /* TVSettingsChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSettingsChrome.swift; sourceTree = "<group>"; };
 		5D30B8F9F1066E9609DB972B /* PlaybackLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackLanguage.swift; sourceTree = "<group>"; };
 		5F4B68DF5ADA4A0780181229 /* RemoteSessionActivityPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSessionActivityPresenter.swift; sourceTree = "<group>"; };
 		5FA44AD1DF2E3D8CBCFA598B /* DownloadedItemsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadedItemsView.swift; sourceTree = "<group>"; };
@@ -883,6 +887,7 @@
 			children = (
 				4CF24D35FA852C0BF61F8F20 /* AccentPreferences.swift */,
 				EA634249D6C166F245B90A45 /* AppleTVChrome.swift */,
+				5D0C7E1A2B3F4A6C8D9E0F13 /* TVSettingsChrome.swift */,
 				ECC0387B00061EDAF654B8AA /* GenreIcon.swift */,
 				CFFDDDD14B244A8AA06C0ADB /* RandomDiceIcon.swift */,
 				66513F2821AF62BDE2DAD9E8 /* LoginChrome.swift */,
@@ -1013,6 +1018,7 @@
 			isa = PBXGroup;
 			children = (
 				72D701163F71B1CB95716F54 /* AppTab.swift */,
+				5D0C7E1A2B3F4A6C8D9E0F11 /* TVDockLayout.swift */,
 				DE4E2B90C9DECA3639523A79 /* MainTabView.swift */,
 				457E9B144A6EBE782C3BFB5D /* RootView.swift */,
 			);
@@ -1280,7 +1286,9 @@
 				75C2185238DB32D981004502 /* AdaptiveBitrateStore.swift in Sources */,
 				DD383B2EC20A0FD7E562E8A7 /* AdminToolsViews.swift in Sources */,
 				323A0B8BCBB2EC06BF99EA7C /* AppTab.swift in Sources */,
+				5D0C7E1A2B3F4A6C8D9E0F12 /* TVDockLayout.swift in Sources */,
 				2F0C24304F71488EAABFE598 /* AppleTVChrome.swift in Sources */,
+				5D0C7E1A2B3F4A6C8D9E0F14 /* TVSettingsChrome.swift in Sources */,
 				5B5D9F463FB3E09EE5E9A695 /* ArtworkCache.swift in Sources */,
 				DB541D3D8049970601FC31CE /* ArtworkURLBuilder.swift in Sources */,
 				136F7DB04BAB0D8797822253 /* BIFTrickplay.swift in Sources */,
@@ -1583,7 +1591,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
@@ -1597,7 +1605,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
@@ -1742,7 +1750,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
@@ -1756,7 +1764,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";

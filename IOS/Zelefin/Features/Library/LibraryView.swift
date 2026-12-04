@@ -67,6 +67,9 @@ struct LibraryView: View {
                 // lets a room band lay out at an iPad-sized width and center the overflow on iPhone.
                 GeometryReader { proxy in
                     ScrollView {
+                        #if os(tvOS)
+                        tvLibraryContent(pageWidth: proxy.size.width)
+                        #else
                         VStack(alignment: .leading, spacing: 32) {
                             VStack(alignment: .leading, spacing: 16) {
                                 if let catalogCounts, catalogCounts.showsHeaderStats {
@@ -84,13 +87,23 @@ struct LibraryView: View {
                         .frame(width: LibraryPageLayout.contentWidth(pageWidth: proxy.size.width), alignment: .leading)
                         .padding(.top, RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
                         .padding(.bottom, 32)
+                        #endif
                     }
                     .scrollClipDisabled()
+                    #if os(tvOS)
+                    .focusSection()
+                    #else
                     .zelefinScrollEdgeBlur()
                     .zelefinPinnedBottomEdge()
                     .zelefinHeaderScrollVisibility($headerVisible)
                     .refreshable { await load() }
+                    #endif
                 }
+                #if os(tvOS)
+                // Like Home: the page runs from the dock to the right edge and up to the top,
+                // instead of leaving a black bar by the dock.
+                .ignoresSafeArea(.container, edges: [.horizontal, .top])
+                #endif
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
@@ -215,6 +228,136 @@ struct LibraryView: View {
         }
         .padding(.horizontal, 16)
     }
+
+    #if os(tvOS)
+    /// Apple TV library, laid out like Home: a plain header, then sideways shelves on
+    /// Home's margin instead of the phone's stacked bands and grids. No hero on this page.
+    /// The page itself starts at the dock (see `TVDockLayout`), so the header and shelves
+    /// land on the same margin as Home's instead of sitting an extra margin in.
+    private func tvLibraryContent(pageWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 40) {
+            tvHeader
+            tvRoomsShelf
+            if showsJumpRow {
+                tvJumpShelf(pageWidth: pageWidth)
+            }
+            if !collectionCovers.isEmpty {
+                tvCollectionsShelf
+            }
+        }
+        .frame(width: LibraryPageLayout.contentWidth(pageWidth: pageWidth), alignment: .leading)
+        .padding(.top, 96)
+        .padding(.bottom, 48)
+    }
+
+    /// Plain page header at Home's margin — no hero banner on this page. The server stats
+    /// get the same card they have on iOS, under the title, with the random-title button
+    /// from iOS at the card's right end.
+    private var tvHeader: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(AppLanguage.string("library.title", default: "Library"))
+                .font(.system(size: 48, weight: .bold))
+                .foregroundStyle(.white)
+            if let catalogCounts, catalogCounts.showsHeaderStats {
+                ZStack(alignment: .trailing) {
+                    LibraryServerStats(counts: catalogCounts, trailingContentInset: 129)
+                    // The dice is the card's right-most cell: same hairline divider as
+                    // between the stats, and no fill of its own until it is focused.
+                    HStack(spacing: 20) {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 1, height: 44)
+                        tvRandomButton
+                    }
+                    .padding(.trailing, 28)
+                }
+            }
+        }
+        .padding(.horizontal, TVHomeLayout.margin)
+    }
+
+    /// The iOS randomizer: just the dice, rolling the same way it does on iOS while it picks.
+    private var tvRandomButton: some View {
+        Button {
+            Task { await pickRandom() }
+        } label: {
+            TVRandomDiceLabel(face: randomDiceFace, rolling: isRollingRandom)
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .disabled(isRollingRandom)
+        .accessibilityLabel(AppLanguage.string("library.random", default: "Random Title"))
+    }
+
+    private var tvRoomsShelf: some View {
+        // Two wide on Apple TV, with the same card iOS and Mac use, scaled up so the
+        // cards stand taller. The TV-only card this replaces lost its title on the
+        // Collections card once artwork loaded.
+        LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)],
+            spacing: 28
+        ) {
+            ForEach(libraries) { library in
+                NavigationLink {
+                    LibraryItemsView(library: library)
+                } label: {
+                    LibraryRoomBand(
+                        library: library,
+                        covers: covers[library.id] ?? [],
+                        showsArtwork: library.libraryKind != .liveTV,
+                        countCaption: roomCounts[library.id]?.caption
+                    )
+                    .environment(\.zelefinSidebarLayout, ZelefinSidebarLayout(scale: 1.5, contentWidth: 0, expandedWidth: 0))
+                }
+                .zelefinPosterButton()
+            }
+        }
+        .padding(.horizontal, TVHomeLayout.margin)
+        .focusSection()
+    }
+
+    /// Browse tiles spread across the same width as the stats card above them.
+    private func tvJumpShelf(pageWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: AppLanguage.string("library.browse", default: "Browse"), showsChevron: false)
+            HStack(spacing: DetailRowLayout.spacing) {
+                ForEach(visibleJumpBlocks) { block in
+                    jumpTile(block)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, TVHomeLayout.margin)
+            .focusSection()
+        }
+    }
+
+    private var tvCollectionsShelf: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: AppLanguage.string("library.collections", default: "Collections"), showsChevron: false)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: DetailRowLayout.spacing) {
+                    ForEach(collectionCovers.prefix(12)) { item in
+                        NavigationLink {
+                            LibraryItemRoute(item: item)
+                        } label: {
+                            LabeledPortraitCard(
+                                title: item.browsingCardTitle,
+                                imageURL: session.library?.artworkURL(for: item, style: .labeledPortrait),
+                                collection: item,
+                                width: PosterMetrics.portraitSize.width,
+                                height: PosterMetrics.portraitSize.height
+                            )
+                        }
+                        .zelefinPosterButton()
+                    }
+                }
+            }
+            .contentMargins(.horizontal, TVHomeLayout.margin, for: .scrollContent)
+            .scrollClipDisabled()
+            .focusSection()
+        }
+    }
+    #endif
 
     private var showsJumpRow: Bool {
         visibleJumpBlocks.isEmpty == false
@@ -432,6 +575,9 @@ struct LibraryView: View {
 private struct LibraryServerStats: View {
     @Environment(\.zelefinSurfaces) private var surfaces
     let counts: ServerCatalogCounts
+    /// Width kept clear at the card's trailing end (the TV dice cell sits there), so the
+    /// four stats divide the remaining width equally and each stays centred in its segment.
+    var trailingContentInset: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -445,12 +591,26 @@ private struct LibraryServerStats: View {
                 fact(counts.videos, label: "Videos")
             }
         }
-        .frame(height: 64)
+        .padding(.trailing, trailingContentInset)
+        .frame(height: cardHeight)
         .background(surfaces.raised)
         .posterCard(cornerRadius: 16)
+        #if os(tvOS)
+        // The TV header already sits on Home's margin, so the card spans that full width.
+        .padding(.horizontal, 0)
+        #else
         .padding(.horizontal, 16)
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)
+    }
+
+    private var cardHeight: CGFloat {
+        #if os(tvOS)
+        96
+        #else
+        64
+        #endif
     }
 
     private var summary: String {
@@ -466,31 +626,93 @@ private struct LibraryServerStats: View {
     }
 
     private func fact(_ value: Int, label: String) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: factSpacing) {
             Text(formatted(value))
-                .font(.title3.weight(.semibold))
+                .font(valueFont)
                 .foregroundStyle(.white)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(label)
-                .font(.caption.weight(.medium))
+                .font(labelFont)
                 .foregroundStyle(.white.opacity(0.72))
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
 
+    private var factSpacing: CGFloat {
+        #if os(tvOS)
+        4
+        #else
+        2
+        #endif
+    }
+
+    private var valueFont: Font {
+        #if os(tvOS)
+        .system(size: 34, weight: .semibold)
+        #else
+        .title3.weight(.semibold)
+        #endif
+    }
+
+    private var labelFont: Font {
+        #if os(tvOS)
+        .system(size: 20, weight: .medium)
+        #else
+        .caption.weight(.medium)
+        #endif
+    }
+
     private var divider: some View {
         Rectangle()
             .fill(Color.white.opacity(0.16))
-            .frame(width: 1, height: 28)
+            .frame(width: 1, height: dividerHeight)
+    }
+
+    private var dividerHeight: CGFloat {
+        #if os(tvOS)
+        44
+        #else
+        28
+        #endif
     }
 
     private func formatted(_ value: Int) -> String {
         value.formatted(.number.grouping(.automatic))
     }
 }
+
+#if os(tvOS)
+/// Dice in the stats card. Focus is read inside the button label, where tvOS sets it:
+/// focused, the cell fills with the accent gradient in the card's own corners and the dice turns dark.
+private struct TVRandomDiceLabel: View {
+    @Environment(\.isFocused) private var isFocused
+    let face: Int
+    let rolling: Bool
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+    }
+
+    var body: some View {
+        RandomDiceIcon(face: face)
+            .frame(width: 52, height: 52)
+            .foregroundStyle(isFocused ? .black : .white)
+            .randomDiceSpin(rolling: rolling)
+            .frame(width: 80, height: 80)
+            .background {
+                if isFocused {
+                    shape.fill(LinearGradient.zelefinAccentFocus)
+                }
+            }
+            .contentShape(shape)
+            .scaleEffect(isFocused ? 1.08 : 1)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+    }
+}
+#endif
 
 private struct LibraryRoomBand: View {
     @Environment(SessionStore.self) private var session
@@ -524,7 +746,7 @@ private struct LibraryRoomBand: View {
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(library.name)
+                Text(library.displayName)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
@@ -562,7 +784,7 @@ private struct LibraryRoomBand: View {
         .posterCard(cornerRadius: 18)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(caption.map { "\(library.name), \($0)" } ?? library.name)
+        .accessibilityLabel(caption.map { "\(library.displayName), \($0)" } ?? library.displayName)
         .task(id: washLead?.id) {
             await resolveMemberWash()
         }
@@ -575,7 +797,7 @@ private struct LibraryRoomBand: View {
             return nil
         default:
             let label = library.libraryKind.browseLabel
-            if library.name.caseInsensitiveCompare(label) == .orderedSame {
+            if library.displayName.caseInsensitiveCompare(label) == .orderedSame {
                 return nil
             }
             return label
@@ -679,22 +901,54 @@ private struct LibraryJumpTile: View {
     let systemImage: String
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: tileSpacing) {
             Image(systemName: systemImage)
-                .font(.title2.weight(.medium))
+                .font(iconFont)
                 .foregroundStyle(.white)
                 .symbolRenderingMode(.hierarchical)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(titleFont)
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 88)
+        .frame(height: tileHeight)
         .background(surfaces.raised)
         .posterCard(cornerRadius: 14)
         .accessibilityLabel(title)
+    }
+
+    private var tileSpacing: CGFloat {
+        #if os(tvOS)
+        12
+        #else
+        8
+        #endif
+    }
+
+    private var tileHeight: CGFloat {
+        #if os(tvOS)
+        150
+        #else
+        88
+        #endif
+    }
+
+    private var iconFont: Font {
+        #if os(tvOS)
+        .system(size: 36, weight: .medium)
+        #else
+        .title2.weight(.medium)
+        #endif
+    }
+
+    private var titleFont: Font {
+        #if os(tvOS)
+        .system(size: 24, weight: .semibold)
+        #else
+        .subheadline.weight(.semibold)
+        #endif
     }
 }
 
@@ -988,7 +1242,7 @@ struct LibraryGenresView: View {
                         )
                         .padding(.top, 40)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 20) {
+                        LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                             ForEach(GenreOrder.shuffled(genres, name: \.name)) { genre in
                                 NavigationLink {
                                     CatalogGridView(title: genre.name, query: .genre(genre.id))
@@ -1005,8 +1259,10 @@ struct LibraryGenresView: View {
                                 .id(genre.id)
                             }
                         }
-                        .padding(16)
+                        .padding(PosterGridLayout.pushedGridInsets)
+                        #if !os(tvOS)
                         .padding(.trailing, 14)
+                        #endif
                     }
                 }
                 if !genres.isEmpty {
@@ -1056,6 +1312,16 @@ struct LibraryItemsView: View {
         PosterGridLayout.columns(for: sidebarLayout)
     }
 
+    /// Padding around the poster grid. Apple TV aligns pushed grids on Home's margin,
+    /// since these pages run from the dock to the screen's right edge.
+    private var gridInsets: EdgeInsets {
+        #if os(tvOS)
+        EdgeInsets(top: 24, leading: TVHomeLayout.margin, bottom: 48, trailing: TVHomeLayout.margin)
+        #else
+        EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 30)
+        #endif
+    }
+
     private var trimmedSearch: String {
         searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -1098,7 +1364,7 @@ struct LibraryItemsView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
-                            LazyVGrid(columns: columns, spacing: 20) {
+                            LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                                 ForEach(shownItems) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
@@ -1112,8 +1378,7 @@ struct LibraryItemsView: View {
                                     .id(item.id)
                                 }
                             }
-                            .padding(16)
-                            .padding(.trailing, 14)
+                            .padding(gridInsets)
                         }
                     }
                 }
@@ -1131,7 +1396,7 @@ struct LibraryItemsView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()
-        .catalogPushedChrome(title: library.name) {
+        .catalogPushedChrome(title: library.displayName) {
             HStack(spacing: 8) {
                 CatalogFilterSortButtons(
                     filterCount: query.activeFilterCount,

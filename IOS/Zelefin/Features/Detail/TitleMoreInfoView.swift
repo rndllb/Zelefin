@@ -143,7 +143,7 @@ struct TitleFactsSection: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: title, showsChevron: false)
             TitleMoreRowsList(rows: rows)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
         }
     }
 }

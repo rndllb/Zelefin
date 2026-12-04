@@ -29,7 +29,7 @@ struct DeviceAccountsView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: title)
+        .zelefinSettingsChrome(title: title, systemImage: "person.2.fill")
     }
 
     private var title: String {

@@ -97,6 +97,28 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Where Apple TV keeps its navigation dock. It stays on screen in both layouts.
+enum TVDockPosition: String, CaseIterable, Identifiable, Sendable {
+    case side
+    case top
+
+    static let storageKey = "zelefin.tv-dock-position"
+
+    /// The stored position, or the side dock when the value is missing or unknown.
+    static func resolve(_ raw: String) -> TVDockPosition {
+        TVDockPosition(rawValue: raw) ?? .side
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .side: AppLanguage.string("settings.dock_position.side", default: "Side")
+        case .top: AppLanguage.string("settings.dock_position.top", default: "Top")
+        }
+    }
+}
+
 extension AppTab {
     /// Tabs hidden on Apple TV. The sidebar customization record does not exist there.
     static let tvHiddenStorageKey = "zelefin.tv-hidden-tabs"
@@ -238,7 +260,12 @@ enum PhoneDockLimit {
 
     @MainActor
     static var applies: Bool {
+        #if os(tvOS)
+        // Apple TV's dock has room for every tab and pinned library.
+        false
+        #else
         !UIDevice.current.userInterfaceIdiom.isLargeScreen
+        #endif
     }
 
     @MainActor

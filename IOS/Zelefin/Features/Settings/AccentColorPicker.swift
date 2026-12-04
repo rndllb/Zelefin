@@ -14,7 +14,7 @@ struct AccentColorPickerGrid: View {
             accentIdentity
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(spacing: 12 * Self.beadUnit) {
                     ForEach(AccentPreferences.presets) { preset in
                         bead(preset.color, name: preset.name, selected: accentPresetId == preset.id) {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
@@ -94,6 +94,13 @@ struct AccentColorPickerGrid: View {
         }
     }
 
+    /// Beads are phone-sized; Apple TV needs them bigger to be a focus target.
+    #if os(tvOS)
+    private static let beadUnit: CGFloat = 1.8
+    #else
+    private static let beadUnit: CGFloat = 1
+    #endif
+
     private func bead(
         _ fill: Color,
         name: String,
@@ -105,26 +112,26 @@ struct AccentColorPickerGrid: View {
             ZStack {
                 Circle()
                     .fill(fill)
-                    .frame(width: selected ? 34 : 28, height: selected ? 34 : 28)
+                    .frame(width: (selected ? 34 : 28) * Self.beadUnit, height: (selected ? 34 : 28) * Self.beadUnit)
                     .shadow(color: selected ? fill.opacity(0.55) : .clear, radius: selected ? 8 : 0, y: 2)
 
                 if showsEyedropper {
                     Image(systemName: "eyedropper.halffull")
-                        .font(.system(size: selected ? 13 : 11, weight: .semibold))
+                        .font(.system(size: (selected ? 13 : 11) * Self.beadUnit, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.95))
                         .shadow(color: .black.opacity(0.28), radius: 1.5, y: 0.5)
                 }
 
                 if selected {
                     Circle()
-                        .strokeBorder(Color.primary.opacity(0.9), lineWidth: 2)
-                        .frame(width: 42, height: 42)
+                        .strokeBorder(Color.primary.opacity(0.9), lineWidth: 2 * Self.beadUnit)
+                        .frame(width: 42 * Self.beadUnit, height: 42 * Self.beadUnit)
                     Circle()
-                        .strokeBorder(fill.opacity(0.35), lineWidth: 5)
-                        .frame(width: 42, height: 42)
+                        .strokeBorder(fill.opacity(0.35), lineWidth: 5 * Self.beadUnit)
+                        .frame(width: 42 * Self.beadUnit, height: 42 * Self.beadUnit)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 44 * Self.beadUnit, height: 44 * Self.beadUnit)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)

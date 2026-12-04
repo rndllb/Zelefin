@@ -28,10 +28,20 @@ struct ProfileView: View {
 
     var body: some View {
         Form {
+            #if os(tvOS)
+            // The title panel carries the avatar and name on Apple TV.
+            if tvShowsIdentityActions {
+                Section {
+                    tvIdentityActions
+                }
+                .zelefinRowBackground()
+            }
+            #else
             Section {
                 identityHero
             }
             .zelefinRowBackground()
+            #endif
 
             if session.hasSiloLink, !session.siloProfiles.isEmpty {
                 Section {
@@ -95,7 +105,12 @@ struct ProfileView: View {
             }
 
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.profile", default: "Profile"))
+        .zelefinSettingsChrome(
+            title: tvPanelTitle,
+            systemImage: "person.crop.circle.fill",
+            subtitle: tvPanelSubtitle,
+            avatarURL: tvPanelAvatarURL
+        )
         #if !os(tvOS)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
@@ -109,7 +124,7 @@ struct ProfileView: View {
                 set: { if !$0 { pinProfile = nil; profilePIN = "" } }
             )
         ) {
-            SecureField(AppLanguage.string("connect.pin", default: "PIN"), text: $profilePIN)
+            ZelefinSettingsTextField(AppLanguage.string("connect.pin", default: "PIN"), text: $profilePIN, secure: true, keyboard: .numberPad)
                 .keyboardType(.numberPad)
             Button(AppLanguage.string("common.cancel", default: "Cancel"), role: .cancel) {
                 pinProfile = nil
@@ -408,6 +423,55 @@ struct ProfileView: View {
         }
     }
 
+    private var tvPanelTitle: String {
+        #if os(tvOS)
+        displayName
+        #else
+        AppLanguage.string("settings.profile", default: "Profile")
+        #endif
+    }
+
+    private var tvPanelSubtitle: String? {
+        #if os(tvOS)
+        "\(serverKindLabel) · \(serverLabel)"
+        #else
+        nil
+        #endif
+    }
+
+    private var tvPanelAvatarURL: URL? {
+        #if os(tvOS)
+        session.avatarURL
+        #else
+        nil
+        #endif
+    }
+
+    #if os(tvOS)
+    private var tvShowsIdentityActions: Bool {
+        canRemovePhoto || status != nil || (canChangePhoto && session.hasSiloLink)
+    }
+
+    @ViewBuilder
+    private var tvIdentityActions: some View {
+        if canChangePhoto, session.hasSiloLink {
+            Button(AppLanguage.string("ui.change_profile_picture", default: "Change Profile Picture")) {
+                showsSiloAvatarPicker = true
+            }
+        }
+        if canRemovePhoto {
+            Button(AppLanguage.string("ui.remove_photo", default: "Remove Photo"), role: .destructive) {
+                Task { await removePhoto() }
+            }
+            .disabled(isUpdatingPhoto)
+        }
+        if let status {
+            Text(status)
+                .foregroundStyle(statusIsError ? Color.red : .secondary)
+        }
+    }
+    #endif
+
     private var serverKindLabel: String {
         session.isSiloServer ? "Silo" : session.isEmbyServer ? "Emby" : "Jellyfin"
     }
@@ -522,11 +586,11 @@ struct AddAccountView: View {
             .zelefinRowBackground()
 
             Section {
-                TextField(session.isSiloServer ? "username#profile" : AppLanguage.string("connect.username", default: "Username"), text: $username)
+                ZelefinSettingsTextField(session.isSiloServer ? "username#profile" : AppLanguage.string("connect.username", default: "Username"), text: $username, contentType: .username)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField(AppLanguage.string("connect.password", default: "Password"), text: $password)
+                ZelefinSettingsTextField(AppLanguage.string("connect.password", default: "Password"), text: $password, secure: true, contentType: .password)
                     .textContentType(.password)
             } header: {
                 Text(AppLanguage.string("connect.sign_in", default: "Sign In"))
@@ -548,7 +612,7 @@ struct AddAccountView: View {
                 .zelefinRowBackground()
             }
         }
-        .zelefinSettingsChrome(title: session.isSiloServer ? AppLanguage.string("settings.add_account", default: "Add Account") : AppLanguage.string("settings.add_user", default: "Add User"))
+        .zelefinSettingsChrome(title: session.isSiloServer ? AppLanguage.string("settings.add_account", default: "Add Account") : AppLanguage.string("settings.add_user", default: "Add User"), systemImage: "person.badge.plus")
     }
 
     private var serverLabel: String {
@@ -565,6 +629,10 @@ struct AddAccountView: View {
         defer { isConnecting = false }
         do {
             try await session.addUserOnCurrentServer(username: username, password: password)
+            // Apple TV presents this in an overlay the environment dismiss can't reach, so close
+            // it by name too. Otherwise the sheet stays up under the first-run setup cover and
+            // leaves that cover disabled.
+            ProfilePresentation.dismiss()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -1,5 +1,12 @@
 import SwiftUI
 
+#if os(tvOS)
+/// Apple TV home: the hero runs the full page width and the copy and rows share one left margin.
+enum TVHomeLayout {
+    static let margin: CGFloat = 80
+}
+#endif
+
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.tabBarPlacement) private var tabBarPlacement
@@ -55,9 +62,10 @@ struct HomeView: View {
                                 ForEach(homeFeed) { item in
                                     switch item {
                                     case let .featured(items):
+                                        let measure = homeHeroMeasure(in: geo)
                                         let heroSize = CGSize(
-                                            width: geo.size.width,
-                                            height: heroLock.height(for: geo.size)
+                                            width: measure.width,
+                                            height: heroLock.height(for: measure)
                                         )
                                         FeaturedHero(items: items, size: heroSize) { title in
                                             session.library?.backdropURL(for: title)
@@ -73,7 +81,7 @@ struct HomeView: View {
                     }
                     #if os(tvOS)
                     .focusSection()
-                    .scrollClipDisabled(false)
+                    .scrollClipDisabled()
                     #else
                     .refreshable { await session.refreshHome() }
                     .scrollClipDisabled()
@@ -90,13 +98,17 @@ struct HomeView: View {
                     .transition(.opacity)
                 #endif
             }
-            .onAppear { heroLock.lock(geo.size) }
-            .onChange(of: geo.size.width) { heroLock.lock(geo.size) }
+            .onAppear { heroLock.lock(homeHeroMeasure(in: geo)) }
+            .onChange(of: geo.size.width) { heroLock.lock(homeHeroMeasure(in: geo)) }
             .onChange(of: heroSizeRaw) {
                 heroLock = HeroHeightLock()
-                heroLock.lock(geo.size)
+                heroLock.lock(homeHeroMeasure(in: geo))
             }
         }
+        #if os(tvOS)
+        // Full page width and up to the top edge, past the safe-area margins, so the hero is edge to edge.
+        .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        #endif
         .background(Color.zelefinPage.ignoresSafeArea())
         #if os(tvOS)
         .focusSection()
@@ -109,10 +121,14 @@ struct HomeView: View {
         #endif
     }
 
+    private func homeHeroMeasure(in geo: GeometryProxy) -> CGSize {
+        HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height)
+    }
+
     private var feedTopPadding: CGFloat {
         #if os(tvOS)
         if case .featured = homeFeed.first { return 0 }
-        return 36
+        return 96
         #else
         if case .featured = homeFeed.first { return 0 }
         return ScreenInsets.top + (RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
@@ -165,9 +181,11 @@ struct MediaRow: View {
                     }
                     #endif
                 }
-                .padding(.horizontal, PosterGridLayout.horizontalInset)
+                .padding(.horizontal, rowContentInset)
             }
             #if os(tvOS)
+            .contentMargins(.horizontal, TVHomeLayout.margin, for: .scrollContent)
+            .scrollClipDisabled()
             .focusSection()
             #endif
         }
@@ -219,6 +237,15 @@ struct MediaRow: View {
         } else {
             SectionGridView(section: section)
         }
+    }
+
+    /// Apple TV rows take their margin from the scroll view, so a focused card can grow past it.
+    private var rowContentInset: CGFloat {
+        #if os(tvOS)
+        0
+        #else
+        PosterGridLayout.horizontalInset
+        #endif
     }
 
     @ViewBuilder
@@ -376,7 +403,7 @@ struct SectionGridView: View {
 
     var body: some View {
         ScrollView(showsIndicators: true) {
-            LazyVGrid(columns: columns, spacing: usesLandscape ? 16 : 20) {
+            LazyVGrid(columns: columns, spacing: usesLandscape ? 16 : PosterGridLayout.gridRowSpacing) {
                 ForEach(section.items) { item in
                     NavigationLink {
                         LibraryItemRoute(item: item)
@@ -400,7 +427,7 @@ struct SectionGridView: View {
                     .zelefinPosterButton()
                 }
             }
-            .padding(PosterGridLayout.horizontalInset)
+            .padding(PosterGridLayout.pushedGridInsets)
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinPushedChrome(title: section.title) { EmptyView() }
@@ -563,7 +590,7 @@ struct CatalogCardGridView: View {
 
     var body: some View {
         ScrollView(showsIndicators: true) {
-            LazyVGrid(columns: columns, spacing: 20) {
+            LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                 ForEach(section.displayItems) { item in
                     NavigationLink {
                         if item.kind == .genre {
@@ -595,7 +622,7 @@ struct CatalogCardGridView: View {
                     .zelefinPosterButton()
                 }
             }
-            .padding(PosterGridLayout.horizontalInset)
+            .padding(PosterGridLayout.pushedGridInsets)
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinScrollEdgeBlur()
@@ -645,7 +672,7 @@ struct CatalogGridView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
-                            LazyVGrid(columns: columns, spacing: 20) {
+                            LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                                 ForEach(items) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
@@ -659,8 +686,10 @@ struct CatalogGridView: View {
                                     .id(item.id)
                                 }
                             }
-                            .padding(PosterGridLayout.horizontalInset)
+                            .padding(PosterGridLayout.pushedGridInsets)
+                            #if !os(tvOS)
                             .padding(.trailing, 14)
+                            #endif
                         }
                     }
                 }

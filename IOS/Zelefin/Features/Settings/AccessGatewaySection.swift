@@ -6,11 +6,11 @@ struct AccessGatewaySection: View {
 
     var body: some View {
         Section {
-            TextField(AppLanguage.string("connect.client_id", default: "Client ID or token ID"), text: $clientID)
+            ZelefinSettingsTextField(AppLanguage.string("connect.client_id", default: "Client ID or token ID"), text: $clientID, contentType: .username)
                 .textContentType(.username)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            SecureField(AppLanguage.string("connect.client_secret", default: "Client secret or access token"), text: $clientSecret)
+            ZelefinSettingsTextField(AppLanguage.string("connect.client_secret", default: "Client secret or access token"), text: $clientSecret, secure: true, contentType: .password)
                 .textContentType(.password)
         } header: {
             Text(AppLanguage.string("Access Gateway", default: "Access Gateway"))

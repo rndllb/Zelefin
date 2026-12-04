@@ -70,7 +70,7 @@ struct LogView: View {
             .zelefinRowBackground()
         }
         .searchable(text: $search, prompt: "Search the log")
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.log", default: "Log"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.log", default: "Log"), systemImage: "doc.text.fill")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

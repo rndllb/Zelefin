@@ -66,10 +66,59 @@ struct CatalogBrowseView: View {
         return 0
     }
 
+    /// Padding around the poster grid. Apple TV pages are full-bleed past the dock, so the
+    /// grid always carries the Home margin itself — including root Movies/Shows.
+    private var gridInsets: EdgeInsets {
+        #if os(tvOS)
+        EdgeInsets(
+            top: 28,
+            leading: TVHomeLayout.margin,
+            bottom: 48,
+            trailing: TVHomeLayout.margin
+        )
+        #else
+        EdgeInsets(
+            top: PosterGridLayout.horizontalInset,
+            leading: PosterGridLayout.horizontalInset,
+            bottom: PosterGridLayout.horizontalInset + 32,
+            trailing: PosterGridLayout.horizontalInset + 14
+        )
+        #endif
+    }
+
+    #if os(tvOS)
+    /// Root catalog header in the Library page's style: a large title with sort and filter
+    /// at its right end, instead of the phone's floating pill over the posters.
+    private var tvHeader: some View {
+        HStack(alignment: .center, spacing: 24) {
+            Text(title)
+                .font(.system(size: 48, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 24)
+            CatalogFilterSortButtons(
+                filterCount: query.activeFilterCount,
+                sortTitle: query.sort.title,
+                onSort: { showSort = true },
+                onFilter: { showFilters = true }
+            )
+            .scaleEffect(1.3)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, TVHomeLayout.margin)
+        .padding(.top, 36)
+    }
+    #endif
+
     var body: some View {
         ScrollViewReader { proxy in
             ZStack {
                 ScrollView(showsIndicators: true) {
+                    #if os(tvOS)
+                    if !showsBackButton {
+                        tvHeader
+                    }
+                    #endif
                     if isLoading && items.isEmpty {
                         PageLoadingIndicator()
                     } else if items.isEmpty {
@@ -82,7 +131,7 @@ struct CatalogBrowseView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
-                            LazyVGrid(columns: columns, spacing: 20) {
+                            LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                                 ForEach(items) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
@@ -108,9 +157,7 @@ struct CatalogBrowseView: View {
                                     .id(item.id)
                                 }
                             }
-                            .padding(PosterGridLayout.horizontalInset)
-                            .padding(.bottom, 32)
-                            .padding(.trailing, 14)
+                            .padding(gridInsets)
                         }
                         .padding(.top, gridTopPadding)
                     }
@@ -282,10 +329,12 @@ private extension View {
                 }
                 .zelefinScrollEdgeBlur()
         } else {
+            #if os(tvOS)
+            // Apple TV root pages carry their title and sort/filter in the scroll content.
             self
-                #if !os(tvOS)
+            #else
+            self
                 .toolbar(.hidden, for: .navigationBar)
-                #endif
                 .overlay(alignment: .top) {
                     FloatingPageHeader(
                         title: title,
@@ -300,6 +349,7 @@ private extension View {
                         )
                     }
                 }
+            #endif
         }
     }
 }

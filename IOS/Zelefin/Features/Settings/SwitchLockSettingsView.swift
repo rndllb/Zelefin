@@ -116,10 +116,10 @@ private struct AccountPINEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField(AppLanguage.string("connect.pin", default: "PIN"), text: $pin)
+                    ZelefinSettingsTextField(AppLanguage.string("connect.pin", default: "PIN"), text: $pin, secure: true, keyboard: .numberPad, contentType: .oneTimeCode)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
-                    SecureField(AppLanguage.string("ui.confirm_pin", default: "Confirm PIN"), text: $confirm)
+                    ZelefinSettingsTextField(AppLanguage.string("ui.confirm_pin", default: "Confirm PIN"), text: $confirm, secure: true, keyboard: .numberPad, contentType: .oneTimeCode)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
                     if let errorMessage {
@@ -132,7 +132,7 @@ private struct AccountPINEditorSheet: View {
                 }
                 .zelefinRowBackground()
             }
-            .zelefinSettingsChrome(title: mode.title)
+            .zelefinSettingsChrome(title: mode.title, systemImage: "lock.fill")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.string("common.cancel", default: "Cancel"), action: onCancel)

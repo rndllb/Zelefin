@@ -29,7 +29,7 @@ struct TitleAboutRow: View {
                             aboutCard(card)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DetailRowLayout.inset)
                 }
                 .frame(height: synopsisSize.height)
             }
@@ -90,8 +90,16 @@ struct TitleAboutRow: View {
         if let overview, !overview.isEmpty {
             Button(action: onMore) {
                 synopsisCardChrome(title: title, genres: genres, overview: overview)
+                    #if os(tvOS)
+                    .modifier(TVLoginFocus(cornerRadius: PosterMetrics.aboutCardCornerRadius))
+                    #endif
             }
+            #if os(tvOS)
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+            #else
             .buttonStyle(.plain)
+            #endif
             .accessibilityLabel("About \(title)")
             .accessibilityHint(AppLanguage.string("ui.shows_the_full_description", default: "Shows the full description"))
         } else {

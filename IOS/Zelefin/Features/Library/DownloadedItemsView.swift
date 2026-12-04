@@ -32,7 +32,7 @@ struct DownloadedItemsView: View {
                 )
             } else {
                 ScrollView(showsIndicators: true) {
-                    LazyVGrid(columns: columns, spacing: 20) {
+                    LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
                         ForEach(entries) { entry in
                             switch entry {
                             case .active(_, let title):
@@ -77,7 +77,7 @@ struct DownloadedItemsView: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(PosterGridLayout.pushedGridInsets)
                 }
             }
         }

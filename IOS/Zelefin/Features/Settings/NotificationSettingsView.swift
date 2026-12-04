@@ -26,7 +26,7 @@ struct NotificationSettingsView: View {
                 pluginRequiredSection
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.notifications", default: "Notifications"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.notifications", default: "Notifications"), systemImage: "bell.fill")
         .task {
             await session.detectPlugins()
             await refreshAuthorization()

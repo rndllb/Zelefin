@@ -93,7 +93,7 @@ struct SearchView: View {
                 scope: $scope,
                 searchFieldFocused: $searchFieldFocused,
                 isSearchSessionActive: isSearchSessionActive,
-                showsProfile: RootPageChrome.showsTitle && !isSidebarVisible,
+                showsProfile: RootPageChrome.showsTitle && !isSidebarVisible && PageProfileButton.shows(tabBarPlacement: tabBarPlacement),
                 headerVisible: headerVisible,
                 fieldHeight: $searchChromeHeight,
                 onCancel: endSearch

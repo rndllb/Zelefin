@@ -88,7 +88,7 @@ struct SubtitleAppearanceSettingsView: View {
             }
             .zelefinRowBackground()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("player.subtitles", default: "Subtitles"))
+        .zelefinSettingsChrome(title: AppLanguage.string("player.subtitles", default: "Subtitles"), systemImage: "captions.bubble.fill")
         .onChange(of: brightness) { _, value in
             brightness = min(SubtitleAppearance.brightnessRange.upperBound, max(SubtitleAppearance.brightnessRange.lowerBound, value))
         }

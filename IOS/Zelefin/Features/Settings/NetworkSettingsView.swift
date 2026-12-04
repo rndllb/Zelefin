@@ -19,7 +19,7 @@ struct NetworkSettingsView: View {
 
             Section {
                 Toggle(AppLanguage.string("ui.auto_switch_on_home_wi_fi", default: "Auto-switch on home Wi-Fi"), isOn: autoSwitchBinding)
-                TextField(localURLPlaceholder, text: $localURLText)
+                ZelefinSettingsTextField(localURLPlaceholder, text: $localURLText, keyboard: .URL, contentType: .URL)
                     .textContentType(.URL)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -35,7 +35,7 @@ struct NetworkSettingsView: View {
 
             AccessGatewaySection()
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.network", default: "Network"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.network", default: "Network"), systemImage: "wifi")
         .task {
             localURLText = session.homeNetworkProfile.localURLString
             await session.requestHomeNetworkAccess()
@@ -69,7 +69,7 @@ struct NetworkSettingsView: View {
                     addSSID(current)
                 }
             } else if session.currentSSID == nil {
-                TextField(AppLanguage.string("ui.network_name", default: "Network name"), text: $manualSSID)
+                ZelefinSettingsTextField(AppLanguage.string("ui.network_name", default: "Network name"), text: $manualSSID)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(AppLanguage.string("ui.add_network", default: "Add Network")) {

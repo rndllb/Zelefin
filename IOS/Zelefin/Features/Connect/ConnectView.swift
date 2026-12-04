@@ -1042,9 +1042,6 @@ extension ConnectView {
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder content: () -> Field
     ) -> some View {
-        let shown = text.isEmpty
-            ? placeholder
-            : (secure ? String(repeating: "•", count: text.count) : text)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(label)
@@ -1064,10 +1061,12 @@ extension ConnectView {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(focusedField == field ? LoginPalette.primaryText : LoginPalette.iconTint)
                         .frame(width: 22, height: 22)
-                    Text(shown)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(text.isEmpty ? LoginPalette.primaryText.opacity(0.45) : LoginPalette.primaryText)
-                        .lineLimit(1)
+                    if text.isEmpty {
+                        Text(placeholder)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(LoginPalette.primaryText.opacity(0.45))
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)
@@ -1220,6 +1219,10 @@ struct TVLoginTextInput: UIViewRepresentable {
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType?
     var submit: UIReturnKeyType = .next
+    var height: CGFloat = 58
+    var fontSize: CGFloat = 22
+    /// Where the typed text starts, so it lines up with the box's own icon or padding.
+    var leadingInset: CGFloat = 50
     var onSubmit: () -> Void
 
     func makeUIView(context: Context) -> TVLoginTextField {
@@ -1236,13 +1239,15 @@ struct TVLoginTextInput: UIViewRepresentable {
         uiView.keyboardType = keyboard
         uiView.textContentType = contentType
         uiView.returnKeyType = submit
-        uiView.textColor = .clear
+        uiView.textColor = .white
         uiView.tintColor = .white
+        uiView.font = .systemFont(ofSize: fontSize, weight: .semibold)
+        uiView.leadingInset = leadingInset
         uiView.attributedPlaceholder = NSAttributedString(
             string: placeholder,
             attributes: [
                 .foregroundColor: UIColor.clear,
-                .font: UIFont.systemFont(ofSize: 22, weight: .semibold)
+                .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold)
             ]
         )
         context.coordinator.onChange = { text = $0 }
@@ -1251,7 +1256,7 @@ struct TVLoginTextInput: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: TVLoginTextField, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 280, height: 58)
+        CGSize(width: proposal.width ?? 280, height: height)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -1282,10 +1287,14 @@ struct TVLoginTextInput: UIViewRepresentable {
 final class TVLoginTextField: UITextField {
     var onSubmit: () -> Void = {}
 
+    var leadingInset: CGFloat = 50
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         borderStyle = .none
         backgroundColor = .clear
+        // The field draws the typed text itself. The tvOS keyboard screen previews that same text
+        // layer, so it must stay visible.
         textColor = .white
         tintColor = .white
         font = .systemFont(ofSize: 22, weight: .semibold)
@@ -1320,7 +1329,6 @@ final class TVLoginTextField: UITextField {
         for subview in view.subviews {
             let name = NSStringFromClass(type(of: subview))
             if name.contains("Specular") || name.contains("Highlight")
-                || name.contains("TextLayout") || name.contains("Canvas")
                 || name.contains("VisualEffect") || name.contains("Backdrop") {
                 if subview.alpha != 0 { subview.alpha = 0 }
             }
@@ -1340,11 +1348,14 @@ final class TVLoginTextField: UITextField {
         centeredLine(in: bounds)
     }
 
+    /// Only the horizontal inset is set here. UIKit centers the line vertically within the full height.
     private func centeredLine(in bounds: CGRect) -> CGRect {
-        let height = ceil(font?.lineHeight ?? 26)
-        let y = bounds.minY + max(0, (bounds.height - height) / 2)
-        let x = bounds.minX + 50
-        return CGRect(x: x, y: y, width: max(0, bounds.width - 66), height: height)
+        CGRect(
+            x: bounds.minX + leadingInset,
+            y: bounds.minY,
+            width: max(0, bounds.width - leadingInset - 16),
+            height: bounds.height
+        )
     }
 }
 

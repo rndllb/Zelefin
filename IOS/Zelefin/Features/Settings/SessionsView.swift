@@ -70,7 +70,7 @@ struct SessionsView: View {
                 .refreshable { await load(showProgress: false) }
             }
         }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.sessions", default: "Sessions"))
+        .zelefinSettingsChrome(title: AppLanguage.string("settings.sessions", default: "Sessions"), systemImage: "laptopcomputer.and.iphone")
         .task { await monitor() }
         .onChange(of: liveActivityRemoteSessions) { _, enabled in
             RemoteSessionsLiveActivityMonitor.isEnabled = enabled
@@ -255,7 +255,7 @@ struct SessionDetailView: View {
                 ProgressView().tint(.white)
             }
         }
-        .zelefinSettingsChrome(title: item?.userLabel ?? "Session")
+        .zelefinSettingsChrome(title: item?.userLabel ?? "Session", systemImage: "laptopcomputer.and.iphone")
         .sheet(isPresented: $isComposingMessage) {
             messageComposer
         }
