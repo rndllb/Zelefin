@@ -50,13 +50,14 @@ enum TVDockLayoutMetrics {
 struct TVDockLayout<ID: Hashable, Content: View>: View {
     let entries: [TVDockEntry<ID>]
     @Binding var selection: ID
-    let position: TVDockPosition
+    @Binding var position: TVDockPosition
     /// These pages start right at the side dock and keep their own margins, so their artwork can touch the dock.
     var fullBleedPages: Set<ID> = []
     @ViewBuilder let content: (ID) -> Content
 
     @Environment(\.zelefinSurfaces) private var surfaces
     @FocusState private var focusedEntry: ID?
+    @FocusState private var positionToggleFocused: Bool
     @State private var router = TVDockFocusRouter()
 
     var body: some View {
@@ -72,15 +73,18 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
                 }
                 .ignoresSafeArea(.container, edges: .leading)
             case .top:
-                // Floating: the page runs behind the glass and scrolls under it.
-                page
-                    .safeAreaInset(edge: .top, spacing: 0) {
-                        topDock
-                    }
+                // Stacked: the page begins under the dock so overlay chrome (Search) cannot
+                // collide with it. Heroes no longer paint under the capsule in this mode.
+                VStack(spacing: 0) {
+                    topDock
+                    page
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .environment(router)
+        .animation(.easeInOut(duration: 0.28), value: position)
         .onChange(of: router.requests) { _, _ in
             focusedEntry = selection
         }
@@ -95,18 +99,21 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
 
     /// Compact rail: each page is an icon with its name underneath, on a full-height glass panel.
     private var sideDock: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             ForEach(entries) { entry in
                 dockButton(entry, style: .stacked)
             }
             Spacer(minLength: 0)
             // Profile, accounts and Settings live in the dock so every page has them.
-            ProfileMenu(diameter: 64, showsGlassRing: false)
-                .padding(.bottom, 48)
+            ProfileMenu(diameter: 48, showsGlassRing: false)
+            // Liquid glass circle under the avatar, matched to its size.
+            dockPositionToggle(chrome: .avatar)
+                .padding(.top, 18)
+                .padding(.bottom, 40)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 32)
-        .frame(width: 164)
+        .padding(.horizontal, 12)
+        .padding(.top, 28)
+        .frame(width: 118)
         .frame(maxHeight: .infinity)
         .background { sideDockBackground }
         .focusSection()
@@ -162,6 +169,8 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
 
     private var topCapsule: some View {
         HStack(spacing: 8) {
+            // Same capsule as the tabs — leftmost, next to Home.
+            dockPositionToggle(chrome: .inCapsule)
             ForEach(entries) { entry in
                 dockButton(entry, style: .inline)
             }
@@ -181,6 +190,18 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
         .focused($focusedEntry, equals: entry.id)
         .accessibilityLabel(entry.title)
     }
+
+    /// Flips between the side rail and the top capsule — same job as iPad's adaptable tab bar control.
+    private func dockPositionToggle(chrome: TVDockPositionToggleLabel.Chrome) -> some View {
+        Button {
+            position = position.toggled
+        } label: {
+            TVDockPositionToggleLabel(position: position, chrome: chrome)
+        }
+        .buttonStyle(TVDockButtonStyle())
+        .focused($positionToggleFocused)
+        .accessibilityLabel(position.toggleAccessibilityLabel)
+    }
 }
 
 /// No system focus platter: the label draws its own highlight so the dock matches the rest of the app.
@@ -188,6 +209,65 @@ private struct TVDockButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Icon control that switches dock placement — glass circle under the avatar, or inline in the top capsule.
+private struct TVDockPositionToggleLabel: View {
+    enum Chrome {
+        /// Liquid glass circle under the side-dock avatar, same diameter.
+        case avatar
+        /// Icon cell inside the top capsule, same height as the tab pills.
+        case inCapsule
+    }
+
+    let position: TVDockPosition
+    let chrome: Chrome
+    @Environment(\.isFocused) private var isFocused
+
+    private var avatarDiameter: CGFloat { 48 }
+
+    var body: some View {
+        content
+            .foregroundStyle(isFocused ? Color.black : Color.white.opacity(0.78))
+            .background {
+                if isFocused {
+                    shape.fill(LinearGradient.zelefinAccentFocus)
+                }
+            }
+            .scaleEffect(isFocused ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch chrome {
+        case .avatar:
+            Image(systemName: position.toggleSystemImage)
+                .font(.system(size: 20, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .frame(width: avatarDiameter, height: avatarDiameter)
+                .background {
+                    if isFocused {
+                        Circle().fill(LinearGradient.zelefinAccentFocus)
+                    }
+                }
+                .zelefinLiquidGlassCircle(interactive: false)
+        case .inCapsule:
+            Image(systemName: position.toggleSystemImage)
+                .font(.system(size: 28, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .frame(width: 32, height: 32)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+        }
+    }
+
+    private var shape: AnyShape {
+        switch chrome {
+        case .avatar: AnyShape(Circle())
+        case .inCapsule: AnyShape(Capsule())
+        }
     }
 }
 
@@ -222,20 +302,20 @@ private struct TVDockLabel<ID: Hashable>: View {
     private var content: some View {
         switch style {
         case .stacked:
-            VStack(spacing: 8) {
+            VStack(spacing: 5) {
                 TabBarIcon(
                     assetName: entry.assetName,
                     systemImage: entry.systemImage,
                     isSelected: isSelected,
-                    side: 38
+                    side: 28
                 )
                 Text(entry.title)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 8)
         case .inline:
             HStack(spacing: 14) {
                 TabBarIcon(
@@ -255,7 +335,7 @@ private struct TVDockLabel<ID: Hashable>: View {
 
     private var shape: AnyShape {
         switch style {
-        case .stacked: AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        case .stacked: AnyShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         case .inline: AnyShape(Capsule())
         }
     }

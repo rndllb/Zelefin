@@ -49,7 +49,10 @@ struct MainTabView: View {
         TVDockLayout(
             entries: tvDockEntries,
             selection: $dockSelection,
-            position: TVDockPosition.resolve(tvDockPositionRaw),
+            position: Binding(
+                get: { TVDockPosition.resolve(tvDockPositionRaw) },
+                set: { tvDockPositionRaw = $0.rawValue }
+            ),
             // Every dock page owns its own margins so a pushed hero can meet the dock
             // the same way Home's featured banner does.
             fullBleedPages: Set(tvDockEntries.map(\.id))

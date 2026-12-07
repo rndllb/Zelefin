@@ -2,7 +2,6 @@
 /// The Metal layer itself stays put so MoltenVK is not involved in the drag.
 let LayerHostScaleName = "zelefin.picture-scale"
 
-#if !os(tvOS)
 import AVFoundation
 import UIKit
 import Foundation
@@ -623,79 +622,6 @@ private final class MPVCore: @unchecked Sendable {
             .joined(separator: ",")
     }
 }
-
-#else
-import AVFoundation
-import UIKit
-
-/// Apple TV has no libmpv slice. These types keep the player compiling; playback uses AVPlayer.
-typealias MPVVideoLayer = AVSampleBufferDisplayLayer
-
-@MainActor
-final class MPVPlayback {
-    struct Track: Equatable, Sendable {
-        enum Kind: Equatable, Sendable {
-            case audio
-            case subtitle
-        }
-
-        let id: Int
-        let kind: Kind
-        let streamIndex: Int?
-        let language: String?
-        let title: String?
-        let codec: String?
-        let channels: Int?
-        let isExternal: Bool
-        let isDefault: Bool
-        let isForced: Bool
-    }
-
-    enum Event: Sendable {
-        case time(Double)
-        case duration(Double)
-        case paused(Bool)
-        case buffering(Bool)
-        case firstFrame
-        case tracks([Track])
-        case audioSelected(Int?)
-        case subtitleSelected(Int?)
-        case videoSize(CGSize)
-        case ended
-        case failed(String)
-    }
-
-    struct Source {
-        var url: URL
-        var headers: [String: String]
-        var startPosition: TimeInterval?
-        var externalSubtitles: [ExternalSubtitleSidecar]
-    }
-
-    let displayLayer = MPVVideoLayer()
-    var onEvent: (Event) -> Void = { _ in }
-
-    init() throws {
-        throw ZelefinError.server("MPV is not available on Apple TV.")
-    }
-
-    func load(_ source: Source) {}
-    func play() {}
-    func pause() {}
-    func seek(to seconds: TimeInterval) {}
-    func setRate(_ rate: Float) {}
-    func setVolume(_ level: Float) {}
-    func selectAudio(_ id: Int) {}
-    func selectSubtitle(_ id: Int?) {}
-    func setSubtitleStyle(_ properties: [(name: String, value: String)]) {}
-    func setSubtitlePosition(_ position: Int) {}
-    func setSubtitleScale(_ scale: CGFloat) {}
-    func setFillsScreen(_ fills: Bool) {}
-    func noteSurfaceSize(_ size: CGSize) {}
-    func stats() -> MPVStats { MPVStats() }
-    func stop() {}
-}
-#endif
 
 /// A snapshot of mpv properties; nil where mpv has no value yet (before the first frame, audio-only).
 struct MPVStats: Equatable, Sendable {

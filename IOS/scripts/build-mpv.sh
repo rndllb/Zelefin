@@ -6,9 +6,10 @@
 # library is wrapped in a dynamic framework that exports only mpv_* symbols: mpv's FFmpeg stays private
 # and Aether's calls can never bind to it.
 #
-# The fork has no Mac Catalyst build, so that slice comes from upstream MPVKit's static libraries
-# (no vo_avfoundation; the app renders with gpu-next on MoltenVK there), linked the same way into a
-# versioned framework, which Mac app bundles require.
+# iOS and tvOS come from streamyfin/MPVKit (vo_avfoundation). The fork has no Mac Catalyst build, so
+# that slice comes from upstream MPVKit's static libraries (no vo_avfoundation; the app renders with
+# gpu-next on MoltenVK there), linked the same way into a versioned framework, which Mac app bundles
+# require.
 #
 #   IOS/scripts/build-mpv.sh
 set -euo pipefail
@@ -181,6 +182,19 @@ link_slice ios-arm64_x86_64-simulator iphonesimulator x86_64-apple-ios18.0-simul
 lipo -create "$build/sim/arm64" "$build/sim/x86_64" -output "$build/sim/ZelefinMPV.framework/ZelefinMPV"
 make_dsym "$build/sim/ZelefinMPV.framework"
 
+# tvOS device (arm64 + arm64e) and simulator — same vo_avfoundation path as iOS.
+make_framework tvos-arm64_arm64e "$build/tvdevice"
+link_slice tvos-arm64_arm64e appletvos arm64-apple-tvos18.0 "$build/tvdevice/arm64"
+link_slice tvos-arm64_arm64e appletvos arm64e-apple-tvos18.0 "$build/tvdevice/arm64e"
+lipo -create "$build/tvdevice/arm64" "$build/tvdevice/arm64e" -output "$build/tvdevice/ZelefinMPV.framework/ZelefinMPV"
+make_dsym "$build/tvdevice/ZelefinMPV.framework"
+
+make_framework tvos-arm64_x86_64-simulator "$build/tvsim"
+link_slice tvos-arm64_x86_64-simulator appletvsimulator arm64-apple-tvos18.0-simulator "$build/tvsim/arm64"
+link_slice tvos-arm64_x86_64-simulator appletvsimulator x86_64-apple-tvos18.0-simulator "$build/tvsim/x86_64"
+lipo -create "$build/tvsim/arm64" "$build/tvsim/x86_64" -output "$build/tvsim/ZelefinMPV.framework/ZelefinMPV"
+make_dsym "$build/tvsim/ZelefinMPV.framework"
+
 make_catalyst_framework "$build/catalyst"
 link_catalyst arm64-apple-ios18.0-macabi "$build/catalyst/arm64"
 link_catalyst x86_64-apple-ios18.0-macabi "$build/catalyst/x86_64"
@@ -188,7 +202,8 @@ lipo -create "$build/catalyst/arm64" "$build/catalyst/x86_64" -output "$build/ca
 xcrun dsymutil "$build/catalyst/ZelefinMPV.framework/Versions/A/ZelefinMPV" -o "$build/catalyst/ZelefinMPV.framework.dSYM"
 xcrun strip -S "$build/catalyst/ZelefinMPV.framework/Versions/A/ZelefinMPV"
 
-for binary in "$build/device/ZelefinMPV.framework/ZelefinMPV" "$build/catalyst/arm64"; do
+# Check thin slices — `nm` on a fat binary prints architecture banners that aren't symbols.
+for binary in "$build/device/ZelefinMPV.framework/ZelefinMPV" "$build/tvdevice/arm64" "$build/catalyst/arm64"; do
   if nm -gU "$binary" | awk '{print $3}' | grep -qv '^_mpv_'; then
     echo "ZelefinMPV exports something other than mpv_*; FFmpeg would leak into the app." >&2
     exit 1
@@ -199,6 +214,8 @@ rm -rf "$OUT"
 xcodebuild -create-xcframework \
   -framework "$build/device/ZelefinMPV.framework" -debug-symbols "$build/device/ZelefinMPV.framework.dSYM" \
   -framework "$build/sim/ZelefinMPV.framework" -debug-symbols "$build/sim/ZelefinMPV.framework.dSYM" \
+  -framework "$build/tvdevice/ZelefinMPV.framework" -debug-symbols "$build/tvdevice/ZelefinMPV.framework.dSYM" \
+  -framework "$build/tvsim/ZelefinMPV.framework" -debug-symbols "$build/tvsim/ZelefinMPV.framework.dSYM" \
   -framework "$build/catalyst/ZelefinMPV.framework" -debug-symbols "$build/catalyst/ZelefinMPV.framework.dSYM" \
   -output "$OUT" >/dev/null
 echo "Built $OUT"

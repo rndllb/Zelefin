@@ -117,6 +117,33 @@ enum TVDockPosition: String, CaseIterable, Identifiable, Sendable {
         case .top: AppLanguage.string("settings.dock_position.top", default: "Top")
         }
     }
+
+    /// The other placement — what the dock toggle switches to.
+    var toggled: TVDockPosition {
+        switch self {
+        case .side: .top
+        case .top: .side
+        }
+    }
+
+    /// SF Symbol for the control that moves the dock to `toggled`.
+    var toggleSystemImage: String {
+        switch self {
+        // Side → top, same idea as collapsing an iPad sidebar back into the top tab bar.
+        case .side: "menubar.rectangle"
+        // Top → side, same idea as the iPad top-dock sidebar button.
+        case .top: "sidebar.left"
+        }
+    }
+
+    var toggleAccessibilityLabel: String {
+        switch self {
+        case .side:
+            AppLanguage.string("settings.dock_position.switch_to_top", default: "Switch to Top Dock")
+        case .top:
+            AppLanguage.string("settings.dock_position.switch_to_side", default: "Switch to Side Dock")
+        }
+    }
 }
 
 extension AppTab {

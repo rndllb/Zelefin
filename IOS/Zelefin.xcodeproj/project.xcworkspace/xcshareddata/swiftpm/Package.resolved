@@ -1,5 +1,5 @@
 {
-  "originHash" : "de62f47811c7ea1a6e33e096bcd3ec9dcbd9440fe23e99fdd37850bdcdd3d041",
+  "originHash" : "13dd0a8f85c230fdcf5ef0dec6143b2f141f971df9206a27980ee10aaddf4a88",
   "pins" : [
     {
       "identity" : "get",
@@ -8,24 +8,6 @@
       "state" : {
         "revision" : "31249885da1052872e0ac91a2943f62567c0d96d",
         "version" : "2.2.1"
-      }
-    },
-    {
-      "identity" : "google-cast-ios-sdk",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/googlecast/google-cast-ios-sdk",
-      "state" : {
-        "revision" : "104500df8ce2a827ca3b3392bf16877fae413a33",
-        "version" : "4.8.6"
-      }
-    },
-    {
-      "identity" : "gtm-session-fetcher",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/google/gtm-session-fetcher.git",
-      "state" : {
-        "revision" : "a2ab612cb980066ee56d90d60d8462992c07f24b",
-        "version" : "3.5.0"
       }
     },
     {

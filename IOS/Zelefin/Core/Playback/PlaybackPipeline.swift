@@ -31,11 +31,8 @@ enum PlaybackPreferences {
 
     static let movedToMPVKey = "zelefin.playback.moved-to-mpv"
 
-    /// MPV unless the user picked Native. Apple TV always uses AVPlayer.
+    /// MPV unless the user picked Native.
     static var playerEngine: PlayerEngineChoice {
-        #if os(tvOS)
-        return .native
-        #else
         moveEveryoneToMPVOnce()
         if let raw = UserDefaults.standard.string(forKey: playerEngineKey) {
             if raw == "aether" {
@@ -48,7 +45,6 @@ enum PlaybackPreferences {
             }
         }
         return .mpv
-        #endif
     }
 
     /// MPV replaced every earlier player choice once, the first launch with it; a pick made after
@@ -402,11 +398,7 @@ enum PlayerEngineChoice: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 
     static var available: [PlayerEngineChoice] {
-        #if os(tvOS)
-        [.native]
-        #else
         allCases
-        #endif
     }
 
     var title: String {
@@ -427,9 +419,6 @@ enum PlaybackPipeline: Equatable, Sendable {
 
 enum PlaybackPipelineResolver {
     static func pipeline(for plan: PlaybackPlan) -> PlaybackPipeline {
-        #if os(tvOS)
-        return .appleNative
-        #else
         if PlaybackPreferences.playerEngine == .mpv {
             return .mpv
         }
@@ -443,7 +432,6 @@ enum PlaybackPipelineResolver {
                 hasSidecarSubtitles: !plan.externalSubtitles.isEmpty
             )
         )
-        #endif
     }
 
     /// AVPlayer cannot overlay Jellyfin sidecar SRT/VTT files.

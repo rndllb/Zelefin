@@ -65,13 +65,21 @@ targets:
         # Mac Catalyst: no Wi-Fi info entitlement there, and the Mac needs App Sandbox with network access.
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Zelefin/Zelefin-Mac.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        # Debug dylib stubs ship with empty entitlements on the TV/iOS simulator, so LLDB
+        # cannot attach ("Not allowed to attach to process"). Keep a single Debug binary.
+        Debug:
+          ENABLE_DEBUG_DYLIB: NO
+          # Simulator CodeSign uses an empty .xcent (ENTITLEMENTS_ALLOWED=NO). Point
+          # Debug simulator builds at an entitlements file that asserts get-task-allow.
+          "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Zelefin/Zelefin-SimulatorDebug.entitlements
+          "CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]": Zelefin/Zelefin-SimulatorDebug.entitlements
     dependencies:
       - package: JellyfinAPI
         product: JellyfinAPI
-      # libmpv's xcframework has iOS and Mac Catalyst slices only. Apple TV plays with AVPlayer.
+      # libmpv with vo_avfoundation on iOS/tvOS; Catalyst uses gpu-next (see scripts/build-mpv.sh).
       - package: ZelefinMPV
         product: ZelefinMPV
-        destinationFilters: [iOS, macCatalyst]
       # AppKit for the Mac sidebar (no collapsing, fixed width, no sidebar button), loaded from PlugIns.
       # XcodeGen's filter is `macOS`; it writes `maccatalyst` into the project. `macCatalyst` is ignored,
       # which embeds an empty bundle in the iOS archive and App Store Connect rejects the upload.
@@ -85,6 +93,10 @@ targets:
         platformFilter: iOS
         embed: true
     postBuildScripts:
+      - name: Inject simulator get-task-allow
+        basedOnDependencyAnalysis: false
+        script: |
+          sh "${SRCROOT}/scripts/inject-simulator-get-task-allow.sh"
       - name: Generate framework dSYMs
         basedOnDependencyAnalysis: false
         runOnlyWhenInstalling: true
@@ -172,6 +184,12 @@ schemes:
       targets:
         Zelefin: all
         ZelefinTests: [test]
+    run:
+      # Simulator CodeSign leaves an empty entitlements blob; re-sign with get-task-allow
+      # after the build so Xcode's LLDB can attach on Apple TV / iOS Simulator.
+      preActions:
+        - script: sh "${SRCROOT}/scripts/inject-simulator-get-task-allow.sh"
+          settingsTarget: Zelefin
     test:
       targets:
         - ZelefinTests

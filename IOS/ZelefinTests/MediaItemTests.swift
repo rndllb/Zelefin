@@ -2185,6 +2185,13 @@ final class TVDockPositionTests: XCTestCase {
     func testBothPositionsAreOffered() {
         XCTAssertEqual(TVDockPosition.allCases, [.side, .top])
     }
+
+    func testToggleFlipsBetweenSideAndTop() {
+        XCTAssertEqual(TVDockPosition.side.toggled, .top)
+        XCTAssertEqual(TVDockPosition.top.toggled, .side)
+        XCTAssertEqual(TVDockPosition.side.toggleSystemImage, "menubar.rectangle")
+        XCTAssertEqual(TVDockPosition.top.toggleSystemImage, "sidebar.left")
+    }
 }
 
 final class AppTabTests: XCTestCase {

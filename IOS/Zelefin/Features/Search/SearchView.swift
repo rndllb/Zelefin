@@ -8,6 +8,9 @@ struct SearchView: View {
     @State private var searchChromeHeight: CGFloat = 68
     @Environment(\.tabBarPlacement) private var tabBarPlacement
     @State private var headerVisible = true
+    #if os(tvOS)
+    @FocusState private var tvFocus: TVSearchFocus?
+    #endif
 
     private var usesPadTopChrome: Bool {
         UIDevice.current.userInterfaceIdiom.isLargeScreen
@@ -41,10 +44,57 @@ struct SearchView: View {
     var body: some View {
         #if targetEnvironment(macCatalyst)
         macBody
+        #elseif os(tvOS)
+        tvBody
         #else
         phoneAndPadBody
         #endif
     }
+
+    #if os(tvOS)
+    /// Focus-first living-room search: scope pills, then field, then results — no overlay chrome.
+    private var tvBody: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            TVSearchScopePills(scope: $scope, focus: $tvFocus)
+                .focusSection()
+
+            TVSearchField(
+                term: $term,
+                prompt: scope.searchPrompt,
+                focus: $tvFocus,
+                fieldFocused: $searchFieldFocused
+            )
+            .focusSection()
+
+            SearchPage(
+                term: $term,
+                isSearchPresented: isSearchSessionActive,
+                scope: scope,
+                reservedHeaderHeight: 0
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .focusSection()
+        }
+        .padding(.horizontal, 48)
+        .padding(.top, 12)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.zelefinPage.ignoresSafeArea())
+        .onAppear {
+            tvFocus = scope == .library ? .scopeLibrary : .scopeDiscover
+        }
+        .onChange(of: scope) { _, new in
+            guard tvFocus == .scopeLibrary || tvFocus == .scopeDiscover else { return }
+            tvFocus = new == .library ? .scopeLibrary : .scopeDiscover
+        }
+        .onChange(of: searchFieldFocused) { _, focused in
+            if focused { tvFocus = .field }
+        }
+        .onChange(of: tvFocus) { _, new in
+            if new != .field { searchFieldFocused = false }
+        }
+    }
+    #endif
 
     #if targetEnvironment(macCatalyst)
     /// The TV app's search on the Mac: one centered pill over the results. Library and Discover are
@@ -110,8 +160,8 @@ struct SearchView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         #if !os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
-        #endif
         .ignoresSafeArea(edges: .top)
+        #endif
         .animation(ZelefinMotion.sidebarChrome, value: searchChromeTopInset)
         .animation(ZelefinMotion.sidebarChrome, value: isSidebarVisible)
         .onChange(of: searchFieldFocused) { _, focused in
@@ -132,6 +182,119 @@ struct SearchView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
+
+#if os(tvOS)
+private enum TVSearchFocus: Hashable {
+    case scopeLibrary
+    case scopeDiscover
+    case field
+}
+
+/// Large Library / Discover pills — default landing focus so Discover is one click away.
+private struct TVSearchScopePills: View {
+    @Binding var scope: SearchScope
+    @FocusState.Binding var focus: TVSearchFocus?
+
+    var body: some View {
+        HStack(spacing: 20) {
+            scopePill(.library, focusTarget: .scopeLibrary)
+            scopePill(.discover, focusTarget: .scopeDiscover)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(AppLanguage.string("search.source", default: "Search source"))
+    }
+
+    private func scopePill(_ option: SearchScope, focusTarget: TVSearchFocus) -> some View {
+        let selected = scope == option
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) { scope = option }
+            focus = focusTarget
+        } label: {
+            Text(option.title)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(selected ? Color.black : Color.white)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 18)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(selected ? Color.white : Color.white.opacity(0.14))
+                }
+                .modifier(TVLoginFocus(cornerRadius: 50))
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focused($focus, equals: focusTarget)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(option.title)
+    }
+}
+
+/// Wide TV search field. Focus lands here after scope; Select opens the system keyboard.
+private struct TVSearchField: View {
+    @Binding var term: String
+    var prompt: String
+    @FocusState.Binding var focus: TVSearchFocus?
+    @FocusState.Binding var fieldFocused: Bool
+
+    private var showFocusRing: Bool {
+        focus == .field || fieldFocused
+    }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+                .allowsHitTesting(false)
+
+            TextField("", text: $term, prompt: Text(prompt).foregroundStyle(.white.opacity(0.45)))
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($fieldFocused)
+                .onChange(of: fieldFocused) { _, focused in
+                    if focused { focus = .field }
+                }
+
+            if !term.isEmpty {
+                Button {
+                    term = ""
+                    focus = .field
+                    fieldFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .frame(width: 52, height: 52)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .accessibilityLabel(AppLanguage.string("common.clear", default: "Clear"))
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            Capsule(style: .continuous)
+                .fill(Color.white.opacity(0.10))
+        }
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(Color.white, lineWidth: showFocusRing ? 3 : 0)
+        }
+        .scaleEffect(showFocusRing ? 1.02 : 1)
+        .animation(.easeOut(duration: 0.16), value: showFocusRing)
+        .onChange(of: focus) { _, new in
+            // Scope → field: move system focus onto the TextField.
+            fieldFocused = (new == .field)
+        }
+        .accessibilityLabel(AppLanguage.string("search.title", default: "Search"))
+        .accessibilityValue(term.isEmpty ? prompt : term)
+    }
+}
+#endif
 
 #if targetEnvironment(macCatalyst)
 struct MacSearchPill: View {
@@ -609,7 +772,9 @@ private struct SearchPage: View {
                 .padding(.bottom, 32)
             }
         }
+        #if !os(tvOS)
         .scrollDismissesKeyboard(.interactively)
+        #endif
         .onScrollGeometryChange(for: ScrollSample.self, of: { geometry in
             ScrollSample(
                 offset: geometry.contentOffset.y,
@@ -633,13 +798,17 @@ private struct SearchPage: View {
                     }
                 }
             }
+            #if !os(tvOS)
             if sample.offset - oldSample.offset > 24 {
                 onDismissKeyboard?()
             }
+            #endif
         }
+        #if !os(tvOS)
         .simultaneousGesture(
             TapGesture().onEnded { onDismissKeyboard?() }
         )
+        #endif
         .task {
             await loadGenres()
         }

@@ -754,6 +754,13 @@ struct PlayerView: View {
     }
 
     private var stillWatchingOverlay: some View {
+        #if os(tvOS)
+        TVStillWatchingOverlay(
+            episodeCount: PlaybackPreferences.stillWatchingEpisodeThreshold,
+            onStop: { Task { await stopAfterStillWatching() } },
+            onContinue: { Task { await continueAfterStillWatching() } }
+        )
+        #else
         ZStack {
             Color.black.opacity(0.72).ignoresSafeArea()
             VStack(spacing: 20) {
@@ -790,6 +797,7 @@ struct PlayerView: View {
             .padding(28)
         }
         .allowsHitTesting(true)
+        #endif
     }
 
     /// The first open after a cold start can fail while the server spins up; a reopen works.
@@ -926,29 +934,39 @@ struct PlayerView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let player = model.player {
-            NativePlayerContainer(
-                player: player,
-                surfaceGeneration: model.surfaceGeneration,
-                skipTitle: isCinemaBumper ? "Skip" : model.skipPrompt?.title,
-                allowsAutomaticPictureInPicture: PlaybackPreferences.autoPictureInPictureOnLeave,
-                onSkip: {
-                    if isCinemaBumper {
-                        Task { await advanceOrDismiss() }
-                    } else {
-                        model.skipCurrentSegment()
-                    }
-                },
-                onPictureInPictureActive: { model.setNativePictureInPictureActive($0) },
-                onControllerReady: { controller in
-                    model.applyNativeAutomaticPictureInPicture = { allowed in
-                        #if !os(tvOS)
-                        controller.canStartPictureInPictureAutomaticallyFromInline = allowed
+            ZStack {
+                NativePlayerContainer(
+                    player: player,
+                    surfaceGeneration: model.surfaceGeneration,
+                    skipTitle: nil,
+                    allowsAutomaticPictureInPicture: PlaybackPreferences.autoPictureInPictureOnLeave,
+                    // Apple TV uses TVPlayerChrome for both engines.
+                    hidesSystemChrome: {
+                        #if os(tvOS)
+                        true
+                        #else
+                        false
                         #endif
+                    }(),
+                    onSkip: {},
+                    onPictureInPictureActive: { model.setNativePictureInPictureActive($0) },
+                    onControllerReady: { controller in
+                        model.applyNativeAutomaticPictureInPicture = { allowed in
+                            #if !os(tvOS)
+                            controller.canStartPictureInPictureAutomaticallyFromInline = allowed
+                            #endif
+                        }
                     }
+                )
+                .ignoresSafeArea()
+                #if os(tvOS)
+                playerChrome(model)
+                if model.showsPlaybackStats {
+                    PlaybackStatsOverlay(snapshot: model.playbackStats)
                 }
-            )
+                #endif
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea()
         } else {
             loadingSurface
         }
@@ -969,8 +987,48 @@ struct PlayerView: View {
         SeriesTrackMemory.update(accountID: accountID, seriesID: seriesID, mutate)
     }
 
-    /// Zelefin's controls and track menus for the MPV player.
+    /// Playback controls: TV-focused chrome on Apple TV; phone/Mac overlay elsewhere.
+    @ViewBuilder
     private func playerChrome(_ model: PlayerModel) -> some View {
+        #if os(tvOS)
+        TVPlayerChrome(
+            model: model,
+            title: tvPlayerTitle(for: model.plan.item),
+            episodeLine: tvPlayerEpisodeLine(for: model.plan.item),
+            quality: session.launchOptions(for: item.id).resolvedQuality,
+            versions: playerVersions,
+            selectedVersionID: model.plan.mediaSourceID ?? session.launchOptions(for: activeItem.id).mediaSourceID,
+            onClose: { Task { await leavePlayback(preferPictureInPicture: false) } },
+            onQualityChange: { quality in
+                Task { await changeQuality(quality) }
+            },
+            onVersionChange: { versionID in
+                Task { await changeVersion(versionID) }
+            },
+            onAudioChange: { id in
+                model.selectAudio(id: id)
+                let pick = model.audioPick(id: id)
+                session.updateLaunchOptions(for: activeItem.id) { $0.audioIndex = pick.serverIndex }
+                rememberForShow { $0.audio = pick.choice ?? $0.audio }
+            },
+            onSubtitleChange: { id in
+                model.selectSubtitle(id: id)
+                let pick = id.map(model.subtitlePick(id:))
+                session.updateLaunchOptions(for: activeItem.id) { options in
+                    options.subtitlesDisabled = id == nil
+                    options.subtitleIndex = pick?.serverIndex
+                }
+                rememberForShow { memory in
+                    memory.subtitlesOff = id == nil
+                    if let choice = pick?.choice { memory.subtitle = choice }
+                }
+            },
+            onSkipCinema: isCinemaBumper ? { Task { await advanceOrDismiss() } } : nil,
+            onNext: activeItem.kind == .episode && !isCinemaBumper
+                ? { Task { _ = await playNextEpisode(countsTowardStillWatching: false) } }
+                : nil
+        )
+        #else
         AVKitPlaybackChrome(
             model: model,
             title: model.plan.item.name,
@@ -1014,7 +1072,28 @@ struct PlayerView: View {
             keyboardEnabled: subtitleSearchItem == nil,
             watchTogether: watchTogetherChrome(for: model)
         )
+        #endif
     }
+
+    #if os(tvOS)
+    private func tvPlayerTitle(for item: MediaItem) -> String {
+        if item.kind == .episode, let series = item.seriesName, !series.isEmpty {
+            return series
+        }
+        return item.name
+    }
+
+    private func tvPlayerEpisodeLine(for item: MediaItem) -> String? {
+        guard item.kind == .episode else { return nil }
+        var parts: [String] = []
+        if let season = item.seasonIndex, let episode = item.episodeIndex {
+            parts.append("S\(season):E\(episode)")
+        }
+        let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { parts.append(name) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    #endif
 
     private func watchTogetherChrome(for model: PlayerModel) -> AVKitWatchTogetherChrome {
         let syncAvailable = !session.lacksJellyfinOnlyFeatures && !isCinemaBumper
@@ -1592,6 +1671,10 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
         }
 
         func install(on controller: AVPlayerViewController) {
+            #if os(tvOS)
+            // Skip CTA lives in TVPlayerChrome; don't fight it with a UIKit overlay button.
+            return
+            #else
             controller.loadViewIfNeeded()
             guard button == nil else { return }
             guard let overlay = controller.contentOverlayView ?? controller.view else { return }
@@ -1620,6 +1703,7 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
                 skipButton.bottomAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.bottomAnchor, constant: -56)
             ])
             button = skipButton
+            #endif
         }
 
         func update(title: String?) {

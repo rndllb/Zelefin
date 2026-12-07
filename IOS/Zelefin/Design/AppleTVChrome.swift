@@ -128,7 +128,8 @@ enum PosterMetrics {
 
     static func heroHeight(for size: CGSize) -> CGFloat {
         #if os(tvOS)
-        min(620, max(420, size.height * 0.58))
+        // Tall enough that bottom-aligned logos clear the floating top dock.
+        min(780, max(520, size.height * 0.70))
         #else
         HeroSizePreferences.current.height(for: size)
         #endif
