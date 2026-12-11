@@ -142,7 +142,7 @@ struct TVPlainButtonStyle: ButtonStyle {
 /// Lift and halo for the focused sign-in control. Read inside a button label, where `isFocused` is set.
 struct TVLoginFocus: ViewModifier {
     @Environment(\.isFocused) private var isFocused
-    var cornerRadius: CGFloat = 18
+    var cornerRadius: CGFloat = PosterMetrics.cornerRadius
 
     func body(content: Content) -> some View {
         content

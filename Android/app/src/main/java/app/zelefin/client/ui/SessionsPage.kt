@@ -177,7 +177,7 @@ private fun SessionRow(session: RemoteSession, saved: SavedSession, isThisDevice
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(ZelefinThumbShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

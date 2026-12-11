@@ -102,7 +102,7 @@ struct TitleSpecsRow: View {
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
             .overlay {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                PosterMetrics.tagShape
                     .strokeBorder(.white.opacity(0.85), lineWidth: 1)
             }
             .accessibilityLabel(value)

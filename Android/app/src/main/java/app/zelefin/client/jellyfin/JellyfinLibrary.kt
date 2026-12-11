@@ -18,6 +18,7 @@ import app.zelefin.client.LibraryCounts
 import app.zelefin.client.LibraryGenre
 import app.zelefin.client.LibraryKind
 import app.zelefin.client.LibraryRoom
+import app.zelefin.client.PersonRole
 import app.zelefin.client.SearchHit
 import app.zelefin.client.plugins.JellyfinTmdbCatalog
 import app.zelefin.client.SearchHitKind
@@ -43,6 +44,9 @@ import app.zelefin.core.TitleTrailer
 import app.zelefin.core.TrailerLinks
 import app.zelefin.core.ZelefinException
 import java.util.UUID
+import app.zelefin.client.WatchCredit
+import app.zelefin.client.WatchRecord
+import app.zelefin.client.watchPeople
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -63,6 +67,7 @@ import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.genresApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.localizationApi
+import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.client.extensions.studiosApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
@@ -365,6 +370,54 @@ class JellyfinLibrary(
             .map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) }
     }.getOrDefault(emptyList())
 
+    /** Every played movie and episode with play count and last play date, for the Stats page. */
+    suspend fun watchHistory(userId: UUID): List<WatchRecord> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<WatchRecord>()
+        var start = 0
+        val page = 500
+        while (start < 20_000) {
+            val items = runCatching {
+                api.itemsApi.getItems(
+                    GetItemsRequest(
+                        userId = userId,
+                        recursive = true,
+                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                        filters = listOf(ItemFilter.IS_PLAYED),
+                        isPlayed = true,
+                        mediaTypes = listOf(MediaType.VIDEO),
+                        sortBy = listOf(ItemSortBy.DATE_PLAYED),
+                        sortOrder = listOf(SortOrder.DESCENDING),
+                        startIndex = start,
+                        limit = page,
+                        fields = listOf(ItemFields.GENRES, ItemFields.PEOPLE),
+                        enableUserData = true,
+                        enableImages = false,
+                        enableTotalRecordCount = false,
+                    ),
+                ).content.items
+            }.getOrThrow()
+            items.forEach { dto ->
+                val episode = dto.type == BaseItemKind.EPISODE
+                out += WatchRecord(
+                    id = dto.id.toString(),
+                    title = dto.name.orEmpty(),
+                    isEpisode = episode,
+                    seriesId = dto.seriesId?.toString(),
+                    seriesName = dto.seriesName,
+                    runtimeSeconds = (dto.runTimeTicks ?: 0L) / 10_000_000.0,
+                    playedAt = dto.userData?.lastPlayedDate?.atZone(java.time.ZoneId.systemDefault())?.toInstant(),
+                    playCount = dto.userData?.playCount ?: 0,
+                    genres = dto.genres.orEmpty(),
+                    year = dto.productionYear,
+                    people = watchPeople(dto.people.orEmpty().map { WatchCredit(it.id.toString(), it.name, it.type.serialName, it.primaryImageTag) }),
+                )
+            }
+            if (items.size < page) break
+            start += page
+        }
+        out
+    }
+
     /** Played movies and episodes, newest first, one card per show (iOS `collapseRecentlyWatched`). */
     private suspend fun recentlyWatched(userId: UUID): List<MediaItem> = runCatching {
         val items = api.itemsApi.getItems(
@@ -610,24 +663,61 @@ class JellyfinLibrary(
     suspend fun searchHints(userId: UUID, term: String): List<SearchHit> = withContext(Dispatchers.IO) {
         val trimmed = term.trim()
         if (trimmed.isEmpty()) return@withContext emptyList()
-        val hints = api.searchApi.getSearchHints(
-            limit = 24,
-            userId = userId,
-            searchTerm = trimmed,
-            includeItemTypes = listOf(
-                BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE, BaseItemKind.BOX_SET,
-                BaseItemKind.PERSON, BaseItemKind.GENRE, BaseItemKind.STUDIO, BaseItemKind.TV_CHANNEL,
-            ),
-            includePeople = true,
-            includeMedia = true,
-            includeGenres = true,
-            includeStudios = true,
-            includeArtists = false,
-        ).content.searchHints
-        val seen = mutableSetOf<String>()
-        hints.mapNotNull { hint ->
-            val hit = searchHit(hint) ?: return@mapNotNull null
-            if (seen.add(hit.id)) hit else null
+        // One query per kind, so a flood of episodes can't push every movie out of the results.
+        coroutineScope {
+            fun hints(types: List<BaseItemKind>, limit: Int, genres: Boolean = false, studios: Boolean = false) = async {
+                runCatching {
+                    api.searchApi.getSearchHints(
+                        limit = limit,
+                        userId = userId,
+                        searchTerm = trimmed,
+                        includeItemTypes = types,
+                        includePeople = false,
+                        includeMedia = !(genres || studios),
+                        includeGenres = genres,
+                        includeStudios = studios,
+                        includeArtists = false,
+                    ).content.searchHints.mapNotNull(::searchHit)
+                }.getOrDefault(emptyList())
+            }
+            fun people(type: String, role: PersonRole) = async {
+                runCatching {
+                    api.personsApi.getPersons(
+                        limit = 10,
+                        searchTerm = trimmed,
+                        personTypes = listOf(type),
+                        userId = userId,
+                        enableImages = true,
+                    ).content.items.mapNotNull { dto ->
+                        val name = dto.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        SearchHit(
+                            id = dto.id.toString(),
+                            name = name,
+                            subtitle = if (role == PersonRole.Director) "Director" else "Actor",
+                            kind = SearchHitKind.Person,
+                            item = MediaItem(
+                                id = dto.id.toString(),
+                                name = name,
+                                kind = MediaKind.Unknown,
+                                primaryImageTag = dto.imageTags?.get(org.jellyfin.sdk.model.api.ImageType.PRIMARY),
+                            ),
+                            personRole = role,
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+            val groups = listOf(
+                hints(listOf(BaseItemKind.MOVIE), 12),
+                hints(listOf(BaseItemKind.SERIES), 12),
+                hints(listOf(BaseItemKind.EPISODE), 12),
+                hints(listOf(BaseItemKind.BOX_SET, BaseItemKind.TV_CHANNEL), 8),
+                people("Director", PersonRole.Director),
+                people("Actor", PersonRole.Actor),
+                hints(listOf(BaseItemKind.GENRE, BaseItemKind.STUDIO), 8, genres = true, studios = true),
+            )
+            // A person can be a director and an actor, so the role is part of the identity.
+            val seen = mutableSetOf<String>()
+            groups.awaitAll().flatten().filter { seen.add("${it.id}|${it.personRole}") }
         }
     }
 

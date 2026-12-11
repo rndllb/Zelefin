@@ -88,7 +88,7 @@ internal fun LazyListScope.youTubeChannelItems(
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth()
                         .aspectRatio(6.2f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(ZelefinThumbShape),
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -258,7 +258,7 @@ internal fun LazyListScope.youTubeVideoItems(
                     Modifier
                         .padding(top = 16.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(ZelefinThumbShape)
                         .clickable { onOpenChannel(channel) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -306,7 +306,7 @@ internal fun LazyListScope.youTubeVideoItems(
                     Modifier
                         .padding(top = 14.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(ZelefinThumbShape)
                         .background(ChipFill)
                         .clickable { expanded = !expanded }
                         .padding(12.dp),
@@ -364,7 +364,7 @@ private fun YouTubeVideoRow(
                 .padding(horizontal = 12.dp)
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(ZelefinThumbShape)
                 .background(Color(0xFF1C1C1E)),
         ) {
             CachedArtwork(
@@ -482,7 +482,7 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(ZelefinThumbShape)
             .background(if (selected) Color.White else ChipFill)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),

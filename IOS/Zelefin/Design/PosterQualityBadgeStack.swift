@@ -36,7 +36,7 @@ struct PosterQualityBadgeStack: View {
             .foregroundStyle(.white)
             .padding(.horizontal, (compact ? 5 : 6) * scale)
             .padding(.vertical, (compact ? 2.5 : 3) * scale)
-            .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3 * scale, style: .continuous))
+            .background(.black.opacity(0.78), in: PosterMetrics.tagShape)
             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
     }
 }

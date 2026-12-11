@@ -63,7 +63,7 @@ struct DownloadProgressMeter: View {
         }
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, compact ? 8 : 12)
-        .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(.black.opacity(0.62), in: PosterMetrics.thumbShape)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(AppLanguage.string("ui.downloading", default: "Downloading"))
         .accessibilityValue(progress.percentLabel ?? progress.sizeLabel)

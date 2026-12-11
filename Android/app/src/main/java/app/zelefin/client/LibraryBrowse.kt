@@ -124,6 +124,10 @@ sealed interface LibraryRoute {
         override val title get() = "Downloaded"
     }
 
+    data object Stats : LibraryRoute {
+        override val title get() = "Stats"
+    }
+
     data object AllCollections : LibraryRoute {
         override val title get() = "Collections"
     }
@@ -179,9 +183,17 @@ data class LibraryOverview(
 data class LibraryLayout(
     val order: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    val hiddenBlocks: Set<LibraryPageBlock> = setOf(LibraryPageBlock.Collections),
+    val hiddenBlocks: Set<LibraryPageBlock> = emptySet(),
     val usesDefaultHidden: Boolean = true,
+    /** Stats sits above the library cards instead of below them. */
+    val statsAbove: Boolean = true,
+    val statsHidden: Boolean = false,
+    /** Each library card shows its artwork behind the name instead of a plain card. */
+    val cardPicture: Boolean = true,
 ) {
+    /** The order as saved and synced: Stats' token leads it when Stats is above the cards. Same as iOS. */
+    fun encodedOrder(): String = (if (statsAbove) listOf(STATS_TOKEN) + order else order + STATS_TOKEN).joinToString(",")
+
     fun arranged(rooms: List<LibraryRoom>): List<LibraryRoom> {
         val remaining = rooms.associateBy { it.id }.toMutableMap()
         val ordered = order.mapNotNull { remaining.remove(it) }
@@ -208,6 +220,14 @@ data class LibraryLayout(
 
     companion object {
         const val SHOWN_ALL = "none"
+        const val STATS_TOKEN = "__stats__"
+
+        /** Room ids in order, and whether the Stats token came first. */
+        fun parseOrder(raw: String): Pair<List<String>, Boolean> {
+            val tokens = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            // Stats leads by default; once arranged it is whichever end the token sits at.
+            return tokens.filter { it != STATS_TOKEN } to (tokens.isEmpty() || tokens.first() == STATS_TOKEN)
+        }
 
         fun parseHidden(raw: String): Pair<Set<String>, Boolean> = when (val trimmed = raw.trim()) {
             "" -> emptySet<String>() to true
@@ -222,20 +242,22 @@ class LibraryLayoutStore(context: Context) {
     private val prefs = context.getSharedPreferences("zelefin.library-layout", Context.MODE_PRIVATE)
 
     fun load(): LibraryLayout {
-        val order = prefs.getString(ORDER, "").orEmpty().split(",").filter { it.isNotEmpty() }
+        val (order, statsAbove) = LibraryLayout.parseOrder(prefs.getString(ORDER, "").orEmpty())
         val (hidden, usesDefaultHidden) = LibraryLayout.parseHidden(prefs.getString(HIDDEN, "").orEmpty())
         val pageRaw = prefs.getString(PAGE_HIDDEN, "").orEmpty()
         val blocks = when (pageRaw) {
-            "" -> setOf(LibraryPageBlock.Collections)
+            "" -> emptySet()
             LibraryLayout.SHOWN_ALL -> emptySet()
             else -> pageRaw.split(",").mapNotNull { raw -> LibraryPageBlock.entries.firstOrNull { it.name.lowercase() == raw } }.toSet()
         }
-        return LibraryLayout(order, hidden, blocks, usesDefaultHidden)
+        return LibraryLayout(order, hidden, blocks, usesDefaultHidden, statsAbove, prefs.getBoolean(STATS_HIDDEN, false), prefs.getBoolean(CARD_PICTURE, true))
     }
 
     fun save(layout: LibraryLayout) {
         prefs.edit()
-            .putString(ORDER, layout.order.joinToString(","))
+            .putString(ORDER, layout.encodedOrder())
+            .putBoolean(STATS_HIDDEN, layout.statsHidden)
+            .putBoolean(CARD_PICTURE, layout.cardPicture)
             .putString(HIDDEN, layout.encodedHidden())
             .putString(
                 PAGE_HIDDEN,
@@ -252,5 +274,7 @@ class LibraryLayoutStore(context: Context) {
         const val ORDER = "zelefin.library-order"
         const val HIDDEN = "zelefin.library-hidden"
         const val PAGE_HIDDEN = "zelefin.library-page-hidden"
+        const val STATS_HIDDEN = "zelefin.library-stats-hidden"
+        const val CARD_PICTURE = "zelefin.library-card-picture"
     }
 }

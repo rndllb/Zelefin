@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "—" : {
+
+    },
     "#" : {
 
     },
@@ -13,6 +16,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ / %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
           }
         }
       }
@@ -87,6 +100,9 @@
         }
       }
     },
+    "%@ h" : {
+
+    },
     "%@ stored the file on the server. The subtitle list on this title is updated." : {
       "localizations" : {
         "ar" : {
@@ -158,6 +174,9 @@
       }
     },
     "%@%%" : {
+
+    },
+    "%@h" : {
 
     },
     "A backup archives this server’s database and metadata. Restoring one restarts Jellyfin." : {
@@ -12631,6 +12650,7 @@
       }
     },
     "library.hidden" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -12701,6 +12721,7 @@
       }
     },
     "library.move_down" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -12771,6 +12792,7 @@
       }
     },
     "library.move_up" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -36251,6 +36273,7 @@
       }
     },
     "ui.drag_to_change_order" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {

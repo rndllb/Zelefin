@@ -68,6 +68,9 @@ struct PlayerView: View {
             #endif
             if let model {
                 playerSurface(model)
+                    // On tvOS the player chrome keeps focus underneath the prompt, so the
+                    // Stop / Continue buttons never become focusable. Disable it while shown.
+                    .disabled(showsStillWatchingPrompt)
             }
             if showsLoadingOverlay {
                 loadingSurface

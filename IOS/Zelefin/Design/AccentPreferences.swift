@@ -81,6 +81,33 @@ enum AccentPreferences {
         return "#\(value)"
     }
 
+    private static let perUserKey = "zelefin.accent.per-user"
+    private static let activeUserKey = "zelefin.accent.active-user"
+
+    /// Gives each signed-in user their own accent. The live accent stays in the two keys the views read;
+    /// this saves the leaving user's choice and loads the arriving user's. A user seen for the first time
+    /// gets the default, unless nobody had been active yet, in which case they keep the accent already chosen.
+    static func activate(userID: String?) {
+        guard let userID, !userID.isEmpty else { return }
+        let defaults = UserDefaults.standard
+        let active = defaults.string(forKey: activeUserKey)
+        guard active != userID else { return }
+        var saved = defaults.dictionary(forKey: perUserKey) as? [String: [String: String]] ?? [:]
+        if let active {
+            saved[active] = ["preset": storedPresetId, "hex": storedCustomHex]
+        }
+        if let mine = saved[userID], let preset = mine["preset"], let hex = mine["hex"] {
+            defaults.set(preset, forKey: presetIdKey)
+            defaults.set(hex, forKey: customHexKey)
+        } else if active != nil {
+            defaults.set(defaultId, forKey: presetIdKey)
+            defaults.set(defaultCustomHex, forKey: customHexKey)
+        }
+        saved[userID] = ["preset": storedPresetId, "hex": storedCustomHex]
+        defaults.set(saved, forKey: perUserKey)
+        defaults.set(userID, forKey: activeUserKey)
+    }
+
     private static var storedPresetId: String {
         UserDefaults.standard.string(forKey: presetIdKey) ?? defaultId
     }
@@ -102,8 +129,18 @@ enum AccentPreferences {
     }
 }
 
-/// Dark surfaces carrying a faint wash of the accent hue.
-/// Same CIELAB tone scale as Android's `accentColorScheme` neutrals (chroma 8), so both apps shift alike.
+/// One genre's three colours and gradient style. See `ZelefinSurfaces.genrePalette(for:)`.
+struct GenrePalette: Equatable {
+    let base: Color
+    let mid: Color
+    let glow: Color
+    let isLinear: Bool
+    let linearAngle: Double
+    let radialCenter: UnitPoint
+}
+
+/// Dark surfaces carrying a vivid wash of the accent hue.
+/// Same CIELAB tone scale as Android's `accentColorScheme` neutrals, so both apps shift alike.
 struct ZelefinSurfaces: Equatable, Sendable {
     /// Page background behind settings lists (Material `surface`, tone 6).
     let canvas: Color
@@ -111,10 +148,13 @@ struct ZelefinSurfaces: Equatable, Sendable {
     let raised: Color
     /// Text and marks on [raised] surfaces, like genre cards (Material `onSurface`, tone 90).
     let content: Color
-    /// Genre card ground: a deep slate in the accent hue (`#0f172a` for a periwinkle accent).
+    /// Genre card ground: a deep slate in the accent hue.
     let genreBase: Color
-    /// Genre card glow, drawn at 60% opacity (`#8485f1` for a periwinkle accent).
+    /// Genre card glow, drawn at high opacity so the accent reads clearly.
     let genreGlow: Color
+    /// Accent hue (radians in CIELAB a/b) and chroma, kept so each genre can shift its own variant.
+    private let accentAngle: Double
+    private let accentChroma: Double
 
     init(accentHex: String) {
         let lab = ZelefinSurfaces.lab(hex: accentHex)
@@ -123,12 +163,52 @@ struct ZelefinSurfaces: Equatable, Sendable {
         func tone(_ l: Double, chroma: Double) -> Color {
             ZelefinSurfaces.color(l: l, a: chroma * cos(angle), b: chroma * sin(angle))
         }
-        canvas = tone(6, chroma: 8)
-        raised = tone(17, chroma: 8)
-        content = tone(90, chroma: 8)
-        // A near-grey accent keeps the genre art grey instead of inventing a hue.
-        genreBase = tone(8, chroma: min(22, accentChroma))
-        genreGlow = tone(59, chroma: min(68, accentChroma))
+        // Keep greys grey; otherwise push chroma so accent-tinted cards aren't washed out.
+        let surfaceChroma = accentChroma < 8 ? accentChroma : 16.0
+        let cardChroma = accentChroma < 8 ? accentChroma : min(32.0, max(24.0, accentChroma * 0.45))
+        canvas = tone(6, chroma: surfaceChroma)
+        raised = tone(17, chroma: cardChroma)
+        content = tone(90, chroma: min(12.0, max(surfaceChroma, accentChroma * 0.15)))
+        genreBase = tone(8, chroma: min(42.0, max(accentChroma * 0.55, accentChroma < 8 ? accentChroma : 28.0)))
+        genreGlow = tone(59, chroma: min(92.0, max(accentChroma, 72.0)))
+        self.accentAngle = angle
+        self.accentChroma = accentChroma
+    }
+
+    /// A stable per-genre variant of the accent: a few degrees of hue shift, three close colours and a gradient style. Always recognisably the user's accent.
+    /// Seeded from the name (FNV-1a), so a genre looks the same every launch and on Android.
+    func genrePalette(for name: String) -> GenrePalette {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in name.lowercased().utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        let offsets: [Double] = [-5, -4, -3, -1, 1, 3, 4, 5]
+        let shift = offsets[Int(hash & 7)] * .pi / 180
+        let spread = (3 + Double((hash >> 3) & 3)) * .pi / 180
+        // Greys stay grey: hue shifts mean nothing without chroma.
+        let grey = accentChroma < 8
+        func tone(_ l: Double, chroma: Double, hue: Double) -> Color {
+            let angle = accentAngle + hue
+            return ZelefinSurfaces.color(l: l, a: chroma * cos(angle), b: chroma * sin(angle))
+        }
+        let baseChroma = grey ? accentChroma : min(42.0, max(accentChroma * 0.55, 28.0))
+        let glowChroma = grey ? accentChroma : min(92.0, max(accentChroma, 72.0))
+        let midChroma = (baseChroma + glowChroma) / 2
+        let kindBits = (hash >> 5) & 3
+        let centers: [UnitPoint] = [
+            UnitPoint(x: 0.25, y: 0.75), UnitPoint(x: 0.75, y: 0.25),
+            UnitPoint(x: 0.2, y: 0.2), UnitPoint(x: 0.8, y: 0.8)
+        ]
+        return GenrePalette(
+            base: tone(8, chroma: baseChroma, hue: shift),
+            mid: tone(30 + Double((hash >> 12) & 3) * 2, chroma: midChroma, hue: shift + spread),
+            glow: tone(59, chroma: glowChroma, hue: shift - spread),
+            isLinear: kindBits == 1 || kindBits == 3,
+            // Eight directions for linear gradients, in degrees clockwise from "to the right".
+            linearAngle: Double((hash >> 7) & 7) * 45,
+            radialCenter: centers[Int((hash >> 10) & 3)]
+        )
     }
 
     static let `default` = ZelefinSurfaces(accentHex: AccentPreferences.periwinkle.hex)
@@ -259,7 +339,7 @@ private struct TVRowCard: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 24, style: .continuous)
+        PosterMetrics.shape
             .fill(isFocused ? Color.clear : fill)
     }
 }

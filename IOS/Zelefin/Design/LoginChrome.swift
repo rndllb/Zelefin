@@ -53,7 +53,7 @@ struct LoginActionButtonStyle: ViewModifier {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .fill(
                         LinearGradient(
                             colors: [LoginPalette.lavender, LoginPalette.sky],
@@ -72,7 +72,7 @@ struct LoginSecondaryButtonStyle: ViewModifier {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5)
             )
     }
@@ -82,11 +82,11 @@ struct LoginCardBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .fill(Color.white.opacity(0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .strokeBorder(LoginPalette.divider, lineWidth: 1)
             )
     }

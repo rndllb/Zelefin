@@ -211,6 +211,13 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
     }
     SettingsFooter(stringResource(R.string.settings_poster_badges_footer))
 
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_page_backdrops), PageBackdropPreferences.enabled, onChange = { on ->
+            PageBackdropPreferences.setEnabled(context, on)
+        })
+    }
+    SettingsFooter(stringResource(R.string.settings_page_backdrops_footer))
+
     SettingsHeader(stringResource(R.string.settings_home))
     ReorderableCards(
         items = HomeLayoutPreferences.slots,

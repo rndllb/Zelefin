@@ -52,7 +52,7 @@ struct SeerrDiscoverHomeView: View {
                 } label: {
                     SectionHeader(title: title)
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: DetailRowLayout.spacing) {
@@ -62,7 +62,7 @@ struct SeerrDiscoverHomeView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DetailRowLayout.inset)
                 }
             }
         }
@@ -83,11 +83,11 @@ struct SeerrDiscoverHomeView: View {
                             } label: {
                                 GenrePosterCard(title: genre.name, width: fittedPosterSize?.width, height: fittedPosterSize?.height)
                             }
-                            .buttonStyle(.plain)
+                            .zelefinPosterButton()
                             .frame(width: fittedPosterSize?.width ?? PosterMetrics.portraitSize.width * sidebarLayout.scale, alignment: .leading)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DetailRowLayout.inset)
                 }
             }
         }
@@ -108,10 +108,10 @@ struct SeerrDiscoverHomeView: View {
                             } label: {
                                 SeerrCompanyCard(company: company, width: fittedCardWidth)
                             }
-                            .buttonStyle(.plain)
+                            .zelefinPosterButton()
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DetailRowLayout.inset)
                 }
             }
         }
@@ -148,18 +148,35 @@ struct SeerrDiscoverGridView: View {
                 )
                 .padding(.top, 24)
             } else {
+                #if os(tvOS)
+                // Apple TV has no navigation bar title, so the grid names itself like Home's pushed grids.
+                VStack(alignment: .leading, spacing: 24) {
+                    Text(query.title)
+                        .font(.system(size: 44, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, TVHomeLayout.margin)
+                    LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
+                        ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
+                            gridCell(title, index: index)
+                        }
+                    }
+                    .padding(PosterGridLayout.pushedGridInsets)
+                }
+                .padding(.top, 24)
+                #else
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
                         gridCell(title, index: index)
                     }
                 }
                 .padding(16)
+                #endif
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
+        #if !os(tvOS)
         .navigationTitle(query.title)
         .navigationBarTitleDisplayMode(.large)
-        #if !os(tvOS)
         .toolbarBackground(Color.zelefinPage, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         #endif
@@ -254,7 +271,7 @@ private struct SeerrRequestPosterButton: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
     }
 
     @ViewBuilder
@@ -372,7 +389,7 @@ private struct SeerrCompanyCard: View {
 
     var body: some View {
         ZStack {
-            GenreCardBackdrop(base: surfaces.genreBase, glow: surfaces.genreGlow)
+            GenreCardBackdrop(palette: surfaces.genrePalette(for: company.name))
             PosterImage(
                 url: company.imageURL,
                 aspectRatio: 2.2,

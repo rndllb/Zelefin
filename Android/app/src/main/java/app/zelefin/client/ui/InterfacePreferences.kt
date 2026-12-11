@@ -64,6 +64,38 @@ object AccentPreferences {
         customHex = normalizedHex(prefs.getString(CUSTOM_KEY, null).orEmpty()) ?: DEFAULT_CUSTOM_HEX
     }
 
+    /**
+     * Gives each signed-in user their own accent. The live accent stays in the two keys the UI reads; this
+     * saves the leaving user's choice and loads the arriving user's. A user seen for the first time gets the
+     * default, unless nobody had been active yet, in which case they keep the accent already chosen.
+     */
+    fun activate(context: Context, userId: String?) {
+        if (userId.isNullOrEmpty()) return
+        val prefs = prefs(context)
+        val active = prefs.getString(ACTIVE_USER_KEY, null)
+        if (active == userId) return
+        val edit = prefs.edit()
+        if (active != null) {
+            edit.putString("$USER_PRESET_PREFIX$active", presetId)
+            edit.putString("$USER_HEX_PREFIX$active", customHex)
+        }
+        val savedPreset = prefs.getString("$USER_PRESET_PREFIX$userId", null)
+        val savedHex = prefs.getString("$USER_HEX_PREFIX$userId", null)
+        if (savedPreset != null && savedHex != null) {
+            presetId = savedPreset
+            customHex = normalizedHex(savedHex) ?: DEFAULT_CUSTOM_HEX
+        } else if (active != null) {
+            presetId = DEFAULT_ID
+            customHex = DEFAULT_CUSTOM_HEX
+        }
+        edit.putString(PRESET_KEY, presetId)
+        edit.putString(CUSTOM_KEY, customHex)
+        edit.putString("$USER_PRESET_PREFIX$userId", presetId)
+        edit.putString("$USER_HEX_PREFIX$userId", customHex)
+        edit.putString(ACTIVE_USER_KEY, userId)
+        edit.apply()
+    }
+
     fun select(context: Context, id: String) {
         presetId = id
         prefs(context).edit().putString(PRESET_KEY, id).apply()
@@ -103,6 +135,9 @@ object AccentPreferences {
     private const val PRESET_KEY = "zelefin.accent-preset-id"
     private const val CUSTOM_KEY = "zelefin.custom-accent-hex"
     private const val LEGACY_PRESET_KEY = "accent-preset"
+    private const val ACTIVE_USER_KEY = "zelefin.accent.active-user"
+    private const val USER_PRESET_PREFIX = "zelefin.accent.preset."
+    private const val USER_HEX_PREFIX = "zelefin.accent.hex."
 }
 
 /** Same raw values and order as iOS `HomeRowKind`. */
@@ -567,6 +602,7 @@ fun loadInterfacePreferences(context: Context) {
     HomeLayoutPreferences.load(context)
     PosterBadgePreferences.load(context)
     HeroSizePreferences.load(context)
+    PageBackdropPreferences.load(context)
     TabPreferences.load(context)
     LibraryIcons.load(context)
     StartPagePreferences.load(context)
@@ -574,4 +610,4 @@ fun loadInterfacePreferences(context: Context) {
     AppLanguage.load(context)
 }
 
-private fun prefs(context: Context) = context.getSharedPreferences("zelefin.interface", Context.MODE_PRIVATE)
+internal fun prefs(context: Context) = context.getSharedPreferences("zelefin.interface", Context.MODE_PRIVATE)

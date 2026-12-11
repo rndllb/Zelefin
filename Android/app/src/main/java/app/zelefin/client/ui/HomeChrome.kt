@@ -252,7 +252,7 @@ fun HomeFeedPage(
                             card = { item ->
                                 val genre = app.zelefin.client.LibraryGenre(item.id, item.name)
                                 Box(Modifier.width(124.dp)) {
-                                    GenreCard(genre.name, corner = 10.dp) {
+                                    GenreCard(genre.name, corner = ZelefinThumbCorner) {
                                         onBrowse(BrowsePage.Library(app.zelefin.client.LibraryRoute.Genre(genre)))
                                     }
                                 }

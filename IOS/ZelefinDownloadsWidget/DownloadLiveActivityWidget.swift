@@ -16,7 +16,7 @@ private struct ActivityPoster: View {
         let width = size
         let height = size * 1.5
         ZStack {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Color.white.opacity(0.12))
             if let data = attributes.posterThumbnail, let ui = UIImage(data: data) {
                 Image(uiImage: ui)
@@ -31,7 +31,43 @@ private struct ActivityPoster: View {
             }
         }
         .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// A slim rounded progress bar in the activity's colour.
+private struct ActivityProgressBar: View {
+    let fraction: Double
+    let tint: Color
+    var height: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.16))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(height, proxy.size.width * fraction))
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+/// A soft pill: the state in white on a wash of the activity's colour.
+private struct ActivityBadge: View {
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.bold))
+            .textCase(.uppercase)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.45), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.7), lineWidth: 0.5))
     }
 }
 
@@ -48,52 +84,49 @@ struct DownloadLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    EmptyView()
+                    ActivityPoster(attributes: context.attributes, state: context.state, size: 34)
+                        .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     trailingExpanded(context.attributes.kind, context.state)
+                        .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    HStack(spacing: 10) {
-                        ActivityPoster(attributes: context.attributes, state: context.state, size: 28)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(context.attributes.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(context.attributes.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        if !context.attributes.subtitle.isEmpty {
+                            Text(context.attributes.subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.6))
                                 .lineLimit(1)
-                            if !context.attributes.subtitle.isEmpty {
-                                Text(context.attributes.subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.7))
-                                    .lineLimit(1)
-                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 8) {
                         if showsProgress(context.attributes.kind, context.state) {
-                            ProgressView(value: context.state.clampedFraction)
-                                .tint(statusColor(context.attributes.kind, context.state))
+                            ActivityProgressBar(
+                                fraction: context.state.clampedFraction,
+                                tint: statusColor(context.attributes.kind, context.state)
+                            )
                         }
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             if let badge = context.state.badgeLabel, !badge.isEmpty {
-                                Text(badge)
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.black)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(statusColor(context.attributes.kind, context.state), in: Capsule())
+                                ActivityBadge(text: badge, tint: statusColor(context.attributes.kind, context.state))
                             }
                             Text(context.state.statusLine)
-                                .font(.caption2)
+                                .font(.caption.monospacedDigit())
                                 .foregroundStyle(.white.opacity(0.65))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 2)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 6)
                 }
             } compactLeading: {
                 Image(systemName: statusSymbol(context.attributes.kind, context.state))
@@ -115,8 +148,8 @@ private func trailingExpanded(
 ) -> some View {
     if let percent = state.percentText, showsProgress(kind, state) {
         Text(percent)
-            .font(.title3.weight(.semibold).monospacedDigit())
-            .foregroundStyle(.white)
+            .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+            .foregroundStyle(statusColor(kind, state))
     } else if state.isPaused {
         Image(systemName: "pause.fill")
             .foregroundStyle(.white)
@@ -221,22 +254,16 @@ struct ZelefinLockScreenActivityView: View {
                     Spacer()
                     if let percent = state.percentText, showsProgress(attributes.kind, state) {
                         Text(percent)
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.white)
+                            .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
+                            .foregroundStyle(statusColor(attributes.kind, state))
                     }
                 }
                 if showsProgress(attributes.kind, state) {
-                    ProgressView(value: state.clampedFraction)
-                        .tint(statusColor(attributes.kind, state))
+                    ActivityProgressBar(fraction: state.clampedFraction, tint: statusColor(attributes.kind, state))
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     if let badge = state.badgeLabel, !badge.isEmpty {
-                        Text(badge)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(statusColor(attributes.kind, state), in: Capsule())
+                        ActivityBadge(text: badge, tint: statusColor(attributes.kind, state))
                     }
                     Text(state.statusLine)
                         .font(.caption2)

@@ -520,6 +520,23 @@ enum LibraryLayoutPreferences {
     static let orderKey = "zelefin.library-order"
     static let hiddenKey = "zelefin.library-hidden"
     static let pageHiddenKey = "zelefin.library-page-hidden"
+    static let statsHiddenKey = "zelefin.library-stats-hidden"
+    /// Shows each library card's artwork behind its text instead of the flat accent card.
+    static let cardPictureKey = "zelefin.library-card-picture"
+    /// Stands for the Stats section in the saved order. First means above the library cards; anywhere else, below.
+    static let statsToken = "__stats__"
+
+    /// Stats leads by default. Once the user arranges the page it is whichever end the saved order puts the token at.
+    static func statsAbove(orderRaw: String) -> Bool {
+        let tokens = orderRaw.split(separator: ",").map(String.init)
+        if tokens.isEmpty { return true }
+        return tokens.first == statsToken
+    }
+
+    static func orderRaw(from libraries: [MediaLibrary], statsAbove: Bool) -> String {
+        let ids = libraries.map(\.id)
+        return (statsAbove ? [statsToken] + ids : ids + [statsToken]).joined(separator: ",")
+    }
 
     /// The libraries the Mac sidebar can list, before the user's order and hidden list.
     static func sidebarLibraries(_ libraries: [MediaLibrary], hidesLiveTV: Bool) -> [MediaLibrary] {
@@ -587,7 +604,7 @@ enum LibraryLayoutPreferences {
     static let shownAllToken = "none"
 
     static func hiddenBlocks(from raw: String) -> Set<LibraryPageBlock> {
-        if raw.isEmpty { return [.collections] }
+        if raw.isEmpty { return [] }
         if raw == shownAllToken { return [] }
         return Set(raw.split(separator: ",").compactMap { LibraryPageBlock(rawValue: String($0)) })
     }

@@ -96,7 +96,7 @@ internal fun ImagePickerSheet(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(ZelefinThumbShape)
                 .background(SheetGroupFill)
                 .padding(3.dp),
         ) {
@@ -106,7 +106,7 @@ internal fun ImagePickerSheet(
                     Modifier
                         .weight(1f)
                         .height(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(ZelefinThumbShape)
                         .background(if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent)
                         .clickable(enabled = applying == null) { kind = option },
                     contentAlignment = Alignment.Center,
@@ -163,7 +163,7 @@ internal fun ImagePickerSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(kind.aspect)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(ZelefinThumbShape)
                                 .background(Color.White.copy(alpha = 0.08f)),
                             contentAlignment = Alignment.Center,
                         ) {

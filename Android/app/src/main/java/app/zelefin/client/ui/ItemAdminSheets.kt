@@ -113,7 +113,7 @@ private fun IdentifyHitRow(hit: RemoteIdentifyHit, applying: Boolean, enabled: B
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(width = 52.dp, height = 78.dp).posterChrome(6.dp).background(Color.White.copy(alpha = 0.08f))) {
+        Box(Modifier.size(width = 52.dp, height = 78.dp).posterChrome(ZelefinThumbCorner).background(Color.White.copy(alpha = 0.08f))) {
             CachedArtwork(url = hit.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

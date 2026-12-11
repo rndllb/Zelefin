@@ -206,7 +206,7 @@ fun CollectionSheet(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(ZelefinThumbShape)
                                     .clickable(enabled = !busy) { toggle(collection) }
                                     .padding(vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,

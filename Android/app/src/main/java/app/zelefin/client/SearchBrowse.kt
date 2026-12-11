@@ -15,12 +15,36 @@ fun SearchScope.prompt(context: Context): String = context.getString(promptRes)
 
 enum class SearchHitKind { Title, Person, Genre, Studio }
 
+/** For a person hit: whether they matched as a director or an actor. */
+enum class PersonRole { Director, Actor }
+
+/** The headings library search results are grouped under, in display order. */
+enum class SearchHitSection(val title: String) {
+    Movies("Movies"), Series("Series"), Episodes("Episodes"), Collections("Collections"), LiveTV("Live TV"),
+    Directors("Directors"), Actors("Actors"), Genres("Genres"), Studios("Studios"),
+}
+
+val SearchHit.section: SearchHitSection
+    get() = when (kind) {
+        SearchHitKind.Title -> when (item.kind) {
+            MediaKind.Movie -> SearchHitSection.Movies
+            MediaKind.Series -> SearchHitSection.Series
+            MediaKind.Episode -> SearchHitSection.Episodes
+            MediaKind.LiveTV -> SearchHitSection.LiveTV
+            else -> SearchHitSection.Collections
+        }
+        SearchHitKind.Person -> if (personRole == PersonRole.Director) SearchHitSection.Directors else SearchHitSection.Actors
+        SearchHitKind.Genre -> SearchHitSection.Genres
+        SearchHitKind.Studio -> SearchHitSection.Studios
+    }
+
 data class SearchHit(
     val id: String,
     val name: String,
     val subtitle: String?,
     val kind: SearchHitKind,
     val item: MediaItem,
+    val personRole: PersonRole? = null,
 )
 
 data class LibrarySearchState(

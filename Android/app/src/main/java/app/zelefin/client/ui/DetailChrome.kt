@@ -1549,7 +1549,7 @@ private fun EpisodeCard(
 ) {
     val anchor = remember { mutableStateOf(Rect.Zero) }
     val ordinal = if (item.seasonIndex != null && item.episodeIndex != null) "S${item.seasonIndex}  E${item.episodeIndex}" else null
-    val shape = RoundedCornerShape(10.dp)
+    val shape = ZelefinThumbShape
     Column(
         Modifier
             .width(252.dp)

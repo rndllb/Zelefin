@@ -1755,6 +1755,35 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Watch history for the Stats page. Empty when the server can't list it. */
+    suspend fun loadWatchHistory(): Pair<List<WatchRecord>, WatchLibraryTotals> {
+        // The Library page and the Stats page both ask; reuse one load for ten minutes per user.
+        val key = _state.value.session?.userId.orEmpty()
+        watchHistoryCache?.let { (cachedKey, at, value) ->
+            if (cachedKey == key && System.currentTimeMillis() - at < 600_000L && value.first.isNotEmpty()) return value
+        }
+        // A failed or interrupted load must never look like "no history": keep the last good answer, else let it fail.
+        val records = try {
+            pick({ it.watchHistory() }, { it.watchHistory(userUuid()) })
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            watchHistoryCache?.takeIf { it.first == key && it.third.first.isNotEmpty() }?.let { return it.third }
+            throw e
+        }
+        val counts = _state.value.libraryOverview.counts
+        val result = records to WatchLibraryTotals(
+            movies = counts?.movies ?: 0,
+            shows = counts?.shows ?: 0,
+            episodes = counts?.episodes ?: 0,
+            inProgress = _state.value.home.continueWatching.size,
+        )
+        watchHistoryCache = Triple(key, System.currentTimeMillis(), result)
+        return result
+    }
+
+    private var watchHistoryCache: Triple<String, Long, Pair<List<WatchRecord>, WatchLibraryTotals>>? = null
+
     /** Movie, show, and episode totals. Called when the app returns to the foreground. */
     fun refreshLibraryStats() {
         if (_state.value.session == null) return
@@ -2537,7 +2566,8 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 val current = _state.value.libraryLayout
                 val parsedHidden = libraryHidden?.let(LibraryLayout::parseHidden)
                 val next = current.copy(
-                    order = libraryOrder?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: current.order,
+                    order = libraryOrder?.let { LibraryLayout.parseOrder(it).first } ?: current.order,
+                    statsAbove = libraryOrder?.let { LibraryLayout.parseOrder(it).second } ?: current.statsAbove,
                     hidden = parsedHidden?.first ?: current.hidden,
                     hiddenBlocks = pageHidden?.let(::libraryBlocks) ?: current.hiddenBlocks,
                     usesDefaultHidden = parsedHidden?.second ?: current.usesDefaultHidden,
@@ -2567,7 +2597,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             SyncHomeRowHidden to app.zelefin.client.ui.HomeRowKind.rawHidden(layout.hidden),
             SyncHero to layout.heroContent.raw,
             SyncCustomHomeRows to CustomHomeRows.encode(),
-            SyncLibraryOrder to libraryLayout.order.joinToString(","),
+            SyncLibraryOrder to libraryLayout.encodedOrder(),
             SyncLibraryHidden to libraryLayout.encodedHidden(),
             SyncLibraryPageHidden to if (libraryLayout.hiddenBlocks.isEmpty()) {
                 "none"
@@ -2581,7 +2611,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun libraryBlocks(raw: String): Set<LibraryPageBlock> = when (raw.trim()) {
-        "" -> setOf(LibraryPageBlock.Collections)
+        "" -> emptySet()
         "none" -> emptySet()
         else -> raw.split(',').mapNotNull { token -> LibraryPageBlock.entries.firstOrNull { it.name.lowercase() == token.trim() } }.toSet()
     }
@@ -2635,7 +2665,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
         when (route) {
             LibraryRoute.Genres -> loadGenres()
-            LibraryRoute.Downloaded -> Unit
+            LibraryRoute.Downloaded, LibraryRoute.Stats -> Unit
             is LibraryRoute.Discover -> plugins.loadDiscoverGrid(route.query)
             is LibraryRoute.DiscoverTitle -> Unit
             else -> loadLibraryGrid(route)
@@ -2644,7 +2674,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     fun applyLibraryQuery(route: LibraryRoute, query: CatalogBrowseQuery) {
         if (_state.value.libraryGrids[route]?.query == query) return
-        queryStore.save(CatalogQueryStore.routeKey(route), query)
+        queryStore.save(CatalogQueryStore.routeKey(route), query, _state.value.session?.userId)
         updateGrid(route) { copy(query = query) }
         loadLibraryGrid(route)
     }
@@ -2728,9 +2758,9 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             _state.value.libraryGrids[route]?.query != null -> _state.value.libraryGrids[route]!!.query
             route is LibraryRoute.CustomHome -> {
                 CustomHomeRows.row(route.id)?.browseQuery
-                    ?: queryStore.load(CatalogQueryStore.routeKey(route))
+                    ?: queryStore.load(CatalogQueryStore.routeKey(route), _state.value.session?.userId)
             }
-            else -> queryStore.load(CatalogQueryStore.routeKey(route))
+            else -> queryStore.load(CatalogQueryStore.routeKey(route), _state.value.session?.userId)
         }
         if (_state.value.libraryGrids[route]?.query != stored) {
             updateGrid(route) { copy(query = stored) }

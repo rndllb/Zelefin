@@ -86,7 +86,7 @@ struct TitleSheetRow: View {
             if showsImage {
                 PosterImage(url: imageURL)
                     .frame(width: TitleSheetMetrics.thumbnail.width, height: TitleSheetMetrics.thumbnail.height)
-                    .posterCard(cornerRadius: 6)
+                    .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)

@@ -48,9 +48,9 @@ struct PlaybackStatsOverlay: View {
                 }
                 .padding(20)
                 .frame(width: 920, alignment: .topLeading)
-                .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.black.opacity(0.72), in: PosterMetrics.shape)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(.white.opacity(0.16), lineWidth: 1)
                 }
                 Spacer(minLength: 0)
@@ -99,9 +99,9 @@ struct PlaybackStatsOverlay: View {
                 .containerRelativeFrame(.vertical, alignment: .top) { height, _ in
                     min(420, max(160, height - 160))
                 }
-                .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.black.opacity(0.62), in: PosterMetrics.thumbShape)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    PosterMetrics.thumbShape
                         .strokeBorder(.white.opacity(0.12), lineWidth: 0.8)
                 }
                 Spacer(minLength: 0)

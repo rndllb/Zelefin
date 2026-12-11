@@ -193,7 +193,7 @@ private struct SessionRow: View {
                 fill: Color.white.opacity(0.08)
             )
             .frame(width: 52, height: 78)
-            .posterCard(cornerRadius: 10)
+            .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
         } else {
             UserAvatarView(
                 url: item.userID.flatMap { session.library?.userAvatarURL(userID: $0, tag: item.userImageTag) },
@@ -273,7 +273,7 @@ struct SessionDetailView: View {
                 TextField(AppLanguage.string("ui.write_a_message", default: "Write a message"), text: $messageText, axis: .vertical)
                     .lineLimit(2...4)
                     .padding(14)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Color.white.opacity(0.08), in: PosterMetrics.thumbShape)
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -304,7 +304,7 @@ struct SessionDetailView: View {
                     fill: Color.white.opacity(0.08)
                 )
                 .frame(width: 96, height: 144)
-                .posterCard(cornerRadius: 16)
+                .posterCard(cornerRadius: PosterMetrics.cornerRadius)
             } else {
                 UserAvatarView(
                     url: item.userID.flatMap { session.library?.userAvatarURL(userID: $0, tag: item.userImageTag) },

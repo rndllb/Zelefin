@@ -1073,13 +1073,13 @@ extension ConnectView {
                 .allowsHitTesting(false)
             }
             .frame(height: 58)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(PosterMetrics.shape)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                PosterMetrics.shape
                     .fill(Color.white.opacity(focusedField == field ? 0.14 : 0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                PosterMetrics.shape
                     .strokeBorder(focusedField == field ? Color.white : LoginPalette.divider, lineWidth: focusedField == field ? 3 : 1)
             )
         }
@@ -1137,7 +1137,7 @@ extension ConnectView {
                     .foregroundStyle(LoginPalette.primaryText.opacity(dimmed ? 0 : 1))
                     .frame(width: 76, height: 100)
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        PosterMetrics.thumbShape
                             .fill(Color.white.opacity(dimmed ? 0.06 : 0.12))
                     )
             }
@@ -1168,7 +1168,7 @@ extension ConnectView {
             .padding(.vertical, 14)
             .background {
                 if prominent {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .fill(
                             LinearGradient(
                                 colors: [LoginPalette.lavender, LoginPalette.sky],
@@ -1180,11 +1180,11 @@ extension ConnectView {
             }
             .overlay {
                 if !prominent {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(Color.white.opacity(enabled ? 0.55 : 0.2), lineWidth: 1.5)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(PosterMetrics.shape)
             .modifier(TVLoginFocus())
             .opacity(enabled ? 1 : 0.42)
         }

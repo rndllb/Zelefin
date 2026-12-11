@@ -228,7 +228,7 @@ private fun DiscoverBrandCard(brand: DiscoverBrand, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        GenreCardBackdrop(Modifier.matchParentSize())
+        GenreCardBackdrop(brand.name, Modifier.matchParentSize())
         CachedArtwork(
             urls = listOfNotNull(brand.imageUrl),
             contentDescription = brand.name,
@@ -321,7 +321,7 @@ private fun SeerrRequestRow(title: SeerrTitle, discover: DiscoverUiState, onOpen
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(Modifier.size(width = 52.dp, height = 78.dp).posterChrome(6.dp).background(SheetGroupFill)) {
+            Box(Modifier.size(width = 52.dp, height = 78.dp).posterChrome(ZelefinThumbCorner).background(SheetGroupFill)) {
                 CachedArtwork(
                     urls = listOfNotNull(title.posterUrl),
                     contentDescription = null,
@@ -694,7 +694,7 @@ internal fun SeerrRequestSheet(
 @Composable
 private fun RequestHeader(title: SeerrTitle) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(width = 84.dp, height = 126.dp).posterChrome(10.dp).background(SheetGroupFill)) {
+        Box(Modifier.size(width = 84.dp, height = 126.dp).posterChrome(ZelefinThumbCorner).background(SheetGroupFill)) {
             CachedArtwork(
                 urls = listOfNotNull(title.posterUrl),
                 contentDescription = null,
@@ -832,7 +832,7 @@ private fun SeasonSection(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(ZelefinThumbShape)
                         .clickable { onChange(if (all) selected - requestable else selected + requestable) }
                         .padding(4.dp),
                 )

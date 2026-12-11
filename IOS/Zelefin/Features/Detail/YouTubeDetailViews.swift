@@ -183,7 +183,7 @@ private struct YouTubeChannelPage: View {
             if let banner = session.library?.bannerURL(for: channel) {
                 PosterImage(url: banner, aspectRatio: 6.2, contentMode: .fill)
                     .aspectRatio(6.2, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(PosterMetrics.thumbShape)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
             }
@@ -396,7 +396,7 @@ private struct YouTubeVideoPage: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(YouTubeText.chipFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(YouTubeText.chipFill, in: PosterMetrics.thumbShape)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 14)
@@ -483,7 +483,7 @@ private struct YouTubeVideoRow: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .background(Color.black.opacity(0.8), in: PosterMetrics.tagShape)
                             .padding(8)
                     }
                     VStack {
@@ -495,7 +495,7 @@ private struct YouTubeVideoRow: View {
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(PosterMetrics.thumbShape)
                 .padding(.horizontal, 12)
             }
             .buttonStyle(.plain)
@@ -749,7 +749,7 @@ private struct YouTubeSortChip: View {
                 .foregroundStyle(selected ? .black : .white)
                 .padding(.horizontal, 14)
                 .frame(height: 34)
-                .background(selected ? Color.white : YouTubeText.chipFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(selected ? Color.white : YouTubeText.chipFill, in: PosterMetrics.tagShape)
         }
         .buttonStyle(.plain)
     }

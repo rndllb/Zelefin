@@ -137,7 +137,7 @@ struct SubtitleAppearancePreview: View {
     var body: some View {
         let lift = CGFloat(max(0, min(100, positionLift)) / 100) * Self.maxLiftPoints
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            PosterMetrics.thumbShape
                 .fill(Color.black.opacity(0.55))
             Text(AppLanguage.string("Sample subtitle text", default: "Sample subtitle text"))
                 .font(.system(size: 17 * size.scale, weight: .semibold))
@@ -179,7 +179,7 @@ struct SubtitleTextChrome: ViewModifier {
                 .foregroundStyle(ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.black.opacity(0.62 * (brightness / 100)), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .background(Color.black.opacity(0.62 * (brightness / 100)), in: PosterMetrics.tagShape)
         }
     }
 }

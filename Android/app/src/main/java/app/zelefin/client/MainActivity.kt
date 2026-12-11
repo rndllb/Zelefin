@@ -93,6 +93,7 @@ import app.zelefin.client.ui.ZelefinPush
 import app.zelefin.client.ui.ZelefinPushRelation
 import app.zelefin.client.ui.ZelefinSheetScrim
 import app.zelefin.client.ui.ZelefinSheetSurface
+import app.zelefin.client.ui.AccentPreferences
 import app.zelefin.client.ui.ZelefinTheme
 import app.zelefin.client.ui.rememberZelefinHazeState
 import app.zelefin.client.ui.rememberZelefinPush
@@ -165,6 +166,9 @@ class MainActivity : AppCompatActivity() {
             val topBarFocus = remember { FocusRequester() }
             val sidebarFocus = remember { FocusRequester() }
             val context = LocalContext.current
+            // Each user keeps their own accent colour: switch it when the signed-in user changes.
+            val signedInUserId = state.session?.userId
+            LaunchedEffect(signedInUserId) { AccentPreferences.activate(context, signedInUserId) }
             LaunchedEffect(state.screen, tablet) {
                 val activity = context as? Activity ?: return@LaunchedEffect
                 activity.requestedOrientation = when {
@@ -560,6 +564,7 @@ private fun ZelefinScreen(
             onToggleFavorite = model::toggleFavorite,
             onToggleWatchlist = model::toggleWatchlist,
             onRandom = model::pickRandomTitle,
+            onLoadStats = model::loadWatchHistory,
             onCatalogQuery = model::applyCatalogQuery,
             onCatalogRefresh = model::refreshCatalog,
             onCatalogFilters = model::loadCatalogFilters,

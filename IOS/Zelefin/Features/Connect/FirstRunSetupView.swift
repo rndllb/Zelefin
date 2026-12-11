@@ -606,7 +606,7 @@ extension FirstRunSetupView {
                 .padding(.horizontal, 18)
                 .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .fill(Color.white.opacity(0.06))
                 )
             }
@@ -677,10 +677,10 @@ extension FirstRunSetupView {
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                PosterMetrics.thumbShape
                                     .fill(Color.white.opacity(isSelected ? 0.16 : 0.06))
                             )
-                            .modifier(TVLoginFocus(cornerRadius: 12))
+                            .modifier(TVLoginFocus(cornerRadius: PosterMetrics.thumbCornerRadius))
                         }
                         .buttonStyle(TVPlainButtonStyle())
                         .focusEffectDisabled()
@@ -725,11 +725,11 @@ extension FirstRunSetupView {
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 58)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    PosterMetrics.shape
                                         .fill(Color.white.opacity(selected ? 0.16 : 0.06))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    PosterMetrics.shape
                                         .strokeBorder(selected ? Color.white.opacity(0.7) : LoginPalette.divider, lineWidth: selected ? 1.5 : 1)
                                 )
                                 .modifier(TVLoginFocus())
@@ -836,13 +836,13 @@ extension FirstRunSetupView {
                 .allowsHitTesting(false)
             }
             .frame(height: 58)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(PosterMetrics.shape)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                PosterMetrics.shape
                     .fill(Color.white.opacity(tvFocus == focus ? 0.14 : 0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                PosterMetrics.shape
                     .strokeBorder(tvFocus == focus ? Color.white : LoginPalette.divider, lineWidth: tvFocus == focus ? 3 : 1)
             )
         }
@@ -949,7 +949,7 @@ extension FirstRunSetupView {
             .padding(.vertical, 14)
             .background {
                 if prominent {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .fill(
                             LinearGradient(
                                 colors: [LoginPalette.lavender, LoginPalette.sky],
@@ -961,11 +961,11 @@ extension FirstRunSetupView {
             }
             .overlay {
                 if !prominent {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(Color.white.opacity(enabled ? 0.55 : 0.2), lineWidth: 1.5)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(PosterMetrics.shape)
             .modifier(TVLoginFocus())
             .opacity(enabled ? 1 : 0.42)
         }

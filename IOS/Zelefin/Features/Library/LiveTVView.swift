@@ -23,7 +23,7 @@ struct LiveTVView: View {
     var body: some View {
         liveTVBody
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .liveTVPageChrome(
             isPushed: showsBackButton,
             showsFilter: showsProgramFilters,
@@ -544,7 +544,7 @@ private struct LiveTVNowRow: View {
                 PosterImage(url: artwork?.primaryURL(for: channel.item), aspectRatio: 1, contentMode: .fit)
                     .frame(width: 44, height: 44)
                     .padding(6)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(Color.white.opacity(0.06), in: PosterMetrics.thumbShape)
 
                 PosterImage(
                     url: programArt,
@@ -552,7 +552,7 @@ private struct LiveTVNowRow: View {
                     contentMode: .fill
                 )
                 .frame(width: 118, height: 66)
-                .posterCard(cornerRadius: 8)
+                .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(channel.currentProgram?.name ?? channel.name)
@@ -634,9 +634,9 @@ private struct LiveTVChannelCard: View {
                     .frame(width: size.width, height: size.height)
                     .background(Color.white.opacity(0.05))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(PosterMetrics.thumbShape)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    PosterMetrics.thumbShape
                         .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
                 }
                 .overlay(alignment: .bottomLeading) {
@@ -1295,6 +1295,7 @@ struct LiveTVProgramDetailView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        .tvDockFloatsOverPage()
         #else
         .ignoresSafeArea(edges: .top)
         #endif
@@ -1563,7 +1564,7 @@ private struct LiveTVUpcomingRow: View {
                 contentMode: .fill
             )
             .frame(width: 118, height: 66)
-            .posterCard(cornerRadius: 8)
+            .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(program.name)

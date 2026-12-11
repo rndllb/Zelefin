@@ -63,10 +63,11 @@ struct TVPlayerChrome: View {
 
     private let hideDelay: Duration = .seconds(4)
     private let scrubStep: TimeInterval = 10
-    private let scrubHoldInitialDelay: Duration = .milliseconds(400)
-    private let scrubHoldTick: Duration = .milliseconds(100)
-    /// Must exceed initial delay so a held edge can enter the repeat loop before key-repeat arrives.
-    private let scrubHoldDeadMan: TimeInterval = 0.7
+    private let scrubHoldInitialDelay: Duration = .milliseconds(280)
+    private let scrubHoldTick: Duration = .milliseconds(90)
+    /// Soft-hold only: keep repeating while move-command heartbeats stay fresh.
+    /// Dpad / clickpad `isPressed` is polled live and does not use this timeout.
+    private let scrubHoldDeadMan: TimeInterval = 0.75
 
     var body: some View {
         ZStack {
@@ -306,8 +307,8 @@ struct TVPlayerChrome: View {
                     }
                 }
                 .frame(width: 56, height: 56)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .modifier(TVLoginFocus(cornerRadius: 12))
+                .background(Color.white, in: PosterMetrics.thumbShape)
+                .modifier(TVLoginFocus(cornerRadius: PosterMetrics.thumbCornerRadius))
             }
             .buttonStyle(TVPlainButtonStyle())
             .focused($focused, equals: .playPause)
@@ -386,10 +387,10 @@ struct TVPlayerChrome: View {
                 .foregroundStyle(filled ? Color.black : Color.white)
                 .frame(width: 52, height: 52)
                 .background {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    PosterMetrics.thumbShape
                         .fill(filled ? Color.white : Color.white.opacity(0.14))
                 }
-                .modifier(TVLoginFocus(cornerRadius: 12))
+                .modifier(TVLoginFocus(cornerRadius: PosterMetrics.thumbCornerRadius))
         }
         .buttonStyle(TVPlainButtonStyle())
         .focused($focused, equals: focus)
@@ -409,12 +410,14 @@ struct TVPlayerChrome: View {
         focused = .scrubber
         let sign = direction == .left ? -1 : 1
         scrubHoldHeartbeat = ProcessInfo.processInfo.systemUptime
-        // Held dpad already owns continuous scrubbing — keep the soft-hold alive.
+        // Already repeating in this direction — heartbeat keeps soft-hold alive.
         if scrubHoldSign == sign {
             return
         }
         nudgeScrub(direction)
-        startScrubHold(sign: sign, usesDpad: false)
+        // Prefer live clickpad/dpad ownership when the edge is already depressed.
+        let live = Self.liveDpadSign()
+        startScrubHold(sign: sign, usesDpad: live == sign)
     }
 
     private func nudgeScrub(_ direction: MoveCommandDirection, steps: Int = 1) {
@@ -439,18 +442,38 @@ struct TVPlayerChrome: View {
         scrubHoldUsesDpad = usesDpad
         scrubHoldGeneration &+= 1
         let generation = scrubHoldGeneration
-        scrubHoldHeartbeat = ProcessInfo.processInfo.systemUptime
+        let startedAt = ProcessInfo.processInfo.systemUptime
+        scrubHoldHeartbeat = startedAt
         scrubHoldTask?.cancel()
         let direction: MoveCommandDirection = sign < 0 ? .left : .right
         scrubHoldTask = Task { @MainActor in
             try? await Task.sleep(for: scrubHoldInitialDelay)
             guard !Task.isCancelled, generation == scrubHoldGeneration, isScrubbing else { return }
+
+            // Tap vs hold: enter the repeat loop only if the edge is still down or
+            // a move-command key-repeat refreshed the heartbeat during the delay.
+            let live = Self.liveDpadSign()
+            if live == sign {
+                scrubHoldUsesDpad = true
+                scrubHoldHeartbeat = ProcessInfo.processInfo.systemUptime
+            } else if scrubHoldUsesDpad {
+                return
+            } else if scrubHoldHeartbeat <= startedAt + 0.05 {
+                return
+            }
+
             var ticks = 0
             while !Task.isCancelled, generation == scrubHoldGeneration, isScrubbing, scrubHoldSign == sign {
-                if scrubHoldUsesDpad {
-                    // Released when Game Controller reports center (onChange → stopScrubHold).
+                let held = Self.liveDpadSign()
+                if held == sign {
+                    // Finger / click still down on that edge — ignore soft deadman.
+                    scrubHoldUsesDpad = true
+                    scrubHoldHeartbeat = ProcessInfo.processInfo.systemUptime
+                } else if scrubHoldUsesDpad {
+                    // Live poll says released; valueChanged can miss clickpad holds.
+                    break
                 } else {
-                    // Soft hold: key-repeat / dpad samples refresh the heartbeat.
+                    // Soft hold: key-repeat refreshes the heartbeat via onMoveCommand.
                     let age = ProcessInfo.processInfo.systemUptime - scrubHoldHeartbeat
                     if age > scrubHoldDeadMan { break }
                 }
@@ -475,16 +498,26 @@ struct TVPlayerChrome: View {
         scrubHoldTask = nil
     }
 
+    /// Reads Siri Remote / gamepad state directly. Clickpad edge holds often show up on
+    /// `left`/`right.isPressed` even when the analog axis briefly returns toward center.
+    private static func liveDpadSign() -> Int {
+        TVPlayerChromeLiveDpad.sign()
+    }
+
     private func handleScrubDpad(xValue: Float) {
         // Dpad hold only while scrubbing — never enter scrub mode from a casual focus.
         guard panel == .none, isScrubbing else {
-            if scrubHoldSign != 0, abs(xValue) < 0.5 {
+            if scrubHoldSign != 0, abs(xValue) < 0.5, Self.liveDpadSign() == 0 {
                 stopScrubHold()
             }
             return
         }
+        // Prefer pressed buttons over a single axis sample — clickpad pulses can lie.
+        let live = Self.liveDpadSign()
         let sign: Int
-        if xValue < -0.5 {
+        if live != 0 {
+            sign = live
+        } else if xValue < -0.5 {
             sign = -1
         } else if xValue > 0.5 {
             sign = 1
@@ -493,15 +526,18 @@ struct TVPlayerChrome: View {
         }
         scrubHoldHeartbeat = ProcessInfo.processInfo.systemUptime
         if sign == 0 {
-            if scrubHoldSign != 0 { stopScrubHold() }
+            // Only stop when the live poll agrees the edge was released. A soft hold
+            // started from onMoveCommand must not die on a brief axis pulse to center.
+            if scrubHoldSign != 0, scrubHoldUsesDpad, Self.liveDpadSign() == 0 {
+                stopScrubHold()
+            }
             return
         }
         focused = .scrubber
         if scrubHoldSign != sign {
             nudgeScrub(sign < 0 ? .left : .right)
             startScrubHold(sign: sign, usesDpad: true)
-        } else if !scrubHoldUsesDpad {
-            // Upgrade a soft hold to dpad-backed so release is reliable.
+        } else {
             scrubHoldUsesDpad = true
         }
     }
@@ -564,10 +600,10 @@ struct TVPlayerChrome: View {
             .frame(width: 520)
             .frame(maxHeight: 720, alignment: .top)
             .background {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                PosterMetrics.shape
                     .fill(Color.black.opacity(0.82))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        PosterMetrics.shape
                             .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
                     }
             }
@@ -895,9 +931,9 @@ private struct TVPlayerScrubberLabel: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(PosterMetrics.thumbShape)
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            PosterMetrics.thumbShape
                 .strokeBorder(Color.white, lineWidth: isFocused ? 3 : 0)
         }
         .scaleEffect(isFocused ? 1.02 : 1)
@@ -917,6 +953,7 @@ private final class TVScrubDpadMonitor: ObservableObject {
     @Published private(set) var x: Float = 0
 
     private var connectObserver: NSObjectProtocol?
+    private var disconnectObserver: NSObjectProtocol?
 
     func start() {
         stop()
@@ -930,6 +967,16 @@ private final class TVScrubDpadMonitor: ObservableObject {
                 self?.wireControllers()
             }
         }
+        disconnectObserver = NotificationCenter.default.addObserver(
+            forName: .GCControllerDidDisconnect,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.wireControllers()
+                self?.publishLive()
+            }
+        }
     }
 
     func stop() {
@@ -937,26 +984,92 @@ private final class TVScrubDpadMonitor: ObservableObject {
             NotificationCenter.default.removeObserver(connectObserver)
             self.connectObserver = nil
         }
+        if let disconnectObserver {
+            NotificationCenter.default.removeObserver(disconnectObserver)
+            self.disconnectObserver = nil
+        }
         for controller in GCController.controllers() {
-            controller.microGamepad?.dpad.valueChangedHandler = nil
-            controller.extendedGamepad?.dpad.valueChangedHandler = nil
+            clearHandlers(controller)
         }
         x = 0
     }
 
     private func wireControllers() {
-        let handler: GCControllerDirectionPadValueChangedHandler = { [weak self] _, xValue, _ in
-            Task { @MainActor in
-                self?.x = xValue
-            }
-        }
         for controller in GCController.controllers() {
+            clearHandlers(controller)
             if let micro = controller.microGamepad {
                 micro.reportsAbsoluteDpadValues = true
-                micro.dpad.valueChangedHandler = handler
+                wireDpad(micro.dpad)
             }
-            controller.extendedGamepad?.dpad.valueChangedHandler = handler
+            if let extended = controller.extendedGamepad {
+                wireDpad(extended.dpad)
+            }
         }
+        publishLive()
+    }
+
+    private func wireDpad(_ dpad: GCControllerDirectionPad) {
+        // Always re-read buttons + axis. Clickpad holds can keep `left`/`right`
+        // pressed after the analog axis settles near center.
+        let publish: () -> Void = { [weak self] in
+            Task { @MainActor in
+                self?.publishLive()
+            }
+        }
+        dpad.valueChangedHandler = { _, _, _ in publish() }
+        dpad.left.pressedChangedHandler = { _, _, _ in publish() }
+        dpad.right.pressedChangedHandler = { _, _, _ in publish() }
+    }
+
+    private func clearHandlers(_ controller: GCController) {
+        if let dpad = controller.microGamepad?.dpad {
+            dpad.valueChangedHandler = nil
+            dpad.left.pressedChangedHandler = nil
+            dpad.right.pressedChangedHandler = nil
+        }
+        if let dpad = controller.extendedGamepad?.dpad {
+            dpad.valueChangedHandler = nil
+            dpad.left.pressedChangedHandler = nil
+            dpad.right.pressedChangedHandler = nil
+        }
+    }
+
+    private func publishLive() {
+        let live = TVPlayerChromeLiveDpad.sign()
+        publish(xValue: Float(live))
+    }
+
+    private func publish(xValue: Float) {
+        // Collapse near-center noise so onChange is meaningful for press/release.
+        let normalized: Float
+        if xValue < -0.5 {
+            normalized = -1
+        } else if xValue > 0.5 {
+            normalized = 1
+        } else {
+            normalized = 0
+        }
+        if x != normalized {
+            x = normalized
+        }
+    }
+}
+
+/// Tiny bridge so the monitor can poll the same live sign helper without capturing the view.
+@MainActor
+private enum TVPlayerChromeLiveDpad {
+    static func sign() -> Int {
+        for controller in GCController.controllers() {
+            if let micro = controller.microGamepad {
+                if micro.dpad.left.isPressed || micro.dpad.xAxis.value < -0.5 { return -1 }
+                if micro.dpad.right.isPressed || micro.dpad.xAxis.value > 0.5 { return 1 }
+            }
+            if let extended = controller.extendedGamepad {
+                if extended.dpad.left.isPressed || extended.dpad.xAxis.value < -0.5 { return -1 }
+                if extended.dpad.right.isPressed || extended.dpad.xAxis.value > 0.5 { return 1 }
+            }
+        }
+        return 0
     }
 }
 
@@ -1067,10 +1180,10 @@ private struct TVPlayerPanelRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if isFocused {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .fill(LinearGradient.zelefinAccentFocus)
             } else if selected {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .fill(Color.white.opacity(0.12))
             }
         }

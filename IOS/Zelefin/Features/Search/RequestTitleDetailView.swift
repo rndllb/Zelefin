@@ -99,6 +99,7 @@ struct RequestTitleDetailView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
+        .tvDockFloatsOverPage()
         #else
         .ignoresSafeArea(edges: .top)
         #endif

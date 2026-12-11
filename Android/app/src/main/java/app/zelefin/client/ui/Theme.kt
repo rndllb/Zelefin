@@ -16,6 +16,8 @@ import androidx.core.graphics.ColorUtils
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /** The user's accent color (Settings → Interface). Named for the default. */
@@ -27,10 +29,23 @@ val ZelefinMuted = Color(0xFF8E8E93)
 /** iOS `systemGroupedBackground` at the elevated (sheet) level in dark mode. */
 val ZelefinSheetCanvas = Color(0xFF1C1C1E)
 
-/** Matches iOS `LoginCardBackground`: white 8% fill, white 12% hairline, 18pt continuous corners. */
+/** Matches iOS `LoginCardBackground`: white 8% fill, white 12% hairline, continuous squircles. */
 val ZelefinCardFill = Color.White.copy(alpha = 0.08f)
 val ZelefinCardStroke = Color.White.copy(alpha = 0.12f)
-val ZelefinCardShape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+
+/** Content posters / cards — matches iOS `PosterMetrics.cornerRadius`. */
+val ZelefinPosterCorner = 16.dp
+val ZelefinPosterShape = androidx.compose.foundation.shape.RoundedCornerShape(ZelefinPosterCorner)
+
+/** Nested thumbs — matches iOS `PosterMetrics.thumbCornerRadius`. */
+val ZelefinThumbCorner = 10.dp
+val ZelefinThumbShape = androidx.compose.foundation.shape.RoundedCornerShape(ZelefinThumbCorner)
+
+/** Quality / rating tags — matches iOS `PosterMetrics.tagCornerRadius`. */
+val ZelefinTagCorner = 6.dp
+val ZelefinTagShape = androidx.compose.foundation.shape.RoundedCornerShape(ZelefinTagCorner)
+
+val ZelefinCardShape = ZelefinPosterShape
 
 /** Background of the surface a page is drawn on: black full screen, grey inside sheets. */
 val LocalZelefinCanvas = androidx.compose.runtime.compositionLocalOf { ZelefinBlack }
@@ -68,8 +83,13 @@ internal fun accentColorScheme(seed: Color): ColorScheme {
     val secondary = seed.tones(chroma = 16.0)
     val tertiary = seed.tones(chroma = 24.0, hueShift = 60.0)
     val error = ErrorSeed.tones(chroma = ErrorSeed.labChroma().coerceAtLeast(36.0))
-    val neutral = seed.tones(chroma = 8.0)
-    val neutralVariant = seed.tones(chroma = 16.0)
+    // Match iOS `ZelefinSurfaces`: enough accent chroma that cards aren't washed grey.
+    val seedChroma = seed.labChroma()
+    val surfaceChroma = if (seedChroma < 8.0) seedChroma else 16.0
+    val cardChroma = if (seedChroma < 8.0) seedChroma else min(32.0, max(24.0, seedChroma * 0.45))
+    val neutral = seed.tones(chroma = surfaceChroma)
+    val raised = seed.tones(chroma = cardChroma)
+    val neutralVariant = seed.tones(chroma = min(28.0, max(cardChroma, 18.0)))
     return darkColorScheme(
         primary = primary(80),
         onPrimary = primary(20),
@@ -102,11 +122,11 @@ internal fun accentColorScheme(seed: Color): ColorScheme {
         scrim = Color.Black,
         surfaceDim = neutral(6),
         surfaceBright = neutral(24),
-        surfaceContainerLowest = neutral(4),
-        surfaceContainerLow = neutral(10),
-        surfaceContainer = neutral(12),
-        surfaceContainerHigh = neutral(17),
-        surfaceContainerHighest = neutral(22),
+        surfaceContainerLowest = raised(4),
+        surfaceContainerLow = raised(10),
+        surfaceContainer = raised(12),
+        surfaceContainerHigh = raised(17),
+        surfaceContainerHighest = raised(22),
     )
 }
 

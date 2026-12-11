@@ -475,7 +475,7 @@ fun DownloadStatusBanner(progress: DownloadProgress, onCancel: () -> Unit, modif
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .posterChrome(16.dp)
+            .posterChrome(ZelefinPosterCorner)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -597,7 +597,7 @@ internal fun DownloadedJumpTile(modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
             .height(88.dp)
-            .posterChrome(14.dp)
+            .posterChrome(ZelefinPosterCorner)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,

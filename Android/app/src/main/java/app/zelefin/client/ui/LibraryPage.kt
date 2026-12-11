@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.ArrowCircleDown
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
@@ -77,12 +78,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -95,6 +100,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import app.zelefin.client.R
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -165,6 +174,7 @@ fun LibraryTabPage(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onRandom: suspend () -> Unit = {},
+    onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals> = { emptyList<app.zelefin.client.WatchRecord>() to app.zelefin.client.WatchLibraryTotals() },
 ) {
     val motion = rememberZelefinPush(state.libraryPath) { from, to ->
         when {
@@ -176,12 +186,13 @@ fun LibraryTabPage(
     ZelefinPush(motion) { path ->
         when (val route = path.lastOrNull()) {
             null -> LibraryHome(
-                state, bottomInset, refreshing, onOverviewRefresh, onRoute, onOpen, onLayout, onResetLayout, onCoversDock, onProfile, onSessions, onSettings, onSignOut, onRandom,
+                state, bottomInset, refreshing, onOverviewRefresh, onRoute, onOpen, onLayout, onResetLayout, onCoversDock, onProfile, onSessions, onSettings, onSignOut, onRandom, onLoadStats,
             )
             LibraryRoute.Genres -> GenresPage(state.libraryOverview.genres, state.libraryOverview.genresLoading, bottomInset, onBack) {
                 onRoute(LibraryRoute.Genre(it))
             }
             LibraryRoute.Downloaded -> DownloadedPage(state.session, bottomInset, onBack, onOpen)
+            LibraryRoute.Stats -> StatsPage(bottomInset, onBack, onLoadStats)
             else -> {
                 val grid = state.libraryGrids[route] ?: app.zelefin.client.LibraryGridState()
                 CatalogBrowsePage(
@@ -231,6 +242,7 @@ private fun LibraryHome(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onRandom: suspend () -> Unit,
+    onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
 ) {
     var arranging by remember { mutableStateOf(false) }
     val sheet = rememberZelefinSheet(if (arranging) Unit else null)
@@ -276,9 +288,10 @@ private fun LibraryHome(
                         val listState = rememberLazyListState()
                         val refreshState = rememberPullToRefreshState()
                         var previousOffset by remember { mutableIntStateOf(0) }
-                        val hasStats = overview.counts?.let { it.total > 0 } == true
-                        LaunchedEffect(hasStats) {
-                            if (hasStats && listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset == 0) {
+                        val counts = overview.counts?.takeIf { it.total > 0 }
+                        // Strip always includes Downloaded, so it stays even without stats/jumps.
+                        LaunchedEffect(counts, jumps) {
+                            if (listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset == 0) {
                                 listState.scrollToItem(0)
                             }
                         }
@@ -315,10 +328,18 @@ private fun LibraryHome(
                             contentPadding = PaddingValues(top = headerHeight, bottom = bottomInset + 32.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            overview.counts?.takeIf { it.total > 0 }?.let { counts ->
-                                item(key = "stats") {
-                                    ServerStats(counts)
-                                    Spacer(Modifier.height(16.dp))
+                            item(key = "overview") {
+                                LibraryOverviewStrip(
+                                    counts = counts,
+                                    showCounts = overview.counts == null || counts != null,
+                                    jumps = jumps,
+                                    onRoute = onRoute,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                            }
+                            if (layout.statsAbove && !layout.statsHidden) {
+                                item(key = "stats-above") {
+                                    LibraryStatsSection(onLoadStats) { onRoute(LibraryRoute.Stats) }
                                 }
                             }
                             items(rooms, key = { "room-${it.id}" }) { room ->
@@ -327,40 +348,13 @@ private fun LibraryHome(
                                     covers = overview.covers[room.id].orEmpty(),
                                     caption = overview.roomCounts[room.id]?.caption,
                                     session = state.session,
+                                    showsPicture = layout.cardPicture,
                                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
                                 ) { onRoute(LibraryRoute.Room(room)) }
                             }
-                            item(key = "jumps") {
-                                val tiles = jumps + null
-                                val columns = if (tiles.size >= 4) 2 else tiles.size.coerceAtLeast(1)
-                                Column(
-                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    tiles.chunked(columns).forEach { row ->
-                                        Row(
-                                            Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            row.forEach { block ->
-                                                val tile = Modifier.weight(1f)
-                                                if (block == null) {
-                                                    DownloadedJumpTile(tile) { onRoute(LibraryRoute.Downloaded) }
-                                                } else {
-                                                    JumpTile(block, tile) {
-                                                        onRoute(
-                                                            when (block) {
-                                                                LibraryPageBlock.Favorites -> LibraryRoute.Favorites
-                                                                LibraryPageBlock.Watchlist -> LibraryRoute.Watchlist
-                                                                else -> LibraryRoute.Genres
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                                        }
-                                    }
+                            if (!layout.statsAbove && !layout.statsHidden) {
+                                item(key = "stats") {
+                                    LibraryStatsSection(onLoadStats) { onRoute(LibraryRoute.Stats) }
                                 }
                             }
                             if (collections.isNotEmpty()) {
@@ -470,40 +464,112 @@ private fun LibraryHeader(
     }
 }
 
+/**
+ * The library's size as one quiet line (plain numbers in the accent colour, no card), then a row of equal
+ * glass tiles for the shortcuts, as wide as the room cards below. The random-title dice stays in the top bar.
+ */
 @Composable
-private fun ServerStats(counts: LibraryCounts) {
-    Row(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .height(64.dp)
-            .posterChrome(16.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
+private fun LibraryOverviewStrip(
+    counts: LibraryCounts?,
+    showCounts: Boolean,
+    jumps: List<LibraryPageBlock>,
+    onRoute: (LibraryRoute) -> Unit,
+) {
+    Column(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        StatFact(counts.movies, stringResource(R.string.tab_movies), Modifier.weight(1f))
-        StatDivider()
-        StatFact(counts.shows, stringResource(R.string.tab_shows), Modifier.weight(1f))
-        StatDivider()
-        StatFact(counts.episodes, "Episodes", Modifier.weight(1f))
-        if (counts.videos > 0) {
-            StatDivider()
-            StatFact(counts.videos, "Videos", Modifier.weight(1f))
+        // Always there: ticking numbers while the totals load, then the real ones.
+        if (showCounts) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+            StatInline(counts?.movies, stringResource(R.string.tab_movies))
+            StatInline(counts?.shows, stringResource(R.string.tab_shows))
+            StatInline(counts?.episodes, "Episodes")
+            if ((counts?.videos ?: 0) > 0) StatInline(counts?.videos, "Videos")
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            jumps.forEach { block ->
+                ShortcutTile(label = block.title, modifier = Modifier.weight(1f), onClick = {
+                    onRoute(
+                        when (block) {
+                            LibraryPageBlock.Favorites -> LibraryRoute.Favorites
+                            LibraryPageBlock.Watchlist -> LibraryRoute.Watchlist
+                            else -> LibraryRoute.Genres
+                        },
+                    )
+                }) {
+                    Icon(blockIcon(block), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            // Downloaded is always offered on Android (not a LibraryPageBlock).
+            ShortcutTile(
+                label = stringResource(R.string.downloads_title),
+                modifier = Modifier.weight(1f),
+                onClick = { onRoute(LibraryRoute.Downloaded) },
+            ) {
+                Icon(Icons.Filled.ArrowCircleDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun StatFact(value: Int, label: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(formatCount(value), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, maxLines = 1)
-        Text(label, color = Color.White.copy(alpha = 0.72f), fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
+private fun StatInline(value: Int?, label: String) {
+    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(value) {
+        if (value != null) {
+            shown.animateTo(value.toFloat(), androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
+    // Unknown total: tick through random numbers until it arrives.
+    var tick by remember { androidx.compose.runtime.mutableIntStateOf(1234) }
+    LaunchedEffect(value == null) {
+        while (value == null) {
+            tick = kotlin.random.Random.nextInt(100, 99_999)
+            delay(70)
+        }
+    }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            formatCount(if (value == null) tick else Math.round(shown.value)),
+            color = ZelefinCyan,
+            fontFamily = ZelefinFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            maxLines = 1,
+        )
+        Text(label, color = Color.White.copy(alpha = 0.6f), fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
     }
 }
 
+/** A square glass tile: icon over a short label. Tiles in a row share its width equally. */
 @Composable
-private fun StatDivider() {
-    Box(Modifier.width(1.dp).height(28.dp).background(Color.White.copy(alpha = 0.16f)))
+private fun ShortcutTile(
+    label: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    val shape = ZelefinPosterShape
+    Column(
+        modifier
+            .height(76.dp)
+            .clip(shape)
+            .zelefinLiquidGlassBackground(shape, fallback = MaterialTheme.colorScheme.surfaceContainerHigh, rimOnFallback = true)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { icon() }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label,
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
 }
 
 @Composable
@@ -512,16 +578,17 @@ private fun RoomBand(
     covers: List<MediaItem>,
     caption: String?,
     session: SavedSession?,
+    showsPicture: Boolean = true,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val showsArtwork = room.kind != LibraryKind.LiveTV
+    val showsArtwork = showsPicture && room.kind != LibraryKind.LiveTV
     val label = caption ?: room.kind.takeIf { it != LibraryKind.Other }?.browseLabel?.takeIf { !it.equals(room.name, ignoreCase = true) }
     Box(
         modifier
             .fillMaxWidth()
             .height(168.dp)
-            .posterChrome(18.dp)
+            .posterChrome(ZelefinPosterCorner)
             .clickable(onClick = onClick),
     ) {
         val lead = covers.firstOrNull()
@@ -641,8 +708,8 @@ private fun PosterFan(kind: LibraryKind, art: List<MediaItem>, session: SavedSes
                     .offset(x = step * index)
                     .zIndex(index.toFloat())
                     .size(width = poster, height = 114.dp)
-                    .shadow(8.dp, RoundedCornerShape(8.dp))
-                    .posterChrome(8.dp),
+                    .shadow(8.dp, ZelefinThumbShape)
+                    .posterChrome(ZelefinThumbCorner),
             ) {
                 CachedArtwork(
                     urls = artworkCandidates(item, session, landscape = false),
@@ -652,30 +719,6 @@ private fun PosterFan(kind: LibraryKind, art: List<MediaItem>, session: SavedSes
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun JumpTile(block: LibraryPageBlock, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier
-            .height(88.dp)
-            .posterChrome(14.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(blockIcon(block), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(
-            block.title,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
     }
 }
 
@@ -747,7 +790,7 @@ private fun GenresPage(
     onBack: () -> Unit,
     onGenre: (LibraryGenre) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Column(Modifier.fillMaxSize().then(if (PageBackdropPreferences.enabled) Modifier else Modifier.background(MaterialTheme.colorScheme.surface))) {
         TopAppBar(
             title = { Text(stringResource(R.string.library_genres)) },
             navigationIcon = {
@@ -756,7 +799,7 @@ private fun GenresPage(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = if (PageBackdropPreferences.enabled) Color.Transparent else MaterialTheme.colorScheme.surface,
                 titleContentColor = MaterialTheme.colorScheme.onSurface,
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             ),
@@ -810,7 +853,7 @@ internal object GenreOrder {
 }
 
 @Composable
-internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = 12.dp, onClick: () -> Unit) {
+internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = ZelefinPosterCorner, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().aspectRatio(aspect).tvFocusScale(),
@@ -820,9 +863,9 @@ internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = 12.d
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val accent = ZelefinCyan
-            val colors = remember(accent) { genreCardColors(accent) }
-            GenreCardBackdrop(Modifier.matchParentSize())
-            GenreMonogram(title, colors.glow, cardWidth = maxWidth, cardHeight = maxHeight)
+            val colors = remember(accent, title) { genreCardColors(accent, title) }
+            GenreCardBackdrop(title, Modifier.matchParentSize())
+            GenreMonogram(title, MaterialTheme.colorScheme.onSurface, cardWidth = maxWidth, cardHeight = maxHeight)
             val cardWidth = maxWidth
             Column(
                 Modifier.align(Alignment.BottomStart).padding(cardWidth * 0.08f),
@@ -859,7 +902,8 @@ private fun BoxScope.GenreMonogram(title: String, glow: Color, cardWidth: Dp, ca
     Text(
         initial.uppercase(),
         style = TextStyle(
-            brush = Brush.verticalGradient(listOf(glow.copy(alpha = 0.75f), glow.copy(alpha = 0.05f))),
+            // Light tone, not the card's own glow colour, which vanished into the background.
+            brush = Brush.verticalGradient(listOf(glow.copy(alpha = 0.42f), glow.copy(alpha = 0.06f))),
             fontFamily = ZelefinFont,
             fontWeight = FontWeight.Black,
             fontSize = (cardHeight.value * 0.72f).sp,
@@ -874,52 +918,114 @@ private fun BoxScope.GenreMonogram(title: String, glow: Color, cardWidth: Dp, ca
     )
 }
 
-/** Genre art in the accent hue: a deep slate ground and a lighter glow, like iOS `ZelefinSurfaces`. */
-internal data class GenreCardColors(val base: Color, val glow: Color)
+/**
+ * One genre's three colours and gradient style: a stable variant of the accent, like iOS
+ * `ZelefinSurfaces.genrePalette(for:)`. [centerX]/[centerY] are fractions of the card for the radial glow.
+ */
+internal data class GenreCardColors(
+    val base: Color,
+    val mid: Color,
+    val glow: Color,
+    val linear: Boolean,
+    val linearAngle: Float,
+    val centerX: Float,
+    val centerY: Float,
+)
 
-internal fun genreCardColors(accent: Color): GenreCardColors {
+private val GenreHueOffsets = doubleArrayOf(-5.0, -4.0, -3.0, -1.0, 1.0, 3.0, 4.0, 5.0)
+private val GenreRadialCenters = arrayOf(0.25f to 0.75f, 0.75f to 0.25f, 0.2f to 0.2f, 0.8f to 0.8f)
+
+/** Seeded from the name (FNV-1a, same as iOS), so a genre looks the same every launch and on both apps. */
+internal fun genreCardColors(accent: Color, name: String): GenreCardColors {
+    var hash = 0xcbf29ce484222325uL
+    for (byte in name.lowercase().encodeToByteArray()) {
+        hash = (hash xor byte.toUByte().toULong()) * 0x100000001b3uL
+    }
+    val shift = Math.toRadians(GenreHueOffsets[(hash and 7uL).toInt()])
+    val spread = Math.toRadians(3.0 + ((hash shr 3) and 3uL).toInt() * 1.0)
+
     val lab = DoubleArray(3).also { ColorUtils.colorToLAB(accent.toArgb(), it) }
     val angle = atan2(lab[2], lab[1])
     val accentChroma = hypot(lab[1], lab[2])
-    fun tone(lightness: Double, chroma: Double) =
-        Color(ColorUtils.LABToColor(lightness, chroma * cos(angle), chroma * sin(angle)))
-    // A near-grey accent keeps the art grey instead of inventing a hue.
-    return GenreCardColors(base = tone(8.0, min(22.0, accentChroma)), glow = tone(59.0, min(68.0, accentChroma)))
+    fun tone(lightness: Double, chroma: Double, hue: Double) =
+        Color(ColorUtils.LABToColor(lightness, chroma * cos(angle + hue), chroma * sin(angle + hue)))
+    // Keep greys grey; otherwise push chroma so genre cards aren't washed out.
+    val baseChroma = if (accentChroma < 8.0) accentChroma else min(42.0, max(accentChroma * 0.55, 28.0))
+    val glowChroma = if (accentChroma < 8.0) accentChroma else min(92.0, max(accentChroma, 72.0))
+    val midChroma = (baseChroma + glowChroma) / 2
+    val kind = ((hash shr 5) and 3uL).toInt()
+    val center = GenreRadialCenters[((hash shr 10) and 3uL).toInt()]
+    return GenreCardColors(
+        base = tone(8.0, baseChroma, shift),
+        mid = tone(30.0 + ((hash shr 12) and 3uL).toInt() * 2.0, midChroma, shift + spread),
+        glow = tone(59.0, glowChroma, shift - spread),
+        linear = kind == 1 || kind == 3,
+        linearAngle = ((hash shr 7) and 7uL).toInt() * 45f,
+        centerX = center.first,
+        centerY = center.second,
+    )
 }
 
 /**
- * Dot grid under an off-centre elliptical glow, in the accent hue. Same layers as the CSS
- * `radial-gradient(#ffffff33 1px, transparent 1px)` at 16px, then
+ * Dot grid under a three-colour gradient in the accent hue: linear or off-centre elliptical radial,
+ * chosen per genre. The radial version is the original CSS
  * `radial-gradient(150% 80% at 25% 75%, glow/0.5 35%, base 100%)` over a `base` fill.
  */
 @Composable
-internal fun Modifier.accentBackdrop(): Modifier {
+internal fun Modifier.accentBackdrop(name: String): Modifier {
     val accent = ZelefinCyan
-    val colors = remember(accent) { genreCardColors(accent) }
+    val colors = remember(accent, name) { genreCardColors(accent, name) }
     return drawBehind { drawAccentBackdrop(colors) }
 }
 
 @Composable
-internal fun GenreCardBackdrop(modifier: Modifier = Modifier) {
-    Box(modifier.accentBackdrop())
+internal fun GenreCardBackdrop(name: String, modifier: Modifier = Modifier) {
+    Box(modifier.accentBackdrop(name))
 }
 
-/** A touch above the CSS 0.5 so the accent reads through on small cards; matches iOS. */
-private const val GLOW_OPACITY = 0.6f
+/** Strong enough that the accent glow reads on small genre cards; matches iOS. */
+private const val GLOW_OPACITY = 0.78f
+
+/**
+ * Fine film grain: a small tile of black and white specks at low alpha, repeated over the gradient so it
+ * reads as a subtle texture rather than a pattern. Generated once from a fixed seed, like iOS `GenreGrain`.
+ */
+private val GrainBrush: ShaderBrush by lazy {
+    val side = 128
+    val pixels = IntArray(side * side)
+    var state = 0x9E3779B97F4A7C15uL
+    for (i in pixels.indices) {
+        state = state xor (state shl 13)
+        state = state xor (state shr 7)
+        state = state xor (state shl 17)
+        val alpha = ((state and 0xFFuL).toInt() * 0.16f).toInt()
+        val tone = if ((state shr 8) and 1uL == 0uL) 255 else 0
+        pixels[i] = (alpha shl 24) or (tone shl 16) or (tone shl 8) or tone
+    }
+    val bitmap = android.graphics.Bitmap.createBitmap(pixels, side, side, android.graphics.Bitmap.Config.ARGB_8888)
+    ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
 
 private fun DrawScope.drawAccentBackdrop(colors: GenreCardColors) {
     drawRect(colors.base)
-    val spacing = 16.dp.toPx()
-    val dot = Color.White.copy(alpha = 0.2f)
-    val radius = 1.dp.toPx()
-    var y = spacing / 2
-    while (y < size.height) {
-        var x = spacing / 2
-        while (x < size.width) {
-            drawCircle(dot, radius, Offset(x, y))
-            x += spacing
-        }
-        y += spacing
+    if (colors.linear) {
+        // Glow at the start of the direction, through the mid colour, down to the base.
+        val radians = Math.toRadians(colors.linearAngle.toDouble())
+        val dx = cos(radians).toFloat()
+        val dy = sin(radians).toFloat()
+        val half = (kotlin.math.abs(dx) * size.width + kotlin.math.abs(dy) * size.height) / 2f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawRect(
+            brush = Brush.linearGradient(
+                0f to colors.glow.copy(alpha = GLOW_OPACITY),
+                0.5f to colors.mid,
+                1f to colors.base,
+                start = Offset(center.x - dx * half, center.y - dy * half),
+                end = Offset(center.x + dx * half, center.y + dy * half),
+            ),
+        )
+        drawRect(GrainBrush)
+        return
     }
     val radiusX = size.width * 1.5f
     val radiusY = size.height * 0.8f
@@ -930,14 +1036,16 @@ private fun DrawScope.drawAccentBackdrop(colors: GenreCardColors) {
         drawRect(
             brush = Brush.radialGradient(
                 0f to colors.glow.copy(alpha = GLOW_OPACITY),
-                0.35f to colors.glow.copy(alpha = GLOW_OPACITY),
+                0.2f to colors.glow.copy(alpha = GLOW_OPACITY),
+                0.6f to colors.mid,
                 1f to colors.base,
-                center = Offset(size.width * 0.25f, size.height * 0.75f / squash),
+                center = Offset(size.width * colors.centerX, size.height * colors.centerY / squash),
                 radius = radiusX,
             ),
             size = Size(size.width, size.height / squash),
         )
     }
+    drawRect(GrainBrush)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -949,13 +1057,18 @@ private fun ArrangeSheet(
     onReset: () -> Unit,
     onDone: () -> Unit,
 ) {
-    var order by remember(rooms.map { it.id }) { mutableStateOf(rooms) }
+    val statsToken = LibraryLayout.STATS_TOKEN
+    val byId = remember(rooms) { rooms.associateBy { it.id } }
+    // Room ids plus the Stats token, which sits first (above the cards) or last (below them).
+    var order by remember(rooms.map { it.id }, layout.statsAbove) {
+        mutableStateOf(if (layout.statsAbove) listOf(statsToken) + rooms.map { it.id } else rooms.map { it.id } + statsToken)
+    }
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val stride = with(LocalDensity.current) { RoomStride.toPx() }
     fun target(from: Int): Int = (from + (dragY / stride).roundToInt()).coerceIn(0, max(order.size - 1, 0))
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Column(Modifier.fillMaxSize().then(if (PageBackdropPreferences.enabled) Modifier else Modifier.background(MaterialTheme.colorScheme.surface))) {
         TopAppBar(
             title = { Text(stringResource(R.string.library_arrange_title)) },
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -965,7 +1078,7 @@ private fun ArrangeSheet(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = if (PageBackdropPreferences.enabled) Color.Transparent else MaterialTheme.colorScheme.surface,
                 titleContentColor = MaterialTheme.colorScheme.onSurface,
                 actionIconContentColor = MaterialTheme.colorScheme.primary,
             ),
@@ -982,10 +1095,12 @@ private fun ArrangeSheet(
                 fontSize = 15.sp,
             )
             Spacer(Modifier.height(28.dp))
-            val from = order.indexOfFirst { it.id == dragging }
-            order.forEachIndexed { index, room -> key(room.id) {
-                val shown = room.id !in layout.resolvedHidden(rooms)
-                val isDragging = room.id == dragging
+            val from = order.indexOfFirst { it == dragging }
+            order.forEachIndexed { index, rowId -> key(rowId) {
+                val isStats = rowId == statsToken
+                val rowName = if (isStats) "Stats" else byId[rowId]?.name.orEmpty()
+                val shown = if (isStats) !layout.statsHidden else rowId !in layout.resolvedHidden(rooms)
+                val isDragging = rowId == dragging
                 val neighbor = when {
                     from < 0 || isDragging -> 0f
                     from < target(from) && index in (from + 1)..target(from) -> -stride
@@ -993,10 +1108,10 @@ private fun ArrangeSheet(
                     else -> 0f
                 }
                 val animated by animateFloatAsState(neighbor, tween(220), label = "roomShift")
-                val dragModifier = Modifier.pointerInput(room.id) {
+                val dragModifier = Modifier.pointerInput(rowId) {
                     detectDragGestures(
                         onDragStart = {
-                            dragging = room.id
+                            dragging = rowId
                             dragY = 0f
                         },
                         onDrag = { change, amount ->
@@ -1004,13 +1119,19 @@ private fun ArrangeSheet(
                             dragY += amount.y
                         },
                         onDragEnd = {
-                            val start = order.indexOfFirst { it.id == room.id }
+                            val start = order.indexOf(rowId)
                             if (start >= 0) {
                                 val end = target(start)
                                 if (end != start) {
                                     val next = order.toMutableList().apply { add(end, removeAt(start)) }
+                                    // Stats only has two places: first, above the cards, or last, below them.
+                                    val at = next.indexOf(statsToken)
+                                    if (at != 0 && at != next.lastIndex) {
+                                        next.removeAt(at)
+                                        if (at * 2 < next.size) next.add(0, statsToken) else next.add(statsToken)
+                                    }
                                     order = next
-                                    onLayout(layout.copy(order = next.map { it.id }))
+                                    onLayout(layout.copy(order = next.filter { it != statsToken }, statsAbove = next.first() == statsToken))
                                 }
                             }
                             dragging = null
@@ -1034,7 +1155,7 @@ private fun ArrangeSheet(
                         }
                         .fillMaxWidth()
                         .heightIn(min = 74.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ZelefinPosterShape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (shown) {
                             MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1049,21 +1170,40 @@ private fun ArrangeSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                     Box(Modifier.size(44.dp).then(dragModifier), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.DragHandle, contentDescription = "Reorder ${room.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.DragHandle, contentDescription = "Reorder $rowName", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().then(dragModifier), verticalArrangement = Arrangement.Center) {
-                        Text(room.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, maxLines = 1)
+                        Text(rowName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, maxLines = 1)
                         if (!shown) Text(stringResource(R.string.library_hidden), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                     }
                     EyeButton(shown) {
-                        val hidden = layout.resolvedHidden(rooms).toMutableSet()
-                        if (shown) hidden += room.id else hidden -= room.id
-                        onLayout(layout.copy(hidden = hidden, usesDefaultHidden = false))
+                        if (isStats) {
+                            onLayout(layout.copy(statsHidden = shown))
+                        } else {
+                            val hidden = layout.resolvedHidden(rooms).toMutableSet()
+                            if (shown) hidden += rowId else hidden -= rowId
+                            onLayout(layout.copy(hidden = hidden, usesDefaultHidden = false))
+                        }
                     }
                     }
                 }
             } }
             Spacer(Modifier.height(18.dp))
+            Card(
+                modifier = Modifier.padding(bottom = 10.dp).fillMaxWidth().heightIn(min = 64.dp),
+                shape = ZelefinPosterShape,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Picture on Library Cards", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = layout.cardPicture, onCheckedChange = { onLayout(layout.copy(cardPicture = it)) })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.library_also_on), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.library_also_on_body), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
@@ -1072,7 +1212,7 @@ private fun ArrangeSheet(
                 val shown = block !in layout.hiddenBlocks
                 Card(
                     modifier = Modifier.padding(bottom = 10.dp).fillMaxWidth().heightIn(min = 64.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ZelefinPosterShape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (shown) {
                             MaterialTheme.colorScheme.surfaceContainerHigh

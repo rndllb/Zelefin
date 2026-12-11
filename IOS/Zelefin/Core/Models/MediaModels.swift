@@ -1212,6 +1212,13 @@ struct LibrarySearchHit: Identifiable, Hashable, Sendable {
     let year: Int?
     let imageTag: String?
     let imageURL: URL?
+    /// For a person: whether they matched as a director or an actor. Nil elsewhere.
+    var personRole: PersonRole?
+
+    enum PersonRole: Hashable, Sendable {
+        case director
+        case actor
+    }
 
     init(
         id: String,
@@ -1220,8 +1227,10 @@ struct LibrarySearchHit: Identifiable, Hashable, Sendable {
         subtitle: String?,
         year: Int?,
         imageTag: String?,
-        imageURL: URL? = nil
+        imageURL: URL? = nil,
+        personRole: PersonRole? = nil
     ) {
+        self.personRole = personRole
         self.id = id
         self.name = name
         self.kind = kind

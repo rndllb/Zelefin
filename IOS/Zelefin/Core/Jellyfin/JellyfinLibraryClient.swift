@@ -111,6 +111,41 @@ class JellyfinLibraryClient: @unchecked Sendable {
         await ignoringErrors { try await nextUpItems() } ?? []
     }
 
+    /// Nil when a page failed or the load was cancelled, so a hiccup is never mistaken for "no history".
+    func watchHistory() async -> [WatchRecord]? {
+        var records: [WatchRecord] = []
+        var start = 0
+        let page = 500
+        // 20,000 plays is years of heavy watching; the cap only stops a runaway server answer.
+        while start < 20_000 {
+            guard let result = try? await client.send(
+                Paths.getItems(
+                    parameters: .init(
+                        userID: userID,
+                        startIndex: start,
+                        limit: page,
+                        isRecursive: true,
+                        sortOrder: [.descending],
+                        fields: [.genres, .people],
+                        includeItemTypes: [.movie, .episode],
+                        filters: [.isPlayed],
+                        mediaTypes: [.video],
+                        sortBy: [.datePlayed],
+                        isPlayed: true,
+                        enableUserData: true,
+                        enableTotalRecordCount: false,
+                        enableImages: false
+                    )
+                )
+            ).value else { return nil }
+            let items = result.items ?? []
+            records += items.compactMap { WatchRecord(dto: $0) }
+            if items.count < page { break }
+            start += page
+        }
+        return records
+    }
+
     func recentlyWatchedIgnoringErrors() async -> [MediaItem] {
         await ignoringErrors { try await recentlyWatchedItems() } ?? []
     }
@@ -1975,29 +2010,75 @@ class JellyfinLibraryClient: @unchecked Sendable {
     func searchLibrary(_ term: String) async throws -> [LibrarySearchHit] {
         let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        // One query per kind, so a flood of episodes can't push every movie out of the results.
+        async let movies = searchHints(trimmed, types: [.movie], limit: 12)
+        async let series = searchHints(trimmed, types: [.series], limit: 12)
+        async let episodes = searchHints(trimmed, types: [.episode], limit: 12)
+        async let others = searchHints(trimmed, types: [.boxSet, .tvChannel], limit: 8)
+        async let genresAndStudios = searchHints(trimmed, types: [.genre, .studio], limit: 8, genres: true, studios: true)
+        async let directors = searchPeople(trimmed, type: "Director", role: .director)
+        async let actors = searchPeople(trimmed, type: "Actor", role: .actor)
+        let found = try await movies + series + episodes + others
+            + ((try? await directors) ?? []) + ((try? await actors) ?? [])
+            + ((try? await genresAndStudios) ?? [])
+        // A person can be a director and an actor, so only repeat titles and tags are dropped.
+        var seen = Set<String>()
+        return found.filter { hit in
+            let key = "\(hit.id)|\(String(describing: hit.personRole))"
+            return seen.insert(key).inserted
+        }
+    }
+
+    private func searchHints(
+        _ term: String,
+        types: [BaseItemKind],
+        limit: Int,
+        genres: Bool = false,
+        studios: Bool = false
+    ) async throws -> [LibrarySearchHit] {
         let data = try await client.data(
             for: Paths.getSearchHints(
                 parameters: .init(
-                    limit: 24,
+                    limit: limit,
                     userID: userID,
-                    searchTerm: trimmed,
-                    includeItemTypes: [
-                        .movie, .series, .episode, .boxSet, .person, .genre, .studio,
-                        .tvChannel
-                    ],
-                    isIncludePeople: true,
-                    isIncludeMedia: true,
-                    isIncludeGenres: true,
-                    isIncludeStudios: true,
+                    searchTerm: term,
+                    includeItemTypes: types,
+                    isIncludePeople: false,
+                    isIncludeMedia: !(genres || studios),
+                    isIncludeGenres: genres,
+                    isIncludeStudios: studios,
                     isIncludeArtists: false
                 )
             )
         ).value
         let result = try ItemMapper.decodeSearchHints(data)
-        var seen = Set<String>()
-        return (result.searchHints ?? []).compactMap { hint in
-            guard let hit = ItemMapper.searchHit(from: hint), seen.insert(hit.id).inserted else { return nil }
-            return hit
+        return (result.searchHints ?? []).compactMap(ItemMapper.searchHit(from:))
+    }
+
+    private func searchPeople(_ term: String, type: String, role: LibrarySearchHit.PersonRole) async throws -> [LibrarySearchHit] {
+        let result = try await client.send(
+            Paths.getPersons(
+                parameters: .init(
+                    limit: 10,
+                    searchTerm: term,
+                    enableImageTypes: [.primary],
+                    personTypes: [type],
+                    userID: userID,
+                    enableImages: true
+                )
+            )
+        ).value
+        return (result.items ?? []).compactMap { dto in
+            guard let id = dto.id, let name = dto.name, !name.isEmpty else { return nil }
+            return LibrarySearchHit(
+                id: id,
+                name: name,
+                kind: .person,
+                subtitle: role == .director ? "Director" : "Actor",
+                year: nil,
+                imageTag: dto.imageTags?["Primary"],
+                personRole: role
+            )
         }
     }
 

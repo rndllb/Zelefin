@@ -31,6 +31,14 @@ struct MainTabView: View {
         _dockSelection = State(initialValue: .tab(AppTab.startTab(from: raw)))
     }
 
+    #if os(tvOS)
+    /// Only Home has a hero that runs behind the floating top dock. Every other page starts below the dock, and
+    /// its backdrop picture is let up behind it (see `zelefinTopBleed`), so the dock never sits on a black band.
+    private var tvTopOverlayPages: Set<DockSelection> {
+        [.tab(.home)]
+    }
+    #endif
+
     var body: some View {
         let _ = appLanguage
         #if targetEnvironment(macCatalyst)
@@ -55,7 +63,11 @@ struct MainTabView: View {
             ),
             // Every dock page owns its own margins so a pushed hero can meet the dock
             // the same way Home's featured banner does.
-            fullBleedPages: Set(tvDockEntries.map(\.id))
+            fullBleedPages: Set(tvDockEntries.map(\.id)),
+            // Search and Discover keep their chrome below the top dock.
+            topOverlayPages: tvTopOverlayPages,
+            // Only Library and Search start below the dock; every other page runs behind it.
+            topStackedPages: [.tab(.library), .search]
         ) { selection in
             tvPage(selection)
         }
@@ -293,11 +305,11 @@ struct MainTabView: View {
             .frame(height: 30)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    PosterMetrics.tagShape
                         .fill(Color.primary.opacity(0.1))
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(PosterMetrics.tagShape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

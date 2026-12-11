@@ -137,6 +137,35 @@ final class EmbyLibraryClient: @unchecked Sendable {
         } ?? []
     }
 
+    func watchHistory() async -> [WatchRecord]? {
+        var records: [WatchRecord] = []
+        var start = 0
+        let page = 500
+        while start < 20_000 {
+            guard let items = try? await dtos(
+                "/Users/\(userID)/Items",
+                query: [
+                    ("StartIndex", String(start)),
+                    ("Limit", String(page)),
+                    ("Recursive", "true"),
+                    ("SortBy", "DatePlayed"),
+                    ("SortOrder", "Descending"),
+                    ("Fields", "Genres,People"),
+                    ("IncludeItemTypes", "Movie,Episode"),
+                    ("Filters", "IsPlayed"),
+                    ("MediaTypes", "Video"),
+                    ("IsPlayed", "true"),
+                    ("EnableUserData", "true"),
+                    ("EnableImages", "false")
+                ]
+            ) else { return nil }
+            records += items.compactMap { WatchRecord(dto: $0) }
+            if items.count < page { break }
+            start += page
+        }
+        return records
+    }
+
     func recentlyWatchedIgnoringErrors() async -> [MediaItem] {
         await ignoringErrors {
             let items = try await self.userItems([
@@ -907,26 +936,41 @@ final class EmbyLibraryClient: @unchecked Sendable {
             ("EnableUserData", "false"),
             ("EnableImageTypes", "Primary")
         ]
-        async let titles = dtos(
-            "/Users/\(userID)/Items",
-            query: shared + [("Limit", "24"), ("Fields", "ProductionYear"), ("IncludeItemTypes", "Movie,Series,Episode,BoxSet")]
-        )
-        async let people = dtos("/Persons", query: shared + [("Limit", "8")])
+        func titles(_ types: String, limit: Int) async -> [BaseItemDto] {
+            (try? await dtos("/Users/\(userID)/Items", query: shared + [("Limit", "\(limit)"), ("Fields", "ProductionYear"), ("IncludeItemTypes", types)])) ?? []
+        }
+        async let movies = titles("Movie", limit: 12)
+        async let series = titles("Series", limit: 12)
+        async let episodes = titles("Episode", limit: 12)
+        async let boxSets = titles("BoxSet", limit: 8)
+        async let directors = dtos("/Persons", query: shared + [("Limit", "10"), ("PersonTypes", "Director")])
+        async let actors = dtos("/Persons", query: shared + [("Limit", "10"), ("PersonTypes", "Actor")])
         async let genres = dtos("/Genres", query: shared + [("Limit", "6"), ("IncludeItemTypes", "Movie,Series")])
         async let studios = dtos("/Studios", query: shared + [("Limit", "4"), ("IncludeItemTypes", "Movie,Series")])
-        let found = try await titles + ((try? await people) ?? []) + ((try? await genres) ?? []) + ((try? await studios) ?? [])
+        func hits(_ dtos: [BaseItemDto], role: LibrarySearchHit.PersonRole? = nil) -> [LibrarySearchHit] {
+            dtos.compactMap { dto in
+                let hint = SearchHint(
+                    id: dto.id,
+                    name: dto.name,
+                    primaryImageTag: dto.imageTags?["Primary"],
+                    productionYear: dto.productionYear,
+                    series: dto.seriesName,
+                    type: dto.type
+                )
+                guard var hit = ItemMapper.searchHit(from: hint) else { return nil }
+                if let role, hit.kind == .person {
+                    hit.personRole = role
+                }
+                return hit
+            }
+        }
+        let found = await hits(movies) + hits(series) + hits(episodes) + hits(boxSets)
+            + hits((try? await directors) ?? [], role: .director)
+            + hits((try? await actors) ?? [], role: .actor)
+            + hits((try? await genres) ?? []) + hits((try? await studios) ?? [])
         var seen = Set<String>()
-        return found.compactMap { dto in
-            let hint = SearchHint(
-                id: dto.id,
-                name: dto.name,
-                primaryImageTag: dto.imageTags?["Primary"],
-                productionYear: dto.productionYear,
-                series: dto.seriesName,
-                type: dto.type
-            )
-            guard let hit = ItemMapper.searchHit(from: hint), seen.insert(hit.id).inserted else { return nil }
-            return hit
+        return found.filter { hit in
+            seen.insert("\(hit.id)|\(String(describing: hit.personRole))").inserted
         }
     }
 

@@ -7,7 +7,13 @@ enum DeviceIdentity {
     static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
     static var versionAndBuild: String { "\(version) (\(build))" }
     static var clientFamily: String {
+        #if os(tvOS)
+        "tv"
+        #elseif targetEnvironment(macCatalyst)
+        "desktop"
+        #else
         hardwareIdentifier.hasPrefix("iPad") ? "tablet" : "mobile"
+        #endif
     }
 
     /// Marketing name Jellyfin shows in Sessions, such as "iPhone 17 Pro".
@@ -16,6 +22,17 @@ enum DeviceIdentity {
     }
 
     static var hardwareIdentifier: String {
+        #if targetEnvironment(macCatalyst)
+        // A Mac reports its model (MacBookPro18,3), not the iPad-style machine string.
+        var size = 0
+        sysctlbyname("hw.model", nil, &size, nil, 0)
+        if size > 0 {
+            var model = [CChar](repeating: 0, count: size)
+            sysctlbyname("hw.model", &model, &size, nil, 0)
+            let value = String(cString: model)
+            if !value.isEmpty { return value }
+        }
+        #endif
         if let simulator = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !simulator.isEmpty
@@ -33,9 +50,11 @@ enum DeviceIdentity {
 
     static func marketingName(for identifier: String) -> String {
         let key = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let name = names[key] {
+        if let name = names[key] ?? appleTVNames[key] {
             return name
         }
+        if key.hasPrefix("AppleTV") { return "Apple TV" }
+        if let mac = macName(for: key) { return mac }
         if key.hasPrefix("iPad") { return "iPad" }
         if key.hasPrefix("iPhone") { return "iPhone" }
         if key.hasPrefix("iPod") { return "iPod touch" }
@@ -54,8 +73,35 @@ enum DeviceIdentity {
     }
 
     private static var familyFallback: String {
+        #if os(tvOS)
+        return "Apple TV"
+        #elseif targetEnvironment(macCatalyst)
+        return "Mac"
+        #else
         if ProcessInfo.processInfo.isiOSAppOnMac { return "Mac" }
         return "iPhone"
+        #endif
+    }
+
+    private static let appleTVNames: [String: String] = [
+        "AppleTV5,3": "Apple TV HD",
+        "AppleTV6,2": "Apple TV 4K (1st generation)",
+        "AppleTV11,1": "Apple TV 4K (2nd generation)",
+        "AppleTV14,1": "Apple TV 4K (3rd generation)"
+    ]
+
+    /// A Mac's family from its model identifier. Apple's newer "Mac15,3" style ids carry no family, so those
+    /// read as plain "Mac".
+    private static func macName(for identifier: String) -> String? {
+        let families: [(String, String)] = [
+            ("MacBookPro", "MacBook Pro"), ("MacBookAir", "MacBook Air"), ("MacBook", "MacBook"),
+            ("Macmini", "Mac mini"), ("iMacPro", "iMac Pro"), ("iMac", "iMac"), ("MacPro", "Mac Pro"),
+            ("Mac", "Mac")
+        ]
+        for (prefix, name) in families where identifier.hasPrefix(prefix) {
+            return name
+        }
+        return nil
     }
 
     private static let names: [String: String] = [

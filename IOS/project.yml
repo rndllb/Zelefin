@@ -184,10 +184,11 @@ schemes:
       targets:
         Zelefin: all
         ZelefinTests: [test]
-    run:
       # Simulator CodeSign leaves an empty entitlements blob; re-sign with get-task-allow
-      # after the build so Xcode's LLDB can attach on Apple TV / iOS Simulator.
-      preActions:
+      # so Xcode's LLDB can attach on Apple TV / iOS Simulator. This must run AFTER the build:
+      # as a Run pre-action it ran before it and re-signed the previous binary, so the first
+      # run after any code change failed with "Could not attach to pid" and the second worked.
+      postActions:
         - script: sh "${SRCROOT}/scripts/inject-simulator-get-task-allow.sh"
           settingsTarget: Zelefin
     test:

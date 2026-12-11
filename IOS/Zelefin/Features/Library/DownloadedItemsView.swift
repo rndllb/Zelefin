@@ -81,7 +81,7 @@ struct DownloadedItemsView: View {
                 }
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .navigationTitle(AppLanguage.string("library.downloaded", default: "Downloaded"))
         .navigationBarTitleDisplayMode(.inline)
         .downloadRemovalConfirmation($removalPrompt) {

@@ -6,8 +6,13 @@ struct CatalogFilterSortButtons: View {
     var sortTitle: String
     var onSort: () -> Void
     var onFilter: () -> Void
+    /// Apple TV: a smaller pill that fits in the dock's row.
+    var compact = false
 
     var body: some View {
+        #if os(tvOS)
+        TVFilterSortBar(filterCount: filterCount, sortTitle: sortTitle, onSort: onSort, onFilter: onFilter, compact: compact)
+        #else
         ZelefinGlassPillCluster {
             ZelefinPillIconSegment(
                 systemImage: "arrow.up.arrow.down",
@@ -24,6 +29,7 @@ struct CatalogFilterSortButtons: View {
                 action: onFilter
             )
         }
+        #endif
     }
 }
 
@@ -32,6 +38,15 @@ struct CatalogFilterButton: View {
     var onFilter: () -> Void
 
     var body: some View {
+        #if os(tvOS)
+        TVCatalogPill(
+            title: AppLanguage.string("settings.filters", default: "Filters"),
+            systemImage: "line.3.horizontal.decrease",
+            badge: filterCount,
+            isActive: filterCount > 0,
+            action: onFilter
+        )
+        #else
         ZelefinGlassPillCluster {
             ZelefinPillIconSegment(
                 systemImage: "line.3.horizontal.decrease",
@@ -41,6 +56,7 @@ struct CatalogFilterButton: View {
                 action: onFilter
             )
         }
+        #endif
     }
 }
 
@@ -211,6 +227,22 @@ extension View {
         showFilters: Binding<Bool>,
         showSort: Binding<Bool>
     ) -> some View {
+        #if os(tvOS)
+        // A tvOS sheet is a narrow floating card that draws the toolbar over the list; these use the whole screen.
+        // One panel for both: the page has a single Sort & Filter button.
+        self
+            .fullScreenCover(isPresented: Binding(
+                get: { showFilters.wrappedValue || showSort.wrappedValue },
+                set: { open in
+                    if !open {
+                        showFilters.wrappedValue = false
+                        showSort.wrappedValue = false
+                    }
+                }
+            )) {
+                TVSortFilterPanel(query: query, options: options)
+            }
+        #else
         self
             .sheet(isPresented: showFilters) {
                 CatalogFilterSheet(query: query, options: options)
@@ -218,6 +250,7 @@ extension View {
             .sheet(isPresented: showSort) {
                 CatalogSortSheet(query: query)
             }
+        #endif
     }
 
     func catalogFilterSortToolbar(
@@ -253,6 +286,12 @@ extension View {
         title: String,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
+        #if os(tvOS)
+        // Apple TV has no usable navigation bar for this: the title and controls sit in the page.
+        safeAreaInset(edge: .top, spacing: 0) {
+            TVPushedCatalogHeader(title: title, trailing: trailing())
+        }
+        #else
         if RootPageChrome.usesOverlayPushedBar {
             zelefinPushedChrome(title: title, trailing: trailing)
         } else {
@@ -273,6 +312,7 @@ extension View {
                     }
                 }
         }
+        #endif
     }
 
     @MainActor
@@ -316,6 +356,17 @@ struct CatalogFilterSheet: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
+        #if os(tvOS)
+        phoneBody
+            .frame(maxWidth: 1200)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.zelefinPage.ignoresSafeArea())
+        #else
+        phoneBody
+        #endif
+    }
+
+    private var phoneBody: some View {
         NavigationStack {
             List {
                 section("Filters", CatalogStatusFilter.allCases, selection: $query.statuses) { $0.title }
@@ -339,15 +390,8 @@ struct CatalogFilterSheet: View {
                 choiceLink("Audio Languages", choices: options.languages, selected: $query.audioLanguages)
                 choiceLink("Subtitle Languages", choices: options.languages, selected: $query.subtitleLanguages)
             }
-            #if os(tvOS)
-            .listStyle(.plain)
-            #else
-            .zelefinInsetGroupedList()
-            .zelefinHiddenScrollBackground()
-            #endif
-            .background(Color.zelefinPage.ignoresSafeArea())
-            .navigationTitle(AppLanguage.string("settings.filters", default: "Filters"))
-            .navigationBarTitleDisplayMode(.inline)
+            // Same grouped sections and checkmark rows as iPhone; on Apple TV the list style is `.grouped`.
+            .catalogListChrome(title: AppLanguage.string("settings.filters", default: "Filters"), systemImage: "line.3.horizontal.decrease.circle.fill")
             #if !os(tvOS)
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
@@ -380,16 +424,7 @@ struct CatalogFilterSheet: View {
                         selection.wrappedValue.insert(value)
                     }
                 } label: {
-                    HStack {
-                        Text(name(value))
-                            .foregroundStyle(.white)
-                        Spacer()
-                        if selection.wrappedValue.contains(value) {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(.white)
-                                .fontWeight(.semibold)
-                        }
-                    }
+                    CatalogCheckRow(title: name(value), isSelected: selection.wrappedValue.contains(value))
                 }
                 .zelefinRowBackground()
             }
@@ -462,35 +497,22 @@ struct CatalogChoiceList: View {
 
     var body: some View {
         List {
-            ForEach(visible) { choice in
-                Button {
-                    if selected.contains(choice.id) {
-                        selected.remove(choice.id)
-                    } else {
-                        selected.insert(choice.id)
-                    }
-                } label: {
-                    HStack {
-                        Text(choice.name)
-                            .foregroundStyle(.white)
-                        Spacer()
+            Section {
+                ForEach(visible) { choice in
+                    Button {
                         if selected.contains(choice.id) {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(.white)
-                                .fontWeight(.semibold)
+                            selected.remove(choice.id)
+                        } else {
+                            selected.insert(choice.id)
                         }
+                    } label: {
+                        CatalogCheckRow(title: choice.name, isSelected: selected.contains(choice.id))
                     }
+                    .zelefinRowBackground()
                 }
-                .zelefinRowBackground()
             }
         }
-        .listStyle(.plain)
-        #if !os(tvOS)
-        .zelefinHiddenScrollBackground()
-        #endif
-        .background(Color.zelefinPage.ignoresSafeArea())
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .catalogListChrome(title: title, systemImage: "line.3.horizontal.decrease.circle.fill")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -511,6 +533,17 @@ struct CatalogSortSheet: View {
     }
 
     var body: some View {
+        #if os(tvOS)
+        phoneBody
+            .frame(maxWidth: 1200)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.zelefinPage.ignoresSafeArea())
+        #else
+        phoneBody
+        #endif
+    }
+
+    private var phoneBody: some View {
         NavigationStack {
             List {
                 Section(AppLanguage.string("ui.sort_by", default: "Sort By")) {
@@ -521,16 +554,7 @@ struct CatalogSortSheet: View {
                                 query.sortAscending = true
                             }
                         } label: {
-                            HStack {
-                                Text(field.title)
-                                    .foregroundStyle(.white)
-                                Spacer()
-                                if query.sort == field {
-                                    Image(systemName: "checkmark")
-                                        .foregroundStyle(.white)
-                                        .fontWeight(.semibold)
-                                }
-                            }
+                            CatalogCheckRow(title: field.title, isSelected: query.sort == field)
                         }
                         .zelefinRowBackground()
                     }
@@ -542,15 +566,8 @@ struct CatalogSortSheet: View {
                     }
                 }
             }
-            #if os(tvOS)
-            .listStyle(.plain)
-            #else
-            .zelefinInsetGroupedList()
-            .zelefinHiddenScrollBackground()
-            #endif
-            .background(Color.zelefinPage.ignoresSafeArea())
-            .navigationTitle(AppLanguage.string("settings.sort", default: "Sort"))
-            .navigationBarTitleDisplayMode(.inline)
+            // Same grouped sections and checkmark rows as iPhone; on Apple TV the list style is `.grouped`.
+            .catalogListChrome(title: AppLanguage.string("settings.sort", default: "Sort"), systemImage: "arrow.up.arrow.down.circle.fill")
             #if !os(tvOS)
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
@@ -568,17 +585,50 @@ struct CatalogSortSheet: View {
         Button {
             query.sortAscending = ascending
         } label: {
-            HStack {
-                Text(title)
-                    .foregroundStyle(.white)
-                Spacer()
-                if query.sortAscending == ascending {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(.white)
-                        .fontWeight(.semibold)
-                }
-            }
+            CatalogCheckRow(title: title, isSelected: query.sortAscending == ascending)
         }
         .zelefinRowBackground()
+    }
+}
+
+
+/// A selectable row: title left, checkmark right. Dark text while focused, because tvOS paints a
+/// light platter behind the focused row and white text would vanish on it.
+struct CatalogCheckRow: View {
+    var title: String
+    var isSelected: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    private var ink: Color { isFocused ? .black : .white }
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(ink)
+            Spacer()
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(isFocused ? ink : AccentPreferences.current)
+                    .fontWeight(.semibold)
+            }
+        }
+    }
+}
+
+
+private extension View {
+    /// The Settings and Arrange look on iPhone, iPad and Mac: the same grouped list, canvas and rows. Apple TV keeps its own.
+    @ViewBuilder
+    func catalogListChrome(title: String, systemImage: String) -> some View {
+        #if os(tvOS)
+        self
+            .zelefinInsetGroupedList()
+            .zelefinHiddenScrollBackground()
+            .background(Color.zelefinPage.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        #else
+        self.zelefinSettingsChrome(title: title, systemImage: systemImage)
+        #endif
     }
 }

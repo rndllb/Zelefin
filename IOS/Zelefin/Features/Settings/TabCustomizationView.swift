@@ -26,6 +26,7 @@ struct TabCustomizationView: View {
     @AppStorage(LibraryLayoutPreferences.pageHiddenKey) private var libraryPageHiddenRaw = ""
     @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
+    @AppStorage(PageBackdropPreferences.enabledKey) private var pageBackdrops = true
     @AppStorage(AppLanguage.storageKey) private var appLanguageRaw = AppLanguage.system.rawValue
 
     @Environment(\.editMode) private var editMode
@@ -68,6 +69,13 @@ struct TabCustomizationView: View {
                 Text(AppLanguage.string("settings.accent_color", default: "Accent Color"))
             } footer: {
                 Text(AppLanguage.string("settings.accent_footer", default: "Tints buttons, highlights, and icons throughout the app."))
+            }
+            .zelefinRowBackground()
+
+            Section {
+                Toggle(AppLanguage.string("settings.page_backdrops", default: "Picture Backgrounds"), isOn: $pageBackdrops)
+            } footer: {
+                Text(AppLanguage.string("settings.page_backdrops_footer", default: "Puts a soft, frosted picture from your library behind your main pages, chosen to match your accent color. Turn off for plain backgrounds."))
             }
             .zelefinRowBackground()
 
@@ -405,7 +413,7 @@ struct TabCustomizationView: View {
     private func moveSidebarLibraries(from offsets: IndexSet, to destination: Int) {
         var order = sidebarLibraries
         order.move(fromOffsets: offsets, toOffset: destination)
-        libraryOrderRaw = LibraryLayoutPreferences.orderRaw(from: order)
+        libraryOrderRaw = LibraryLayoutPreferences.orderRaw(from: order, statsAbove: LibraryLayoutPreferences.statsAbove(orderRaw: libraryOrderRaw))
     }
     #endif
 
@@ -852,12 +860,12 @@ struct LibraryIconPickerView: View {
                     .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .frame(width: 60, height: 60)
                     .background {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        PosterMetrics.thumbShape
                             .fill(Color.primary.opacity(isSelected ? 0.14 : 0.06))
                     }
                     .overlay {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            PosterMetrics.thumbShape
                                 .strokeBorder(.tint, lineWidth: 2)
                         }
                     }

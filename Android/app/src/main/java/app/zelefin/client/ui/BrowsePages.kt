@@ -99,7 +99,8 @@ fun BrowseScreen(
     onSignOut: () -> Unit,
 ) {
     val session = state.session
-    Box(Modifier.fillMaxSize().background(ZelefinBlack)) {
+    Box(Modifier.fillMaxSize().pageSurface()) {
+        PageBackdropLayer("browse:" + page.title)
         when (page) {
             is BrowsePage.Library -> {
                 val route = page.route
@@ -272,7 +273,7 @@ private fun QueueRow(item: MediaItem, session: SavedSession?, kindLabel: String?
             Modifier
                 .width(118.dp)
                 .height(66.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(ZelefinThumbShape)
                 .background(Color.White.copy(alpha = 0.08f)),
         ) {
             CachedArtwork(

@@ -114,6 +114,8 @@ import app.zelefin.client.LibraryGridState
 import app.zelefin.client.LibraryRoute
 import app.zelefin.client.SearchHit
 import app.zelefin.client.SearchHitKind
+import app.zelefin.client.SearchHitSection
+import app.zelefin.client.section
 import app.zelefin.client.SearchMinimumLength
 import app.zelefin.client.SearchScope
 import app.zelefin.client.ZelefinUiState
@@ -684,7 +686,7 @@ private fun GenreGrid(
             modifier = Modifier.fillMaxSize(),
         ) {
             items(GenreOrder.shuffled(genres) { it.name }, key = { it.id }) { genre ->
-                GenreCard(genre.name, aspect = 1f / 1.52f, corner = if (columns == 3) 8.dp else 10.dp) { onGenre(genre) }
+                GenreCard(genre.name, aspect = 1f / 1.52f, corner = ZelefinPosterCorner) { onGenre(genre) }
             }
         }
     }
@@ -711,15 +713,30 @@ private fun HitList(
         contentPadding = PaddingValues(top = topInset, bottom = bottomInset + 32.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(hits, key = { it.id }) { hit ->
-            SearchRow(
-                title = hit.name,
-                subtitle = hit.subtitle,
-                item = hit.item,
-                placeholder = hitIcon(hit.kind),
-                session = session,
-                onClick = { onHit(hit) },
-            )
+        val grouped = SearchHitSection.entries.mapNotNull { section ->
+            hits.filter { it.section == section }.takeIf { it.isNotEmpty() }?.let { section to it }
+        }
+        grouped.forEach { (section, sectionHits) ->
+            item(key = "section-${section.name}") {
+                Text(
+                    section.title,
+                    color = Color.White,
+                    fontFamily = ZelefinFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
+                )
+            }
+            items(sectionHits, key = { "${section.name}-${it.id}" }) { hit ->
+                SearchRow(
+                    title = hit.name,
+                    subtitle = hit.subtitle,
+                    item = hit.item,
+                    placeholder = hitIcon(hit.kind),
+                    session = session,
+                    onClick = { onHit(hit) },
+                )
+            }
         }
     }
 }
@@ -762,7 +779,7 @@ private fun RecentList(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(ZelefinThumbShape)
                             .clickable(onClick = onClear)
                             .padding(horizontal = 4.dp, vertical = 4.dp),
                     )
@@ -828,7 +845,7 @@ private fun SearchRow(
             Box(
                 Modifier
                     .size(width = 52.dp, height = 78.dp)
-                    .posterChrome(6.dp)
+                    .posterChrome(ZelefinThumbCorner)
                     .background(Color.White.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center,
             ) {

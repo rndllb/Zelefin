@@ -376,7 +376,7 @@ private struct SeeAllShelfCard: View {
         }
         .foregroundStyle(.white)
         .frame(width: width, height: height)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: PosterMetrics.cornerRadius, style: .continuous))
+        .background(Color.white.opacity(0.08), in: PosterMetrics.shape)
     }
 }
 #endif
@@ -549,7 +549,7 @@ private struct ContinueWatchingRow: View {
                 aspectRatio: 16 / 9
             )
             .frame(width: 118, height: 66)
-            .posterCard(cornerRadius: 8)
+            .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.continueWatchingTitle)
@@ -673,7 +673,7 @@ struct CatalogGridView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
                             LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
-                                ForEach(items) { item in
+                                LetterSectionedItems(items: items, sectioned: browseQuery.sort == .name) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
                                     } label: {
@@ -694,7 +694,7 @@ struct CatalogGridView: View {
                     }
                 }
                 if !items.isEmpty {
-                    CatalogAlphabetRail(items: items) { id in
+                    CatalogAlphabetRail(items: items, sectioned: browseQuery.sort == .name) { id in
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {

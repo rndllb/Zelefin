@@ -134,9 +134,19 @@ final class SessionStore {
 
     /// In-memory title lists for library rooms, so push/pop does not flash empty and re-index.
     private var libraryRoomCatalogs: [String: [MediaItem]] = [:]
+    /// In-memory Movies/Shows catalogs so dock switches keep the grid warm without re-indexing.
+    private var memoryCatalogs: [LibraryKind: [MediaItem]] = [:]
+    /// Kinds that already finished listing + artwork index this session.
+    private var indexedCatalogKinds: Set<LibraryKind> = []
 
     /// Cached full catalog for a Movies/Shows tab, so the grid paints instantly on a cold launch.
+    /// Only what is already in memory; never reads the disk cache.
+    func warmCatalog(kind: LibraryKind) -> [MediaItem] {
+        memoryCatalogs[kind] ?? []
+    }
+
     func cachedCatalog(kind: LibraryKind) -> [MediaItem]? {
+        if let warm = memoryCatalogs[kind], !warm.isEmpty { return warm }
         guard let session else { return nil }
         return catalogStore.load(userID: session.userID, serverURL: session.serverURL, kind: kind)?.items
     }
@@ -144,6 +154,7 @@ final class SessionStore {
     /// Persist a freshly fetched catalog for later cold launches.
     func saveCatalog(_ items: [MediaItem], kind: LibraryKind) {
         guard let session, !items.isEmpty else { return }
+        memoryCatalogs[kind] = items
         catalogStore.save(
             CatalogSnapshot(
                 version: CatalogSnapshot.currentVersion,
@@ -154,6 +165,15 @@ final class SessionStore {
                 items: items
             )
         )
+    }
+
+    /// True after this session has finished indexing that Movies/Shows tab once.
+    func hasFinishedCatalogIndex(kind: LibraryKind) -> Bool {
+        indexedCatalogKinds.contains(kind)
+    }
+
+    func markCatalogIndexFinished(kind: LibraryKind) {
+        indexedCatalogKinds.insert(kind)
     }
 
     func rememberedLibraryItems(libraryID: String) -> [MediaItem]? {
@@ -1203,6 +1223,8 @@ final class SessionStore {
         tmdbCatalog = JellyfinTmdbCatalog()
         itemDetailMemory = [:]
         libraryRoomCatalogs = [:]
+        memoryCatalogs = [:]
+        indexedCatalogKinds = []
         libraryPage = LibraryPageCache()
         playbackLaunchOptions = [:]
         mediaVersions = [:]
@@ -1311,6 +1333,8 @@ final class SessionStore {
         enableSubtitleManagement = false
         itemDetailMemory = [:]
         libraryRoomCatalogs = [:]
+        memoryCatalogs = [:]
+        indexedCatalogKinds = []
         libraryPage = LibraryPageCache()
         playbackLaunchOptions = [:]
         mediaVersions = [:]
@@ -1416,6 +1440,8 @@ final class SessionStore {
         enableSubtitleManagement = false
         itemDetailMemory = [:]
         libraryRoomCatalogs = [:]
+        memoryCatalogs = [:]
+        indexedCatalogKinds = []
         libraryPage = LibraryPageCache()
         playbackLaunchOptions = [:]
         mediaVersions = [:]
@@ -1989,6 +2015,8 @@ final class SessionStore {
             homeLayout = HomeLayout(featured: [], sections: [])
             libraries = []
             libraryRoomCatalogs = [:]
+        memoryCatalogs = [:]
+        indexedCatalogKinds = []
             libraryPage = LibraryPageCache()
         }
     }

@@ -72,10 +72,10 @@ struct AccentColorPickerGrid: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            PosterMetrics.shape
                 .fill(active.color.opacity(0.12))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(active.color.opacity(0.22), lineWidth: 1)
                 }
         }
@@ -200,27 +200,27 @@ struct CustomAccentColorControls: View {
                     }
                     .accessibilityLabel("Hex code")
 
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                PosterMetrics.tagShape
                     .fill(activeColor)
                     .frame(width: 28, height: 28)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        PosterMetrics.tagShape
                             .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
                     }
                     .padding(.trailing, 10)
                     .accessibilityHidden(true)
             }
             .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                PosterMetrics.thumbShape
                     .fill(Color.primary.opacity(0.06))
             }
         }
         .padding(14)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            PosterMetrics.shape
                 .fill(Color.primary.opacity(0.04))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                 }
         }

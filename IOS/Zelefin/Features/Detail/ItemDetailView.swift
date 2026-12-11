@@ -358,6 +358,8 @@ struct ItemDetailView: View {
         // matches the featured banner instead of sitting inside the TV safe margins.
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         .focusSection()
+        // The top dock floats over this page's hero, as it does when opened from Home.
+        .tvDockFloatsOverPage()
         #else
         .ignoresSafeArea(edges: .top)
         #endif

@@ -2,6 +2,9 @@ package app.zelefin.client.emby
 
 import android.content.Context
 import app.zelefin.client.BitrateProbeResult
+import app.zelefin.client.WatchCredit
+import app.zelefin.client.WatchRecord
+import app.zelefin.client.watchPeople
 import app.zelefin.client.BuildConfig
 import app.zelefin.client.CatalogBrowseQuery
 import app.zelefin.client.CatalogFeatureFilter
@@ -19,6 +22,7 @@ import app.zelefin.client.NetworkTransport
 import app.zelefin.client.LanguageTrack
 import app.zelefin.client.PlaybackLanguage
 import app.zelefin.client.PlaybackPreferences
+import app.zelefin.client.PersonRole
 import app.zelefin.client.SearchHit
 import app.zelefin.client.SearchHitKind
 import app.zelefin.client.ServerLanguageCode
@@ -309,6 +313,49 @@ class EmbyLibrary(
         if (rooms.none { it.kind == LibraryKind.LiveTV } || liveTvEnabled()) rooms else rooms.filterNot { it.kind == LibraryKind.LiveTV }
     }
 
+    /** Every played movie and episode with play count and last play date, for the Stats page. */
+    suspend fun watchHistory(): List<WatchRecord> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<WatchRecord>()
+        var start = 0
+        val page = 500
+        while (start < 20_000) {
+            val items = runCatching {
+                page("/Users/$user/Items") {
+                    this["Recursive"] = true
+                    this["IncludeItemTypes"] = "Movie,Episode"
+                    this["Filters"] = "IsPlayed"
+                    this["IsPlayed"] = true
+                    this["MediaTypes"] = "Video"
+                    this["SortBy"] = "DatePlayed"
+                    this["SortOrder"] = "Descending"
+                    this["StartIndex"] = start
+                    this["Limit"] = page
+                    this["Fields"] = listOf("Genres", "People")
+                    this["EnableUserData"] = true
+                    this["EnableImages"] = false
+                }.items
+            }.getOrThrow()
+            items.forEach { item ->
+                out += WatchRecord(
+                    id = item.id.orEmpty(),
+                    title = item.name.orEmpty(),
+                    isEpisode = item.type == "Episode",
+                    seriesId = item.seriesId,
+                    seriesName = item.seriesName,
+                    runtimeSeconds = (item.runTimeTicks ?: 0L) / 10_000_000.0,
+                    playedAt = item.userData?.lastPlayedDate?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+                    playCount = item.userData?.playCount ?: 0,
+                    genres = item.genres,
+                    year = item.productionYear,
+                    people = watchPeople(item.people.map { WatchCredit(it.id.orEmpty(), it.name, it.type.orEmpty(), it.primaryImageTag) }),
+                )
+            }
+            if (items.size < page) break
+            start += page
+        }
+        out
+    }
+
     suspend fun serverCounts(): LibraryCounts = withContext(Dispatchers.IO) {
         runCatching {
             val counts = api.get("/Items/Counts", EmbyItemCounts.serializer(), embyQuery { this["UserId"] = user })
@@ -389,34 +436,42 @@ class EmbyLibrary(
         val trimmed = term.trim()
         if (trimmed.isEmpty()) return@withContext emptyList()
         coroutineScope {
-            val titles = async {
+            fun titles(types: String, limit: Int) = async {
                 runCatching {
                     page("/Users/$user/Items") {
                         this["SearchTerm"] = trimmed
                         this["Recursive"] = true
-                        this["IncludeItemTypes"] = "Movie,Series,Episode,BoxSet"
-                        this["Limit"] = 24
+                        this["IncludeItemTypes"] = types
+                        this["Limit"] = limit
                         this["Fields"] = "ProductionYear"
                         this["EnableUserData"] = true
                         this["EnableImageTypes"] = ImageTypes
                     }.items
                 }.getOrDefault(emptyList()).mapNotNull(::titleHit)
             }
-            fun named(path: String, kind: SearchHitKind, limit: Int) = async {
+            fun named(path: String, kind: SearchHitKind, limit: Int, personType: String? = null, role: PersonRole? = null) = async {
                 runCatching {
                     page(path) {
                         this["SearchTerm"] = trimmed
                         this["UserId"] = user
                         this["Recursive"] = true
                         this["Limit"] = limit
+                        if (personType != null) this["PersonTypes"] = personType
                     }.items
-                }.getOrDefault(emptyList()).mapNotNull { namedHit(it, kind) }
+                }.getOrDefault(emptyList()).mapNotNull { namedHit(it, kind)?.copy(personRole = role) }
             }
-            val people = named("/Persons", SearchHitKind.Person, 8)
-            val genres = named("/Genres", SearchHitKind.Genre, 6)
-            val studios = named("/Studios", SearchHitKind.Studio, 6)
+            val groups = listOf(
+                titles("Movie", 12),
+                titles("Series", 12),
+                titles("Episode", 12),
+                titles("BoxSet", 8),
+                named("/Persons", SearchHitKind.Person, 10, "Director", PersonRole.Director),
+                named("/Persons", SearchHitKind.Person, 10, "Actor", PersonRole.Actor),
+                named("/Genres", SearchHitKind.Genre, 6),
+                named("/Studios", SearchHitKind.Studio, 6),
+            )
             val seen = mutableSetOf<String>()
-            (titles.await() + people.await() + genres.await() + studios.await()).filter { seen.add(it.id) }
+            groups.awaitAll().flatten().filter { seen.add("${it.id}|${it.personRole}") }
         }
     }
 

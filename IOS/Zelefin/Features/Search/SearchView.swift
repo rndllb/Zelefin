@@ -55,15 +55,16 @@ struct SearchView: View {
     /// Focus-first living-room search: scope pills, then field, then results — no overlay chrome.
     private var tvBody: some View {
         VStack(alignment: .leading, spacing: 28) {
-            TVSearchScopePills(scope: $scope, focus: $tvFocus)
-                .focusSection()
-
-            TVSearchField(
-                term: $term,
-                prompt: scope.searchPrompt,
-                focus: $tvFocus,
-                fieldFocused: $searchFieldFocused
-            )
+            // One row: Library / Discover on the left, the search field taking the rest.
+            HStack(spacing: 20) {
+                TVSearchScopePills(scope: $scope, focus: $tvFocus)
+                TVSearchField(
+                    term: $term,
+                    prompt: scope.searchPrompt,
+                    focus: $tvFocus
+                )
+            }
+            .padding(.horizontal, TVHomeLayout.margin)
             .focusSection()
 
             SearchPage(
@@ -75,11 +76,10 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .focusSection()
         }
-        .padding(.horizontal, 48)
         .padding(.top, 12)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .onAppear {
             tvFocus = scope == .library ? .scopeLibrary : .scopeDiscover
         }
@@ -87,11 +87,9 @@ struct SearchView: View {
             guard tvFocus == .scopeLibrary || tvFocus == .scopeDiscover else { return }
             tvFocus = new == .library ? .scopeLibrary : .scopeDiscover
         }
-        .onChange(of: searchFieldFocused) { _, focused in
-            if focused { tvFocus = .field }
-        }
+        // One focus source: tvFocus owns the field, and the page just mirrors it.
         .onChange(of: tvFocus) { _, new in
-            if new != .field { searchFieldFocused = false }
+            searchFieldFocused = (new == .field)
         }
     }
     #endif
@@ -118,7 +116,7 @@ struct SearchView: View {
                 .padding(.top, MacSearchPill.topInset)
                 .frame(maxWidth: .infinity)
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .toolbar(.hidden, for: .navigationBar)
         .ignoresSafeArea(edges: .top)
     }
@@ -157,7 +155,7 @@ struct SearchView: View {
                     .transition(.opacity)
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         #if !os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
         .ignoresSafeArea(edges: .top)
@@ -184,6 +182,11 @@ struct SearchView: View {
 }
 
 #if os(tvOS)
+/// One height for the scope pills and the search field so the row lines up.
+private enum TVSearchMetrics {
+    static let rowHeight: CGFloat = 72
+}
+
 private enum TVSearchFocus: Hashable {
     case scopeLibrary
     case scopeDiscover
@@ -199,7 +202,6 @@ private struct TVSearchScopePills: View {
         HStack(spacing: 20) {
             scopePill(.library, focusTarget: .scopeLibrary)
             scopePill(.discover, focusTarget: .scopeDiscover)
-            Spacer(minLength: 0)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(AppLanguage.string("search.source", default: "Search source"))
@@ -215,7 +217,7 @@ private struct TVSearchScopePills: View {
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(selected ? Color.black : Color.white)
                 .padding(.horizontal, 36)
-                .padding(.vertical, 18)
+                .frame(height: TVSearchMetrics.rowHeight)
                 .background {
                     Capsule(style: .continuous)
                         .fill(selected ? Color.white : Color.white.opacity(0.14))
@@ -229,69 +231,51 @@ private struct TVSearchScopePills: View {
     }
 }
 
-/// Wide TV search field. Focus lands here after scope; Select opens the system keyboard.
+/// Wide TV search field. Select opens the system keyboard; the capsule is the only focus chrome.
 private struct TVSearchField: View {
     @Binding var term: String
     var prompt: String
     @FocusState.Binding var focus: TVSearchFocus?
-    @FocusState.Binding var fieldFocused: Bool
 
-    private var showFocusRing: Bool {
-        focus == .field || fieldFocused
-    }
+    private var isFocused: Bool { focus == .field }
 
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
+        // The system draws a light platter inside a focused field and ignores prompt colours, so the
+        // look is drawn above it: the field still takes focus and the keyboard, we just cover its paint.
+        TextField("", text: $term)
+            .textFieldStyle(.plain)
+            .focusEffectDisabled()
+            .font(.system(size: 28, weight: .semibold))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focus, equals: .field)
+            .padding(.horizontal, 28)
+            // Same height as the Library / Discover pills. The system field is taller than that,
+            // so clip it to the pill and cover its platter.
+            .frame(height: TVSearchMetrics.rowHeight)
+            .overlay {
+                ZStack(alignment: .leading) {
+                    // Always on: the two fills together are the unselected Discover pill's colour.
+                    Rectangle().fill(Color.zelefinPage)
+                    Rectangle().fill(Color.white.opacity(0.14))
+                    if true {
+                        Text(term.isEmpty ? prompt : term)
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(term.isEmpty ? Color.white.opacity(0.55) : .white)
+                            .lineLimit(1)
+                            .padding(.horizontal, 28)
+                    }
+                }
                 .allowsHitTesting(false)
-
-            TextField("", text: $term, prompt: Text(prompt).foregroundStyle(.white.opacity(0.45)))
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.white)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($fieldFocused)
-                .onChange(of: fieldFocused) { _, focused in
-                    if focused { focus = .field }
-                }
-
-            if !term.isEmpty {
-                Button {
-                    term = ""
-                    focus = .field
-                    fieldFocused = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .frame(width: 52, height: 52)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(TVPlainButtonStyle())
-                .accessibilityLabel(AppLanguage.string("common.clear", default: "Clear"))
             }
-        }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            Capsule(style: .continuous)
-                .fill(Color.white.opacity(0.10))
-        }
-        .overlay {
-            Capsule(style: .continuous)
-                .strokeBorder(Color.white, lineWidth: showFocusRing ? 3 : 0)
-        }
-        .scaleEffect(showFocusRing ? 1.02 : 1)
-        .animation(.easeOut(duration: 0.16), value: showFocusRing)
-        .onChange(of: focus) { _, new in
-            // Scope → field: move system focus onto the TextField.
-            fieldFocused = (new == .field)
-        }
-        .accessibilityLabel(AppLanguage.string("search.title", default: "Search"))
-        .accessibilityValue(term.isEmpty ? prompt : term)
+            .clipShape(Capsule(style: .continuous))
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(Color.white, lineWidth: isFocused ? 3 : 0)
+                    .allowsHitTesting(false)
+            }
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .accessibilityLabel(AppLanguage.string("search.title", default: "Search"))
     }
 }
 #endif
@@ -692,11 +676,98 @@ private struct SearchGenreTile: View {
                     GenrePosterCard(
                         title: genre.name,
                         width: geo.size.width,
-                        height: geo.size.height,
-                        cornerRadius: compact ? 8 : 10
+                        height: geo.size.height
                     )
                 }
             }
+    }
+}
+
+/// Result-row sizes: phone-sized rows are unreadable from the couch, so Apple TV gets larger art and margins.
+enum SearchRowMetrics {
+    static var inset: CGFloat {
+        #if os(tvOS)
+        TVHomeLayout.margin
+        #else
+        16
+        #endif
+    }
+
+    static var poster: CGSize {
+        #if os(tvOS)
+        CGSize(width: 100, height: 150)
+        #else
+        CGSize(width: 52, height: 78)
+        #endif
+    }
+
+    static var dividerLeading: CGFloat { inset + poster.width + 14 }
+
+    static var menuWidth: CGFloat {
+        #if os(tvOS)
+        72
+        #else
+        32
+        #endif
+    }
+
+    static var menuHeight: CGFloat {
+        #if os(tvOS)
+        72
+        #else
+        44
+        #endif
+    }
+
+    static var pillHeight: CGFloat {
+        #if os(tvOS)
+        48
+        #else
+        28
+        #endif
+    }
+
+    static var rowPadding: CGFloat {
+        #if os(tvOS)
+        14
+        #else
+        10
+        #endif
+    }
+}
+
+/// The headings library search results are grouped under, in display order.
+enum SearchHitSection: CaseIterable {
+    case movies, series, episodes, collections, liveTV, directors, actors, genres, studios
+
+    init(hit: LibrarySearchHit) {
+        switch hit.kind {
+        case let .title(kind):
+            switch kind {
+            case .movie: self = .movies
+            case .series: self = .series
+            case .episode: self = .episodes
+            case .liveTV: self = .liveTV
+            default: self = .collections
+            }
+        case .person: self = hit.personRole == .director ? .directors : .actors
+        case .genre: self = .genres
+        case .studio: self = .studios
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .movies: AppLanguage.string("search.section.movies", default: "Movies")
+        case .series: AppLanguage.string("search.section.series", default: "Series")
+        case .episodes: AppLanguage.string("search.section.episodes", default: "Episodes")
+        case .collections: AppLanguage.string("search.section.collections", default: "Collections")
+        case .liveTV: AppLanguage.string("search.section.live_tv", default: "Live TV")
+        case .directors: AppLanguage.string("search.section.directors", default: "Directors")
+        case .actors: AppLanguage.string("search.section.actors", default: "Actors")
+        case .genres: AppLanguage.string("search.section.genres", default: "Genres")
+        case .studios: AppLanguage.string("search.section.studios", default: "Studios")
+        }
     }
 }
 
@@ -775,6 +846,9 @@ private struct SearchPage: View {
         #if !os(tvOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
+        // Apple TV has no hide-on-scroll header, and tracking scroll there fed back into layout and trapped
+        // ("OnScrollGeometryChange tried to update multiple times per frame").
+        #if !os(tvOS)
         .onScrollGeometryChange(for: ScrollSample.self, of: { geometry in
             ScrollSample(
                 offset: geometry.contentOffset.y,
@@ -804,6 +878,7 @@ private struct SearchPage: View {
             }
             #endif
         }
+        #endif
         #if !os(tvOS)
         .simultaneousGesture(
             TapGesture().onEnded { onDismissKeyboard?() }
@@ -857,10 +932,27 @@ private struct SearchPage: View {
                 .padding(.top, 24)
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(hits) { hit in
-                    searchHitRow(hit)
+                ForEach(hitSections, id: \.section) { group in
+                    Text(group.section.title)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, SearchRowMetrics.inset)
+                        .padding(.top, 20)
+                        .padding(.bottom, 6)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(group.hits) { hit in
+                        searchHitRow(hit)
+                    }
                 }
             }
+        }
+    }
+
+    /// The results for this search, split into Movies, Series, Episodes, Directors, Actors and the rest.
+    private var hitSections: [(section: SearchHitSection, hits: [LibrarySearchHit])] {
+        SearchHitSection.allCases.compactMap { section in
+            let matching = hits.filter { SearchHitSection(hit: $0) == section }
+            return matching.isEmpty ? nil : (section, matching)
         }
     }
 
@@ -912,14 +1004,14 @@ private struct SearchPage: View {
                     .zelefinPosterButton()
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, SearchRowMetrics.inset)
             .padding(.bottom, 8)
 
             if recents.isEmpty {
                 Text(AppLanguage.string("search.recent_empty", default: "Titles you open from Search show up here."))
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.45))
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, SearchRowMetrics.inset)
                     .padding(.top, 8)
             } else {
                 ForEach(recents) { item in
@@ -940,7 +1032,11 @@ private struct SearchPage: View {
                 .zelefinPosterButton()
             }
         }
+        #if os(tvOS)
+        .padding(.horizontal, TVHomeLayout.margin)
+        #else
         .padding(.horizontal, SearchGenreGrid.horizontalInset / 2)
+        #endif
         .padding(.top, 8)
         .geometryGroup()
     }
@@ -953,8 +1049,8 @@ private struct SearchPage: View {
             } label: {
                 HStack(spacing: 14) {
                     PosterImage(url: session.library?.primaryURL(for: item))
-                        .frame(width: 52, height: 78)
-                        .posterCard(cornerRadius: 6)
+                        .frame(width: SearchRowMetrics.poster.width, height: SearchRowMetrics.poster.height)
+                        .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.name)
@@ -999,18 +1095,18 @@ private struct SearchPage: View {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.bold))
                     .foregroundStyle(.white.opacity(0.45))
-                    .frame(width: 32, height: 44)
+                    .frame(width: SearchRowMetrics.menuWidth, height: SearchRowMetrics.menuHeight)
                     .contentShape(Rectangle())
             }
             .zelefinPosterButton()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SearchRowMetrics.inset)
+        .padding(.vertical, SearchRowMetrics.rowPadding)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Color.white.opacity(0.08))
                 .frame(height: 0.5)
-                .padding(.leading, 82)
+                .padding(.leading, SearchRowMetrics.dividerLeading)
         }
     }
 
@@ -1022,8 +1118,8 @@ private struct SearchPage: View {
             } label: {
                 HStack(spacing: 14) {
                     PosterImage(url: searchImageURL(hit))
-                        .frame(width: 52, height: 78)
-                        .posterCard(cornerRadius: 6)
+                        .frame(width: SearchRowMetrics.poster.width, height: SearchRowMetrics.poster.height)
+                        .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(hit.name)
                             .font(.body.weight(.semibold))
@@ -1042,13 +1138,13 @@ private struct SearchPage: View {
             }
             .zelefinPosterButton()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SearchRowMetrics.inset)
+        .padding(.vertical, SearchRowMetrics.rowPadding)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Color.white.opacity(0.08))
                 .frame(height: 0.5)
-                .padding(.leading, 82)
+                .padding(.leading, SearchRowMetrics.dividerLeading)
         }
     }
 
@@ -1208,20 +1304,20 @@ struct SeerrRequestRow: View {
                 .zelefinPosterButton()
                 .disabled(!canRequestNow)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SearchRowMetrics.inset)
+        .padding(.vertical, SearchRowMetrics.rowPadding)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Color.white.opacity(0.08))
                 .frame(height: 0.5)
-                .padding(.leading, 82)
+                .padding(.leading, SearchRowMetrics.dividerLeading)
         }
     }
 
     private var details: some View {
         HStack(spacing: 14) {
             PosterImage(url: title.posterURL)
-                .frame(width: 52, height: 78)
+                .frame(width: SearchRowMetrics.poster.width, height: SearchRowMetrics.poster.height)
                 .overlay(alignment: .topTrailing) {
                     if isInJellyfin {
                         JellyfinLibraryMark()
@@ -1229,7 +1325,7 @@ struct SeerrRequestRow: View {
                             .padding(3)
                     }
                 }
-                .posterCard(cornerRadius: 6)
+                .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title.name)
@@ -1251,7 +1347,7 @@ struct SeerrRequestRow: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(canRequestNow ? LoginPalette.actionLabel : .white.opacity(0.7))
             .padding(.horizontal, 12)
-            .frame(height: 28)
+            .frame(height: SearchRowMetrics.pillHeight)
             .background(
                 canRequestNow ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.18)),
                 in: Capsule()

@@ -249,6 +249,9 @@ struct ZelefinApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .onChange(of: session.session?.userID, initial: true) { _, userID in
+                    AccentPreferences.activate(userID: userID)
+                }
                 .background(Color.zelefinPage)
                 .appLanguage(appLanguage)
                 .environment(session)

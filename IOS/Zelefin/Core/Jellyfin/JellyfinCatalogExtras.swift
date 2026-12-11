@@ -33,7 +33,10 @@ enum CatalogQueryStore {
     private static let prefix = "zelefin.catalog-query."
 
     static func load(key: String) -> CatalogBrowseQuery {
-        guard let data = UserDefaults.standard.data(forKey: prefix + key),
+        // A user with nothing saved yet inherits what the app saved before it kept sort per user.
+        let data = UserDefaults.standard.data(forKey: prefix + key)
+            ?? UserDefaults.standard.data(forKey: prefix + unscoped(key))
+        guard let data,
               let query = try? JSONDecoder().decode(StoredQuery.self, from: data)
         else { return .default }
         return query.asQuery
@@ -46,9 +49,17 @@ enum CatalogQueryStore {
         }
     }
 
-    static func key(kind: LibraryKind, libraryID: String?) -> String {
-        if let libraryID { return "library:\(libraryID)" }
-        return "kind:\(kind.rawValue)"
+    /// Sort and filters are remembered per signed-in user, so switching users brings back their own.
+    static func key(kind: LibraryKind, libraryID: String?, userID: String? = nil) -> String {
+        let base = libraryID.map { "library:\($0)" } ?? "kind:\(kind.rawValue)"
+        guard let userID, !userID.isEmpty else { return base }
+        return "user:\(userID):\(base)"
+    }
+
+    private static func unscoped(_ key: String) -> String {
+        guard key.hasPrefix("user:") else { return key }
+        let parts = key.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        return parts.count == 3 ? String(parts[2]) : key
     }
 
     private struct StoredQuery: Codable {

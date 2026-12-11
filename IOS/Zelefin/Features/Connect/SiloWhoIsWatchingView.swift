@@ -108,7 +108,7 @@ struct SiloWhoIsWatchingView: View {
                     .padding(.vertical, 12)
                     .padding(.horizontal, 22)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        PosterMetrics.thumbShape
                             .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
                     )
                     .buttonStyle(.plain)
@@ -251,7 +251,7 @@ struct SiloWhoIsWatchingView: View {
                             .padding(.vertical, 14)
                             .padding(.horizontal, 28)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                PosterMetrics.shape
                                     .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5)
                             )
                             .modifier(TVLoginFocus())
@@ -351,13 +351,13 @@ struct SiloWhoIsWatchingView: View {
                     }
                 }
                 .frame(height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(PosterMetrics.shape)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .fill(Color.white.opacity(tvFocus == .pin ? 0.14 : 0.08))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(tvFocus == .pin ? Color.white : LoginPalette.divider, lineWidth: tvFocus == .pin ? 3 : 1)
                 )
             }
@@ -372,7 +372,7 @@ struct SiloWhoIsWatchingView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        PosterMetrics.shape
                             .fill(
                                 LinearGradient(
                                     colors: [LoginPalette.lavender, LoginPalette.sky],

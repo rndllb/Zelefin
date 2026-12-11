@@ -65,7 +65,7 @@ struct SiloAvatarPickerView: View {
                     ProgressView()
                         .controlSize(.large)
                         .padding(20)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(.ultraThinMaterial, in: PosterMetrics.shape)
                 }
             }
             #if !os(tvOS)

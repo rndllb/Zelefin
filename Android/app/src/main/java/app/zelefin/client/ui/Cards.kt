@@ -182,7 +182,7 @@ private fun CollectionCollage(posters: List<MediaItem>, session: SavedSession?, 
 internal val PosterOutlineWidth = 1.dp
 
 /** Same hairline as Vellum Android `LyraArtwork`: clip, then a white edge at 10%. */
-fun Modifier.posterChrome(corner: androidx.compose.ui.unit.Dp = 10.dp): Modifier {
+fun Modifier.posterChrome(corner: androidx.compose.ui.unit.Dp = ZelefinPosterCorner): Modifier {
     val shape = RoundedCornerShape(corner)
     return clip(shape).border(width = PosterOutlineWidth, color = Color.White.copy(alpha = 0.10f), shape = shape)
 }
@@ -285,7 +285,7 @@ fun WatchedMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp
 private fun RatingBadge(score: Double, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(3.dp))
+            .background(Color.Black.copy(alpha = 0.78f), ZelefinTagShape)
             .padding(horizontal = 5.dp, vertical = 2.5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -308,7 +308,7 @@ private fun QualityBadgeRow(item: MediaItem, compact: Boolean, modifier: Modifie
                 fontWeight = FontWeight.Bold,
                 fontSize = if (compact) 10.sp else 11.sp,
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(3.dp))
+                    .background(Color.Black.copy(alpha = 0.78f), ZelefinTagShape)
                     .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = if (compact) 2.5.dp else 3.dp),
             )
         }

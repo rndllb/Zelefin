@@ -78,7 +78,7 @@ struct TVSettingsPaneChrome: ViewModifier {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    in: RoundedRectangle(cornerRadius: 38, style: .continuous)
+                    in: PosterMetrics.shape
                 )
         }
     }

@@ -6,14 +6,23 @@ import android.content.Context
 class CatalogQueryStore(context: Context) {
     private val prefs = context.getSharedPreferences("zelefin.catalog-query", Context.MODE_PRIVATE)
 
-    fun load(key: String): CatalogBrowseQuery {
-        val raw = prefs.getString(key, null) ?: return CatalogBrowseQuery()
+    /**
+     * Sort and filters are remembered per signed-in user. A user with nothing saved yet inherits what the
+     * app saved before it kept them per user, so nobody loses their current setup.
+     */
+    fun load(key: String, userId: String? = null): CatalogBrowseQuery {
+        val raw = prefs.getString(scoped(key, userId), null)
+            ?: prefs.getString(key, null)
+            ?: return CatalogBrowseQuery()
         return decode(raw)
     }
 
-    fun save(key: String, query: CatalogBrowseQuery) {
-        prefs.edit().putString(key, encode(query)).apply()
+    fun save(key: String, query: CatalogBrowseQuery, userId: String? = null) {
+        prefs.edit().putString(scoped(key, userId), encode(query)).apply()
     }
+
+    private fun scoped(key: String, userId: String?): String =
+        if (userId.isNullOrEmpty()) key else "user:$userId:$key"
 
     companion object {
         fun routeKey(route: LibraryRoute): String = when (route) {
@@ -22,6 +31,7 @@ class CatalogQueryStore(context: Context) {
             LibraryRoute.Watchlist -> "watchlist"
             LibraryRoute.Genres -> "genres"
             LibraryRoute.Downloaded -> "downloaded"
+            LibraryRoute.Stats -> "stats"
             LibraryRoute.AllCollections -> "collections"
             is LibraryRoute.Genre -> "genre:${route.genre.id}"
             is LibraryRoute.Collection -> "collection:${route.id}"

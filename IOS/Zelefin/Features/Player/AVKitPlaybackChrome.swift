@@ -1306,9 +1306,9 @@ private struct TrickplayTilePreview: View {
             Color.white.opacity(0.12)
                 .frame(width: previewW, height: previewH)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(PosterMetrics.tagShape)
         .overlay {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            PosterMetrics.tagShape
                 .strokeBorder(.white.opacity(0.28), lineWidth: 0.8)
         }
         .accessibilityHidden(true)
@@ -1329,9 +1329,9 @@ private struct BIFFramePreview: View {
                     .interpolation(.low)
                     .scaledToFit()
                     .frame(width: 160)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipShape(PosterMetrics.tagShape)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        PosterMetrics.tagShape
                             .strokeBorder(.white.opacity(0.28), lineWidth: 0.8)
                     }
             }
@@ -1470,12 +1470,12 @@ private extension View {
     @ViewBuilder
     func avkitSettingsCard() -> some View {
         if #available(iOS 26, tvOS 26, *) {
-            self.glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            self.glassEffect(.clear.interactive(), in: PosterMetrics.shape)
         } else {
             self
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(.ultraThinMaterial, in: PosterMetrics.shape)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    PosterMetrics.shape
                         .strokeBorder(.white.opacity(0.22), lineWidth: 0.8)
                 }
         }

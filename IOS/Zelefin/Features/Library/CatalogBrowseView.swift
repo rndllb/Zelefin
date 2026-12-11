@@ -30,7 +30,7 @@ struct CatalogBrowseView: View {
     }
 
     private var storedQueryKey: String {
-        queryStorageKey ?? CatalogQueryStore.key(kind: libraryKind, libraryID: libraryID)
+        queryStorageKey ?? CatalogQueryStore.key(kind: libraryKind, libraryID: libraryID, userID: session.session?.userID)
     }
 
     private var emptyMessage: String {
@@ -59,8 +59,18 @@ struct CatalogBrowseView: View {
         }
     }
 
+    /// Apple TV has one catalog page: the one the dock shows. Reaching it from Library or Home pushes that same
+    /// page, so it never swaps to a separate "pushed" header.
+    private var usesPushedChrome: Bool {
+        #if os(tvOS)
+        false
+        #else
+        showsBackButton
+        #endif
+    }
+
     private var gridTopPadding: CGFloat {
-        if showsBackButton { return 0 }
+        if usesPushedChrome { return 0 }
         if RootPageChrome.showsTitle { return RootPageChrome.headerRowHeight }
         if tabBarPlacement == .sidebar { return RootPageChrome.headerRowHeight }
         return 0
@@ -87,26 +97,40 @@ struct CatalogBrowseView: View {
     }
 
     #if os(tvOS)
+    @AppStorage(TVDockPosition.storageKey) private var dockPositionRaw = TVDockPosition.side.rawValue
+    private var dockIsOnTop: Bool { TVDockPosition.resolve(dockPositionRaw) == .top }
+
     /// Root catalog header in the Library page's style: a large title with sort and filter
     /// at its right end, instead of the phone's floating pill over the posters.
     private var tvHeader: some View {
+        // Drawn to read as part of the top dock's row: the title sits left of the capsule and the sort/filter pill
+        // between the capsule and the profile button, all on the capsule's centre line.
         HStack(alignment: .center, spacing: 24) {
             Text(title)
-                .font(.system(size: 48, weight: .bold))
+                .font(.system(size: 44, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: 330, alignment: .leading)
             Spacer(minLength: 24)
-            CatalogFilterSortButtons(
-                filterCount: query.activeFilterCount,
-                sortTitle: query.sort.title,
-                onSort: { showSort = true },
-                onFilter: { showFilters = true }
-            )
-            .scaleEffect(1.3)
+            // With the top dock the control lives in the dock's own row (see `tvDockAccessory`), so focus runs
+            // Search, Sort & Filter, profile without leaving the row.
+            if !dockIsOnTop {
+                CatalogFilterSortButtons(
+                    filterCount: query.activeFilterCount,
+                    sortTitle: query.sort.title,
+                    onSort: { showSort = true },
+                    onFilter: { showFilters = true },
+                    compact: true
+                )
+            }
         }
+        .frame(height: 80)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, TVHomeLayout.margin)
-        .padding(.top, 36)
+        .padding(.leading, 84)
+        .padding(.trailing, TVHomeLayout.margin)
+        .padding(.top, 8)
+        .padding(.bottom, 28)
     }
     #endif
 
@@ -115,7 +139,7 @@ struct CatalogBrowseView: View {
             ZStack {
                 ScrollView(showsIndicators: true) {
                     #if os(tvOS)
-                    if !showsBackButton {
+                    if !usesPushedChrome {
                         tvHeader
                     }
                     #endif
@@ -132,7 +156,7 @@ struct CatalogBrowseView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
                             LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
-                                ForEach(items) { item in
+                                LetterSectionedItems(items: items, sectioned: query.sort == .name) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
                                     } label: {
@@ -163,7 +187,7 @@ struct CatalogBrowseView: View {
                     }
                 }
                 if !items.isEmpty {
-                    CatalogAlphabetRail(items: items) { id in
+                    CatalogAlphabetRail(items: items, sectioned: query.sort == .name) { id in
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -181,9 +205,9 @@ struct CatalogBrowseView: View {
         .zelefinHeaderScrollVisibility($headerVisible)
         #endif
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground("catalog:\(libraryID ?? title)")
         .catalogBrowsePageChrome(
-            isPushed: showsBackButton,
+            isPushed: usesPushedChrome,
             title: title,
             headerVisible: headerVisible,
             filterCount: query.activeFilterCount,
@@ -230,10 +254,20 @@ struct CatalogBrowseView: View {
         }
     }
 
+    /// The page shows the same titles as the dock's page for this kind, so it shares that page's saved catalog and
+    /// opens as fast. A library opened from Library is the same list whenever it is the only one of its kind.
+    private var isRootDefaultCatalog: Bool {
+        guard queryStorageKey == nil, query.isDefault, effectiveKinds.count == 1 else { return false }
+        guard let libraryID else { return true }
+        let sameKind = session.libraries.filter { $0.libraryKind == libraryKind }
+        return sameKind.count == 1 && sameKind[0].id == libraryID
+    }
+
     private func load() async {
-        if queryStorageKey == nil, libraryID == nil, query.isDefault, items.isEmpty,
+        // Paint from the warm/disk catalog so dock switches do not flash empty.
+        if isRootDefaultCatalog, items.isEmpty,
            let cached = session.cachedCatalog(kind: libraryKind), !cached.isEmpty {
-            items = cached
+            items = Self.unique(cached)
             isLoading = false
         }
         guard let library = session.library else {
@@ -249,6 +283,8 @@ struct CatalogBrowseView: View {
             catalog = catalog.filter { $0.id == libraryID }
         }
         let showingCachedDefault = query.isDefault && !items.isEmpty
+        // Index UI only on first open / cold start — not every Movies↔Shows dock visit.
+        let showIndex = !(isRootDefaultCatalog && session.hasFinishedCatalogIndex(kind: libraryKind))
         let fresh: [MediaItem]
         if effectiveKinds.count == 1 {
             fresh = await library.browseCatalog(
@@ -256,7 +292,7 @@ struct CatalogBrowseView: View {
                 libraries: catalog,
                 query: query
             ) { update in
-                applyListing(update, protectingCachedDefault: showingCachedDefault)
+                applyListing(update, protectingCachedDefault: showingCachedDefault, showIndex: showIndex)
             }
         } else {
             fresh = await library.browseCatalogKinds(
@@ -264,45 +300,76 @@ struct CatalogBrowseView: View {
                 libraries: catalog,
                 query: query
             ) { update in
-                applyListing(update, protectingCachedDefault: showingCachedDefault)
+                applyListing(update, protectingCachedDefault: showingCachedDefault, showIndex: showIndex)
             }
         }
         if !fresh.isEmpty || !query.isDefault {
-            items = fresh
-            if queryStorageKey == nil, libraryID == nil, query.isDefault, effectiveKinds.count == 1 {
+            items = Self.unique(fresh)
+            if isRootDefaultCatalog {
                 session.saveCatalog(fresh, kind: effectiveKinds[0])
             }
         }
         isLoading = false
-        await finishArtwork(for: fresh.isEmpty ? items : fresh, library: library)
+        await finishArtwork(
+            for: fresh.isEmpty ? items : fresh,
+            library: library,
+            showIndex: showIndex
+        )
+        if isRootDefaultCatalog, showIndex {
+            session.markCatalogIndexFinished(kind: libraryKind)
+        }
     }
 
-    private func applyListing(_ update: CatalogPageUpdate, protectingCachedDefault: Bool) {
-        indexProgress = .listing(loaded: update.items.count, total: update.totalCount)
-        CatalogIndexLiveActivity.sync(indexProgress)
+    /// A server can list the same title twice (the same movie in two libraries, or a page boundary that overlaps).
+    /// The grid needs one entry per id or it lays out wrongly and slowly.
+    private static func unique(_ list: [MediaItem]) -> [MediaItem] {
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.id).inserted }
+    }
+
+    private func applyListing(
+        _ update: CatalogPageUpdate,
+        protectingCachedDefault: Bool,
+        showIndex: Bool
+    ) {
+        if showIndex {
+            indexProgress = .listing(loaded: update.items.count, total: update.totalCount)
+            CatalogIndexLiveActivity.sync(indexProgress)
+        }
         guard !update.items.isEmpty else { return }
         if protectingCachedDefault, update.items.count < items.count { return }
-        items = update.items
+        items = Self.unique(update.items)
         isLoading = false
     }
 
-    private func finishArtwork(for items: [MediaItem], library: any LibraryServing) async {
+    private func finishArtwork(
+        for items: [MediaItem],
+        library: any LibraryServing,
+        showIndex: Bool
+    ) async {
         guard PosterPrefetcher.prefetchesPosters(for: libraryKind), !items.isEmpty else {
             indexProgress = nil
             CatalogIndexLiveActivity.sync(nil)
             return
         }
         let urls = PosterPrefetcher.posterURLs(for: items, library: library)
-        await PosterPrefetcher.download(urls) { cached, total in
-            if cached >= total {
-                indexProgress = nil
-            } else {
-                indexProgress = .artwork(cached: cached, total: total)
+        if showIndex {
+            await PosterPrefetcher.download(urls) { cached, total in
+                if cached >= total {
+                    indexProgress = nil
+                } else {
+                    indexProgress = .artwork(cached: cached, total: total)
+                }
+                CatalogIndexLiveActivity.sync(indexProgress)
             }
-            CatalogIndexLiveActivity.sync(indexProgress)
+            indexProgress = nil
+            CatalogIndexLiveActivity.sync(nil)
+        } else {
+            // Quiet warm for missing posters after the first index this session.
+            indexProgress = nil
+            CatalogIndexLiveActivity.sync(nil)
+            await PosterPrefetcher.download(urls)
         }
-        indexProgress = nil
-        CatalogIndexLiveActivity.sync(nil)
     }
 }
 
@@ -318,6 +385,15 @@ private extension View {
         showSort: Binding<Bool>
     ) -> some View {
         if isPushed {
+            #if os(tvOS)
+            catalogPushedChrome(
+                title: title,
+                filterCount: filterCount,
+                sortTitle: sortTitle,
+                showFilters: showFilters,
+                showSort: showSort
+            )
+            #else
             self
                 .zelefinPushedChrome(title: title, hidesToolbarBackground: false) {
                     CatalogFilterSortButtons(
@@ -328,10 +404,15 @@ private extension View {
                     )
                 }
                 .zelefinScrollEdgeBlur()
+            #endif
         } else {
             #if os(tvOS)
-            // Apple TV root pages carry their title and sort/filter in the scroll content.
-            self
+            // Apple TV root pages carry their title and sort/filter in the scroll content, drawn to line up with the
+            // dock row, so the dock floats over this page wherever it was opened from.
+            self.tvDockFloatsOverPage()
+                .tvDockAccessory(filterCount: filterCount, sortTitle: sortTitle) {
+                    showFilters.wrappedValue = true
+                }
             #else
             self
                 .toolbar(.hidden, for: .navigationBar)

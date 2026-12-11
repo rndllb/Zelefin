@@ -40,6 +40,45 @@ extension View {
     }
 }
 
+/// A detail page reports itself, so the top dock can float over its hero on every page, not just Home.
+struct TVDetailShownKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension View {
+    /// Marks this page as a detail page: the Apple TV top dock floats over it.
+    func tvDockFloatsOverPage() -> some View {
+        preference(key: TVDetailShownKey.self, value: true)
+    }
+}
+
+/// A page's Sort & Filter control, handed to the top dock so it sits in the dock's own row, between the capsule and
+/// the profile button, and focus moves across it like any other dock stop.
+struct TVDockAccessory: Equatable {
+    var filterCount: Int
+    var sortTitle: String
+    var action: () -> Void
+
+    static func == (lhs: TVDockAccessory, rhs: TVDockAccessory) -> Bool {
+        lhs.filterCount == rhs.filterCount && lhs.sortTitle == rhs.sortTitle
+    }
+}
+
+struct TVDockAccessoryKey: PreferenceKey {
+    nonisolated(unsafe) static let defaultValue: TVDockAccessory? = nil
+    static func reduce(value: inout TVDockAccessory?, nextValue: () -> TVDockAccessory?) {
+        value = nextValue() ?? value
+    }
+}
+
+extension View {
+    /// Offers a Sort & Filter control to the Apple TV top dock (ignored by the side dock).
+    func tvDockAccessory(filterCount: Int, sortTitle: String, action: @escaping () -> Void) -> some View {
+        preference(key: TVDockAccessoryKey.self, value: TVDockAccessory(filterCount: filterCount, sortTitle: sortTitle, action: action))
+    }
+}
+
 enum TVDockLayoutMetrics {
     /// Gap between the side dock and page content: the TV safe-area margin.
     static let pageLeadingMargin: CGFloat = 80
@@ -53,12 +92,21 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
     @Binding var position: TVDockPosition
     /// These pages start right at the side dock and keep their own margins, so their artwork can touch the dock.
     var fullBleedPages: Set<ID> = []
+    /// Top-dock mode only: pages with a hero that should start at the top of the screen, behind the capsule.
+    var topOverlayPages: Set<ID> = []
+    /// Top-dock mode only: the only pages that begin below the capsule. Every other page runs behind it.
+    var topStackedPages: Set<ID> = []
     @ViewBuilder let content: (ID) -> Content
 
     @Environment(\.zelefinSurfaces) private var surfaces
     @FocusState private var focusedEntry: ID?
     @FocusState private var positionToggleFocused: Bool
     @State private var router = TVDockFocusRouter()
+    @State private var shownBackdropPage: String?
+    /// Set while a detail page is open on the current page, so the dock floats over its hero as it does from Home.
+    @State private var detailShown = false
+    @State private var accessory: TVDockAccessory?
+    @State private var dockHeight: CGFloat = 96
 
     var body: some View {
         Group {
@@ -73,13 +121,28 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
                 }
                 .ignoresSafeArea(.container, edges: .leading)
             case .top:
-                // Stacked: the page begins under the dock so overlay chrome (Search) cannot
-                // collide with it. Heroes no longer paint under the capsule in this mode.
-                VStack(spacing: 0) {
-                    topDock
-                    page
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                // One structure for every page, so opening a detail page never rebuilds the stack (that would pop it).
+                // Floating pages (Home) and any opened detail page run behind the glass capsule. Stacked pages begin
+                // under it: they are padded by the dock's height so overlay chrome (Search) cannot collide with it.
+                let stacked = topStackedPages.contains(selection) && !detailShown
+                page
+                    .environment(\.zelefinBackdropInherited, stacked)
+                    // An overlay, not a safe-area inset: pages that ignore the top safe area (Library, Search, hero
+                    // pages) would otherwise slide under the dock. Stacked pages are padded by the dock's height instead.
+                    .padding(.top, stacked ? dockHeight : 0)
+                    .overlay(alignment: .top) {
+                        topDock
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
+                    }
+                    // The picture is drawn once behind both the dock and the page, so the dock sits on it; a stacked
+                    // page reports which picture is its own and draws nothing itself.
+                    .background {
+                        PageBackdropBackground(page: shownBackdropPage ?? "dock:\(String(describing: selection))")
+                            .environment(\.zelefinBackdropInherited, false)
+                    }
+                    .onPreferenceChange(PageBackdropPageKey.self) { shownBackdropPage = $0 }
+                    .onPreferenceChange(TVDetailShownKey.self) { detailShown = $0 }
+                    .onPreferenceChange(TVDockAccessoryKey.self) { accessory = $0 }
             }
         }
         .background(Color.zelefinPage.ignoresSafeArea())
@@ -119,32 +182,16 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
         .focusSection()
     }
 
-    /// The rail runs the full height of the screen and meets its left edge, square cornered.
-    /// It carries the Settings pages' backdrop: the canvas surface with the accent colour
-    /// radiating from the top leading corner, plus a hairline edge.
+    /// Full-height rail against the left edge: flat accent canvas, thin edge.
     private var sideDockBackground: some View {
-        let shape = Rectangle()
-        return ZStack {
-            shape.fill(surfaces.canvas)
-            // Same gradient effect as the Settings backdrop.
-            shape.fill(
-                RadialGradient(
-                    colors: [Color.accentColor.opacity(0.30), .clear],
-                    center: .topLeading,
-                    startRadius: 0,
-                    endRadius: 1100
-                )
-            )
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 1
-            )
-        }
-        .ignoresSafeArea()
+        Rectangle()
+            .fill(surfaces.canvas)
+            .overlay(alignment: .trailing) {
+                Rectangle()
+                    .fill(Color.accentColor.opacity(0.28))
+                    .frame(width: 1)
+            }
+            .ignoresSafeArea()
     }
 
     /// Floating Liquid Glass capsule centred above the page, like the iPad top dock.
@@ -160,9 +207,22 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
+        // Always its natural height, whether it floats over Home or sits above another page.
+        .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .trailing) {
-            ProfileMenu(diameter: 60)
-                .padding(.trailing, 60)
+            HStack(spacing: 24) {
+                if let accessory {
+                    TVFilterSortBar(
+                        filterCount: accessory.filterCount,
+                        sortTitle: accessory.sortTitle,
+                        onSort: accessory.action,
+                        onFilter: accessory.action,
+                        compact: true
+                    )
+                }
+                ProfileMenu(diameter: 60)
+            }
+            .padding(.trailing, 60)
         }
         .focusSection()
     }
@@ -335,7 +395,7 @@ private struct TVDockLabel<ID: Hashable>: View {
 
     private var shape: AnyShape {
         switch style {
-        case .stacked: AnyShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        case .stacked: AnyShape(RoundedRectangle(cornerRadius: PosterMetrics.thumbCornerRadius, style: .continuous))
         case .inline: AnyShape(Capsule())
         }
     }

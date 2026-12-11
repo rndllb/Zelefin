@@ -131,9 +131,13 @@ struct SeerrRequestView: View {
                         .padding(.horizontal, 4)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, pageMargin)
             .padding(.top, 8)
             .padding(.bottom, 32)
+            #if os(tvOS)
+            .frame(maxWidth: 1300, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
+            #endif
         }
         .background(surfaces.canvas.ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -144,11 +148,13 @@ struct SeerrRequestView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         #endif
+        #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 CloseButton { dismiss() }
             }
         }
+        #endif
         .zelefinAccentTint()
         .task { await load() }
         .onChange(of: is4k) { _, _ in
@@ -162,11 +168,27 @@ struct SeerrRequestView: View {
         }
     }
 
+    private var pageMargin: CGFloat {
+        #if os(tvOS)
+        TVHomeLayout.margin
+        #else
+        16
+        #endif
+    }
+
+    private var posterSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 200, height: 300)
+        #else
+        CGSize(width: 84, height: 126)
+        #endif
+    }
+
     private var header: some View {
         HStack(alignment: .top, spacing: 14) {
             PosterImage(url: title.posterURL)
-                .frame(width: 84, height: 126)
-                .posterCard(cornerRadius: 10)
+                .frame(width: posterSize.width, height: posterSize.height)
+                .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
             VStack(alignment: .leading, spacing: 8) {
                 Text(title.name)
                     .font(.title3.weight(.bold))
@@ -215,7 +237,7 @@ struct SeerrRequestView: View {
                 summaryRow(AppLanguage.string("ui.seasons", default: "Seasons"), value: seasonSummary)
             }
         }
-        .background(surfaces.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(surfaces.raised, in: PosterMetrics.shape)
     }
 
     private func summaryRow(_ title: String, value: String) -> some View {
@@ -253,14 +275,14 @@ struct SeerrRequestView: View {
             } label: {
                 decisionLabel(isSubmitting ? AppLanguage.string("ui.approving", default: "Approving…") : AppLanguage.string("ui.approve", default: "Approve"), filled: true)
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .disabled(isSubmitting || (isEditingRequest && !canSubmit))
             Button {
                 Task { await decide(approve: false) }
             } label: {
                 decisionLabel(AppLanguage.string("ui.decline", default: "Decline"), filled: false, destructive: true)
             }
-            .buttonStyle(.plain)
+            .zelefinPosterButton()
             .disabled(isSubmitting)
             if choosesServer {
                 Button {
@@ -270,7 +292,7 @@ struct SeerrRequestView: View {
                 } label: {
                     decisionLabel(isEditingRequest ? AppLanguage.string("ui.done_editing", default: "Done Editing") : "Edit Request", filled: false)
                 }
-                .buttonStyle(.plain)
+                .zelefinPosterButton()
                 .disabled(isSubmitting)
             }
         }
@@ -349,7 +371,7 @@ struct SeerrRequestView: View {
                         }
                     }
                 }
-                .background(surfaces.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(surfaces.raised, in: PosterMetrics.shape)
             }
         }
     }
@@ -373,7 +395,7 @@ struct SeerrRequestView: View {
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
     }
 
     private var divider: some View {
@@ -400,7 +422,7 @@ struct SeerrRequestView: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.tint)
-                    .buttonStyle(.plain)
+                    .zelefinPosterButton()
                 }
             }
             VStack(spacing: 0) {
@@ -411,7 +433,7 @@ struct SeerrRequestView: View {
                     seasonToggle(season)
                 }
             }
-            .background(surfaces.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(surfaces.raised, in: PosterMetrics.shape)
             Text(AppLanguage.string("Already requested or available seasons stay off. Specials stay off unless you turn them on.", default: "Already requested or available seasons stay off. Specials stay off unless you turn them on."))
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.45))
@@ -430,7 +452,7 @@ struct SeerrRequestView: View {
                 .background(.tint, in: Capsule(style: .continuous))
                 .opacity(canSubmit ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
+        .zelefinPosterButton()
         .disabled(!canSubmit)
     }
 

@@ -415,9 +415,9 @@ struct SettingsAboutView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 18)
-        .background(surfaces.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(surfaces.raised, in: PosterMetrics.shape)
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            PosterMetrics.shape
                 .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
         )
     }
@@ -458,9 +458,9 @@ struct SettingsAboutView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(surfaces.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(surfaces.raised, in: PosterMetrics.shape)
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                PosterMetrics.shape
                     .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
             )
             #if os(tvOS)
@@ -488,7 +488,7 @@ struct SettingsAboutView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(surfaces.raised.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(surfaces.raised.opacity(0.72), in: PosterMetrics.shape)
     }
 }
 

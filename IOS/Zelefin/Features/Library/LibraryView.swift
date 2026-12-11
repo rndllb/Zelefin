@@ -9,6 +9,12 @@ enum LibraryPageLayout {
     }
 }
 
+/// Library page cards share the global content squircle.
+enum LibraryCardMetrics {
+    static var cornerRadius: CGFloat { PosterMetrics.cornerRadius }
+    static var shape: RoundedRectangle { PosterMetrics.shape }
+}
+
 struct LibraryView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.tabBarPlacement) private var tabBarPlacement
@@ -16,6 +22,10 @@ struct LibraryView: View {
     @AppStorage(LibraryLayoutPreferences.orderKey) private var libraryOrderRaw = ""
     @AppStorage(LibraryLayoutPreferences.hiddenKey) private var libraryHiddenRaw = ""
     @AppStorage(LibraryLayoutPreferences.pageHiddenKey) private var pageHiddenRaw = ""
+    @AppStorage(LibraryLayoutPreferences.statsHiddenKey) private var statsHidden = false
+    #if os(tvOS)
+    @AppStorage(TVDockPosition.storageKey) private var tvDockPositionRaw = TVDockPosition.side.rawValue
+    #endif
     @State private var errorMessage: String?
     @State private var headerVisible = true
     @State private var showsOrganize = false
@@ -36,6 +46,9 @@ struct LibraryView: View {
     private var isLoading: Bool {
         page.catalog.isEmpty && !page.isLoaded && errorMessage == nil
     }
+
+    private var showsStats: Bool { !statsHidden }
+    private var statsAbove: Bool { LibraryLayoutPreferences.statsAbove(orderRaw: libraryOrderRaw) }
 
     private var hiddenPageBlocks: Set<LibraryPageBlock> {
         LibraryLayoutPreferences.hiddenBlocks(from: pageHiddenRaw)
@@ -71,14 +84,17 @@ struct LibraryView: View {
                         tvLibraryContent(pageWidth: proxy.size.width)
                         #else
                         VStack(alignment: .leading, spacing: 32) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                if let catalogCounts, catalogCounts.showsHeaderStats {
-                                    LibraryServerStats(counts: catalogCounts)
-                                }
-                                rooms
+                            if showsOverviewStrip {
+                                overviewStrip
                             }
-                            if showsJumpRow {
-                                jumpRow
+                            if showsStats, statsAbove {
+                                LibraryStatsSection()
+                                    .padding(.horizontal, 16)
+                            }
+                            rooms
+                            if showsStats, !statsAbove {
+                                LibraryStatsSection()
+                                    .padding(.horizontal, 16)
                             }
                             if !collectionCovers.isEmpty {
                                 collections
@@ -102,11 +118,12 @@ struct LibraryView: View {
                 #if os(tvOS)
                 // Like Home: the page runs from the dock to the right edge and up to the top,
                 // instead of leaving a black bar by the dock.
-                .ignoresSafeArea(.container, edges: [.horizontal, .top])
+                // With the dock along the top, the page stays below it instead of running under it.
+                .ignoresSafeArea(.container, edges: TVDockPosition.resolve(tvDockPositionRaw) == .top ? [.horizontal] : [.horizontal, .top])
                 #endif
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         #if !os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .top) {
@@ -211,10 +228,44 @@ struct LibraryView: View {
     }
 
     private var rooms: some View {
+        #if targetEnvironment(macCatalyst)
+        macRoomsCarousel
+        #else
+        stackedRooms
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    /// On a Mac window the cards sit in a sideways row, like Apple TV, instead of one wide stacked list.
+    private var macRoomsCarousel: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 16) {
+                ForEach(libraries) { library in
+                    NavigationLink {
+                        LibraryRoomPage(library: library)
+                    } label: {
+                        LibraryRoomBand(
+                            library: library,
+                            covers: covers[library.id] ?? [],
+                            showsArtwork: library.libraryKind != .liveTV,
+                            countCaption: roomCounts[library.id]?.caption
+                        )
+                        .frame(width: 460)
+                    }
+                    .zelefinPosterButton(cornerRadius: LibraryCardMetrics.cornerRadius)
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollClipDisabled()
+    }
+    #endif
+
+    private var stackedRooms: some View {
         VStack(spacing: 12) {
             ForEach(libraries) { library in
                 NavigationLink {
-                    LibraryItemsView(library: library)
+                    LibraryRoomPage(library: library)
                 } label: {
                     LibraryRoomBand(
                         library: library,
@@ -223,7 +274,7 @@ struct LibraryView: View {
                         countCaption: roomCounts[library.id]?.caption
                     )
                 }
-                .zelefinPosterButton()
+                .zelefinPosterButton(cornerRadius: LibraryCardMetrics.cornerRadius)
             }
         }
         .padding(.horizontal, 16)
@@ -238,42 +289,111 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 40) {
             tvHeader
             tvRoomsShelf
-            if showsJumpRow {
-                tvJumpShelf(pageWidth: pageWidth)
+            if showsStats {
+                LibraryStatsSection()
+                    .padding(.horizontal, TVHomeLayout.margin)
             }
             if !collectionCovers.isEmpty {
                 tvCollectionsShelf
             }
         }
         .frame(width: LibraryPageLayout.contentWidth(pageWidth: pageWidth), alignment: .leading)
-        .padding(.top, 96)
+        // With the dock along the top the page already starts below it; on the side it starts at the screen top.
+        .padding(.top, TVDockPosition.resolve(tvDockPositionRaw) == .top ? 32 : 96)
         .padding(.bottom, 48)
     }
 
-    /// Plain page header at Home's margin — no hero banner on this page. The server stats
-    /// get the same card they have on iOS, under the title, with the random-title button
-    /// from iOS at the card's right end.
+    /// Plain page header at Home's margin — no hero banner. Stats and browse shortcuts
+    /// share one raised card; the random-title dice sits in the card's trailing cell.
     private var tvHeader: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(AppLanguage.string("library.title", default: "Library"))
-                .font(.system(size: 48, weight: .bold))
-                .foregroundStyle(.white)
-            if let catalogCounts, catalogCounts.showsHeaderStats {
-                ZStack(alignment: .trailing) {
-                    LibraryServerStats(counts: catalogCounts, trailingContentInset: 129)
-                    // The dice is the card's right-most cell: same hairline divider as
-                    // between the stats, and no fill of its own until it is focused.
-                    HStack(spacing: 20) {
-                        Rectangle()
-                            .fill(Color.white.opacity(0.16))
-                            .frame(width: 1, height: 44)
-                        tvRandomButton
-                    }
-                    .padding(.trailing, 28)
+        VStack(alignment: .leading, spacing: 28) {
+            // Title on the left, the library's size on the right, on one line.
+            HStack(alignment: .lastTextBaseline, spacing: 32) {
+                Text(AppLanguage.string("library.title", default: "Library"))
+                    .font(.system(size: 48, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 24)
+                if showsHeaderLine {
+                    tvStats(headerStats)
                 }
+            }
+            if showsOverviewStrip {
+                tvShortcuts
             }
         }
         .padding(.horizontal, TVHomeLayout.margin)
+    }
+
+    /// The library's size as one quiet line beside the title. Not buttons, so no card or boxes.
+    private func tvStats(_ counts: ServerCatalogCounts?) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 36) {
+            tvFact(counts?.movies, "Movies")
+            tvFact(counts?.shows, "Shows")
+            tvFact(counts?.episodes, "Episodes")
+            if let videos = counts?.videos, videos > 0 {
+                tvFact(videos, "Videos")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tvFact(_ value: Int?, _ label: String) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 8) {
+            AnimatedCount(target: Double(value ?? 0), isLoading: value == nil, format: { Int($0.rounded()).formatted(.number.grouping(.automatic)) })
+                .font(.system(size: 32, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(AccentPreferences.current)
+            Text(label)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+
+    /// Browse shortcuts and the random-title dice as one row of separate glass buttons.
+    private var tvShortcuts: some View {
+        TVGlassContainer(spacing: 28) {
+            // Same 28 pt gap as the library cards, so the tiles line up with them.
+            HStack(spacing: 28) {
+                ForEach(visibleJumpBlocks) { block in
+                    tvShortcut(block)
+                }
+                tvRandomButton
+            }
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private func tvShortcut(_ block: LibraryPageBlock) -> some View {
+        switch block {
+        case .favorites:
+            tvShortcutLink(block) {
+                CatalogBrowseView(title: AppLanguage.string("library.favorites", default: "Favorites"), libraryKind: .favorites, showsBackButton: true)
+            }
+        case .watchlist:
+            tvShortcutLink(block) {
+                CatalogBrowseView(title: AppLanguage.string("library.watchlist", default: "Watchlist"), libraryKind: .watchlist, showsBackButton: true)
+            }
+        case .downloaded:
+            tvShortcutLink(block) { DownloadedItemsView() }
+        case .genres:
+            tvShortcutLink(block) { LibraryGenresView() }
+        case .collections:
+            EmptyView()
+        }
+    }
+
+    private func tvShortcutLink<Destination: View>(
+        _ block: LibraryPageBlock,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            TVShortcutTile(title: block.title, systemImage: block.systemImage)
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
     }
 
     /// The iOS randomizer: just the dice, rolling the same way it does on iOS while it picks.
@@ -290,45 +410,30 @@ struct LibraryView: View {
     }
 
     private var tvRoomsShelf: some View {
-        // Two wide on Apple TV, with the same card iOS and Mac use, scaled up so the
-        // cards stand taller. The TV-only card this replaces lost its title on the
-        // Collections card once artwork loaded.
-        LazyVGrid(
-            columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)],
-            spacing: 28
-        ) {
-            ForEach(libraries) { library in
-                NavigationLink {
-                    LibraryItemsView(library: library)
-                } label: {
-                    LibraryRoomBand(
-                        library: library,
-                        covers: covers[library.id] ?? [],
-                        showsArtwork: library.libraryKind != .liveTV,
-                        countCaption: roomCounts[library.id]?.caption
-                    )
-                    .environment(\.zelefinSidebarLayout, ZelefinSidebarLayout(scale: 1.5, contentWidth: 0, expandedWidth: 0))
+        // A row you swipe through, like the rows on Home. The cards are the same ones iOS and Mac use,
+        // scaled up so they stand wider and taller, and a few run past the edge to invite scrolling.
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: DetailRowLayout.spacing) {
+                ForEach(libraries) { library in
+                    NavigationLink {
+                        LibraryRoomPage(library: library)
+                    } label: {
+                        LibraryRoomBand(
+                            library: library,
+                            covers: covers[library.id] ?? [],
+                            showsArtwork: library.libraryKind != .liveTV,
+                            countCaption: roomCounts[library.id]?.caption
+                        )
+                        .environment(\.zelefinSidebarLayout, ZelefinSidebarLayout(scale: 2, contentWidth: 0, expandedWidth: 0))
+                        .frame(width: 880)
+                    }
+                    .zelefinPosterButton(cornerRadius: LibraryCardMetrics.cornerRadius)
                 }
-                .zelefinPosterButton()
             }
         }
-        .padding(.horizontal, TVHomeLayout.margin)
+        .contentMargins(.horizontal, TVHomeLayout.margin, for: .scrollContent)
+        .scrollClipDisabled()
         .focusSection()
-    }
-
-    /// Browse tiles spread across the same width as the stats card above them.
-    private func tvJumpShelf(pageWidth: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: AppLanguage.string("library.browse", default: "Browse"), showsChevron: false)
-            HStack(spacing: DetailRowLayout.spacing) {
-                ForEach(visibleJumpBlocks) { block in
-                    jumpTile(block)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal, TVHomeLayout.margin)
-            .focusSection()
-        }
     }
 
     private var tvCollectionsShelf: some View {
@@ -359,8 +464,17 @@ struct LibraryView: View {
     }
     #endif
 
-    private var showsJumpRow: Bool {
-        visibleJumpBlocks.isEmpty == false
+    private var showsOverviewStrip: Bool {
+        showsHeaderLine || !visibleJumpBlocks.isEmpty
+    }
+
+    /// The counts line is always there: ticking numbers while the totals load, then the real ones.
+    private var showsHeaderLine: Bool {
+        catalogCounts == nil || catalogCounts?.showsHeaderStats == true
+    }
+
+    private var headerStats: ServerCatalogCounts? {
+        catalogCounts?.showsHeaderStats == true ? catalogCounts : nil
     }
 
     private var visibleJumpBlocks: [LibraryPageBlock] {
@@ -370,32 +484,69 @@ struct LibraryView: View {
         }
     }
 
-    private var jumpRow: some View {
-        HStack(spacing: 10) {
-            ForEach(visibleJumpBlocks) { block in
-                jumpTile(block)
+    #if !os(tvOS)
+    /// The library's size as one quiet line (plain numbers in the accent colour, no card), then a row of
+    /// equal glass tiles for the shortcuts, as wide as the room cards below. The random-title dice stays in the top bar.
+    private var overviewStrip: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if showsHeaderLine {
+                libraryStatsLine(headerStats)
+            }
+            LibraryGlassGroup(spacing: 10) {
+                HStack(spacing: 10) {
+                    ForEach(visibleJumpBlocks) { block in
+                        jumpStripCell(block)
+                    }
+                }
             }
         }
         .padding(.horizontal, 16)
     }
 
+    private func libraryStatsLine(_ counts: ServerCatalogCounts?) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 16) {
+            libraryFact(counts?.movies, "Movies")
+            libraryFact(counts?.shows, "Shows")
+            libraryFact(counts?.episodes, "Episodes")
+            if let videos = counts?.videos, videos > 0 {
+                libraryFact(videos, "Videos")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func libraryFact(_ value: Int?, _ label: String) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 5) {
+            AnimatedCount(target: Double(value ?? 0), isLoading: value == nil, format: { Int($0.rounded()).formatted(.number.grouping(.automatic)) })
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(AccentPreferences.current)
+            Text(label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
     @ViewBuilder
-    private func jumpTile(_ block: LibraryPageBlock) -> some View {
+    private func jumpStripCell(_ block: LibraryPageBlock) -> some View {
         switch block {
         case .favorites:
-            jumpLink(block.title, systemImage: block.systemImage) {
+            jumpStripLink(block) {
                 CatalogBrowseView(title: AppLanguage.string("library.favorites", default: "Favorites"), libraryKind: .favorites, showsBackButton: true)
             }
         case .watchlist:
-            jumpLink(block.title, systemImage: block.systemImage) {
+            jumpStripLink(block) {
                 CatalogBrowseView(title: AppLanguage.string("library.watchlist", default: "Watchlist"), libraryKind: .watchlist, showsBackButton: true)
             }
         case .downloaded:
-            jumpLink(block.title, systemImage: block.systemImage) {
+            jumpStripLink(block) {
                 DownloadedItemsView()
             }
         case .genres:
-            jumpLink(block.title, systemImage: block.systemImage) {
+            jumpStripLink(block) {
                 LibraryGenresView()
             }
         case .collections:
@@ -403,18 +554,23 @@ struct LibraryView: View {
         }
     }
 
-    private func jumpLink<Destination: View>(
-        _ title: String,
-        systemImage: String,
+    private func jumpStripLink<Destination: View>(
+        _ block: LibraryPageBlock,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink {
             destination()
         } label: {
-            LibraryJumpTile(title: title, systemImage: systemImage)
+            LibraryShortcutTile(title: block.title) {
+                Image(systemName: block.systemImage)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(.white)
+                    .symbolRenderingMode(.hierarchical)
+            }
         }
-        .zelefinPosterButton()
+        .buttonStyle(.plain)
     }
+    #endif
 
     private var collections: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -572,144 +728,75 @@ struct LibraryView: View {
     }
 }
 
-private struct LibraryServerStats: View {
-    @Environment(\.zelefinSurfaces) private var surfaces
-    let counts: ServerCatalogCounts
-    /// Width kept clear at the card's trailing end (the TV dice cell sits there), so the
-    /// four stats divide the remaining width equally and each stays centred in its segment.
-    var trailingContentInset: CGFloat = 0
+#if !os(tvOS)
+/// Several glass shapes sharing one layer on iOS 26; a plain container before that.
+struct LibraryGlassGroup<Content: View>: View {
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 0) {
-            fact(counts.movies, label: "Movies")
-            divider
-            fact(counts.shows, label: "Shows")
-            divider
-            fact(counts.episodes, label: "Episodes")
-            if counts.videos > 0 {
-                divider
-                fact(counts.videos, label: "Videos")
-            }
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
         }
-        .padding(.trailing, trailingContentInset)
-        .frame(height: cardHeight)
-        .background(surfaces.raised)
-        .posterCard(cornerRadius: 16)
-        #if os(tvOS)
-        // The TV header already sits on Home's margin, so the card spans that full width.
-        .padding(.horizontal, 0)
-        #else
-        .padding(.horizontal, 16)
-        #endif
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-    }
-
-    private var cardHeight: CGFloat {
-        #if os(tvOS)
-        96
-        #else
-        64
-        #endif
-    }
-
-    private var summary: String {
-        var parts = [
-            "\(formatted(counts.movies)) movies",
-            "\(formatted(counts.shows)) shows",
-            "\(formatted(counts.episodes)) episodes"
-        ]
-        if counts.videos > 0 {
-            parts.append("\(formatted(counts.videos)) videos")
-        }
-        return parts.joined(separator: ", ")
-    }
-
-    private func fact(_ value: Int, label: String) -> some View {
-        VStack(spacing: factSpacing) {
-            Text(formatted(value))
-                .font(valueFont)
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(label)
-                .font(labelFont)
-                .foregroundStyle(.white.opacity(0.72))
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var factSpacing: CGFloat {
-        #if os(tvOS)
-        4
-        #else
-        2
-        #endif
-    }
-
-    private var valueFont: Font {
-        #if os(tvOS)
-        .system(size: 34, weight: .semibold)
-        #else
-        .title3.weight(.semibold)
-        #endif
-    }
-
-    private var labelFont: Font {
-        #if os(tvOS)
-        .system(size: 20, weight: .medium)
-        #else
-        .caption.weight(.medium)
-        #endif
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.16))
-            .frame(width: 1, height: dividerHeight)
-    }
-
-    private var dividerHeight: CGFloat {
-        #if os(tvOS)
-        44
-        #else
-        28
-        #endif
-    }
-
-    private func formatted(_ value: Int) -> String {
-        value.formatted(.number.grouping(.automatic))
     }
 }
+
+/// A square glass tile: icon over a short label. Tiles in a row share its width equally.
+struct LibraryShortcutTile<Icon: View>: View {
+    var title: String
+    @ViewBuilder var icon: Icon
+
+    private let shape = PosterMetrics.shape
+
+    var body: some View {
+        VStack(spacing: 6) {
+            icon
+                .frame(height: 26)
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
+        .frame(height: 76)
+        .modifier(LibraryTileGlass(shape: shape))
+        .contentShape(shape)
+    }
+}
+
+private struct LibraryTileGlass: ViewModifier {
+    let shape: RoundedRectangle
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content
+                .background(.ultraThinMaterial, in: shape)
+                .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.8) }
+        }
+    }
+}
+#endif
 
 #if os(tvOS)
 /// Dice in the stats card. Focus is read inside the button label, where tvOS sets it:
 /// focused, the cell fills with the accent gradient in the card's own corners and the dice turns dark.
 private struct TVRandomDiceLabel: View {
-    @Environment(\.isFocused) private var isFocused
     let face: Int
     let rolling: Bool
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-    }
-
     var body: some View {
-        RandomDiceIcon(face: face)
-            .frame(width: 52, height: 52)
-            .foregroundStyle(isFocused ? .black : .white)
-            .randomDiceSpin(rolling: rolling)
-            .frame(width: 80, height: 80)
-            .background {
-                if isFocused {
-                    shape.fill(LinearGradient.zelefinAccentFocus)
-                }
-            }
-            .contentShape(shape)
-            .scaleEffect(isFocused ? 1.08 : 1)
-            .animation(.easeOut(duration: 0.16), value: isFocused)
+        TVShortcutTileFace(title: AppLanguage.string("library.random_short", default: "Random")) {
+            RandomDiceIcon(face: face)
+                .frame(width: 44, height: 44)
+                .foregroundStyle(.white)
+                .randomDiceSpin(rolling: rolling)
+        }
     }
 }
 #endif
@@ -722,6 +809,7 @@ private struct LibraryRoomBand: View {
     let covers: [MediaItem]
     var showsArtwork = true
     var countCaption: String?
+    @AppStorage(LibraryLayoutPreferences.cardPictureKey) private var showsPicture = false
     /// Cinematic backdrop from a collection member when the box set itself has none.
     @State private var memberWashURL: URL?
 
@@ -737,23 +825,30 @@ private struct LibraryRoomBand: View {
         -24 * sidebarLayout.scale
     }
 
-    /// Same art the fan prefers — tagged posters — so the wash is not stuck on an
-    /// untagged box set whose parent-backdrop URL 404s into the raised fill.
-    private var washLead: MediaItem? {
-        fanArt.first ?? covers.first
-    }
-
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(library.displayName)
+                    #if os(tvOS)
+                    // Smaller and kept on one line, so a long name shrinks instead of breaking mid-word.
+                    .font(.system(size: 42, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    #else
+                    // One line that shrinks to fit, so a long name never breaks mid-word ("Collec-tions").
                     .font(.title.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    #endif
                     .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
                 if let caption {
                     Text(caption)
+                        #if os(tvOS)
+                        .font(.system(size: 27, weight: .medium))
+                        .lineLimit(1)
+                        #else
                         .font(.subheadline.weight(.medium))
+                        #endif
                         .foregroundStyle(.white.opacity(0.62))
                 }
             }
@@ -768,25 +863,82 @@ private struct LibraryRoomBand: View {
         .padding(.trailing, 16)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
         .background {
-            ZStack {
-                wash
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.82),
-                        Color.black.opacity(0.38),
-                        Color.black.opacity(0.12)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
+            if showsPicture {
+                ZStack {
+                    wash
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.82), Color.black.opacity(0.38), Color.black.opacity(0.12)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+            } else {
+                frostedAccent
             }
         }
-        .posterCard(cornerRadius: 18)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .posterCard(cornerRadius: LibraryCardMetrics.cornerRadius)
+        .contentShape(LibraryCardMetrics.shape)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(caption.map { "\(library.displayName), \($0)" } ?? library.displayName)
-        .task(id: washLead?.id) {
+        .task(id: showsPicture ? washLead?.id : nil) {
             await resolveMemberWash()
+        }
+    }
+
+    /// Same art the fan prefers, so the picture is not stuck on an untagged box set whose backdrop 404s.
+    private var washLead: MediaItem? {
+        fanArt.first ?? covers.first
+    }
+
+    @ViewBuilder
+    private var wash: some View {
+        if showsArtwork, let url = memberWashURL ?? washURL(for: washLead) {
+            PosterImage(url: url, contentMode: .fill)
+        } else {
+            surfaces.raised
+        }
+    }
+
+    /// Prefer an image the cover owns; a parent backdrop with no tag 404s for box sets.
+    private func washURL(for lead: MediaItem?) -> URL? {
+        guard let lead, let client = session.library else { return nil }
+        if lead.backdropImageTag != nil || !lead.backdropImageTags.isEmpty {
+            return client.backdropURL(for: lead)
+        }
+        return client.primaryURL(for: lead) ?? client.backdropURL(for: lead)
+    }
+
+    private func resolveMemberWash() async {
+        memberWashURL = nil
+        guard showsPicture, library.libraryKind == .collections || washLead?.kind == .collection,
+              let lead = washLead
+        else { return }
+        let members = await Self.posterMembers(for: lead.id, library: session.library)
+        guard !Task.isCancelled else { return }
+        for member in members {
+            if member.backdropImageTag != nil || !member.backdropImageTags.isEmpty,
+               let url = session.library?.backdropURL(for: member)
+            {
+                memberWashURL = url
+                return
+            }
+        }
+        for member in members {
+            if let url = session.library?.backdropURL(for: member) ?? session.library?.primaryURL(for: member) {
+                memberWashURL = url
+                return
+            }
+        }
+    }
+
+    private static func posterMembers(for parentID: String, library: (any LibraryServing)?) async -> [MediaItem] {
+        switch library {
+        case let client as JellyfinLibraryClient:
+            return await client.collectionPosterMembers(parentID: parentID)
+        case let client as EmbyLibraryClient:
+            return await client.collectionPosterMembers(parentID: parentID)
+        default:
+            return []
         }
     }
 
@@ -804,60 +956,14 @@ private struct LibraryRoomBand: View {
         }
     }
 
-    @ViewBuilder
-    private var wash: some View {
-        if showsArtwork, let url = memberWashURL ?? washURL(for: washLead) {
-            PosterImage(url: url, contentMode: .fill)
-        } else {
-            surfaces.raised
-        }
-    }
-
-    /// Prefer an image the cover owns. `backdropURL` can return a parent Backdrop
-    /// with no tag that 404s for box sets, which left Collections on a blank fill
-    /// even though the fan posters on the right loaded fine.
-    private func washURL(for lead: MediaItem?) -> URL? {
-        guard let lead, let client = session.library else { return nil }
-        if lead.backdropImageTag != nil || !lead.backdropImageTags.isEmpty {
-            return client.backdropURL(for: lead)
-        }
-        return client.primaryURL(for: lead) ?? client.backdropURL(for: lead)
-    }
-
-    private func resolveMemberWash() async {
-        memberWashURL = nil
-        guard library.libraryKind == .collections || washLead?.kind == .collection,
-              let lead = washLead
-        else { return }
-        let members = await Self.posterMembers(for: lead.id, library: session.library)
-        guard !Task.isCancelled else { return }
-        for member in members {
-            if member.backdropImageTag != nil || !member.backdropImageTags.isEmpty,
-               let url = session.library?.backdropURL(for: member)
-            {
-                memberWashURL = url
-                return
+    /// Built like the Apple TV side dock: the flat accent canvas with a thin accent edge. No gradient,
+    /// no artwork behind the text, so the mini posters carry the card.
+    private var frostedAccent: some View {
+        surfaces.canvas
+            .overlay {
+                LibraryCardMetrics.shape
+                    .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 1)
             }
-        }
-        for member in members {
-            if let url = session.library?.backdropURL(for: member)
-                ?? session.library?.primaryURL(for: member)
-            {
-                memberWashURL = url
-                return
-            }
-        }
-    }
-
-    private static func posterMembers(for parentID: String, library: (any LibraryServing)?) async -> [MediaItem] {
-        switch library {
-        case let client as JellyfinLibraryClient:
-            return await client.collectionPosterMembers(parentID: parentID)
-        case let client as EmbyLibraryClient:
-            return await client.collectionPosterMembers(parentID: parentID)
-        default:
-            return []
-        }
     }
 
     private var fanArt: [MediaItem] {
@@ -883,7 +989,7 @@ private struct LibraryRoomBand: View {
                 ForEach(Array(art.enumerated()), id: \.element.id) { index, item in
                     PosterImage(url: session.library?.primaryURL(for: item), contentMode: .fill)
                         .frame(width: posterSize.width, height: posterSize.height)
-                        .posterCard(cornerRadius: 8)
+                        .posterCard(cornerRadius: PosterMetrics.thumbCornerRadius)
                         .shadow(color: .black.opacity(0.5), radius: 8, x: -3, y: 2)
                         .offset(x: step * CGFloat(index))
                         .zIndex(Double(index))
@@ -895,63 +1001,21 @@ private struct LibraryRoomBand: View {
 
 }
 
-private struct LibraryJumpTile: View {
-    @Environment(\.zelefinSurfaces) private var surfaces
-    let title: String
-    let systemImage: String
+/// One row of the Arrange list: a library card or the Stats section.
+private enum LibraryArrangeItem: Identifiable, Equatable {
+    case room(MediaLibrary)
+    case stats
 
-    var body: some View {
-        VStack(spacing: tileSpacing) {
-            Image(systemName: systemImage)
-                .font(iconFont)
-                .foregroundStyle(.white)
-                .symbolRenderingMode(.hierarchical)
-            Text(title)
-                .font(titleFont)
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+    var id: String {
+        switch self {
+        case let .room(library): library.id
+        case .stats: LibraryLayoutPreferences.statsToken
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: tileHeight)
-        .background(surfaces.raised)
-        .posterCard(cornerRadius: 14)
-        .accessibilityLabel(title)
-    }
-
-    private var tileSpacing: CGFloat {
-        #if os(tvOS)
-        12
-        #else
-        8
-        #endif
-    }
-
-    private var tileHeight: CGFloat {
-        #if os(tvOS)
-        150
-        #else
-        88
-        #endif
-    }
-
-    private var iconFont: Font {
-        #if os(tvOS)
-        .system(size: 36, weight: .medium)
-        #else
-        .title2.weight(.medium)
-        #endif
-    }
-
-    private var titleFont: Font {
-        #if os(tvOS)
-        .system(size: 24, weight: .semibold)
-        #else
-        .subheadline.weight(.semibold)
-        #endif
     }
 }
 
+/// The Library page's arrangement, as a native grouped list like Settings. Drag the handles to reorder; the eye
+/// hides a row. Stats can sit above the library cards (drag it to the top) or below them.
 private struct LibraryOrganizeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -959,60 +1023,62 @@ private struct LibraryOrganizeView: View {
     @Binding var orderRaw: String
     @Binding var hiddenRaw: String
     @Binding var pageHiddenRaw: String
-    @State private var rows: [MediaLibrary] = []
-    @State private var draggingID: String?
-    @State private var dragTranslation: CGFloat = 0
-
-    private let rowStride: CGFloat = 84
+    @AppStorage(LibraryLayoutPreferences.statsHiddenKey) private var statsHidden = false
+    @AppStorage(LibraryLayoutPreferences.cardPictureKey) private var cardPicture = false
+    @State private var items: [LibraryArrangeItem] = []
 
     var body: some View {
-        ScrollView(showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 28) {
-                Text(AppLanguage.string("library.arrange_footer", default: "Hold a room and drag it up or down. The eye hides it from Library."))
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.72))
-                    .fixedSize(horizontal: false, vertical: true)
+        List {
+            Section {
+                ForEach(items) { item in
+                    row(item)
+                }
+                .onMove(perform: move)
+            } header: {
+                Text(AppLanguage.string("library.arrange_cards", default: "Library Page"))
+            } footer: {
+                Text(AppLanguage.string(
+                    "library.arrange_footer",
+                    default: "Drag the handles to reorder. Drag Stats to the top to show it above your library cards. The eye hides a row."
+                ))
+            }
+            .zelefinRowBackground()
 
-                VStack(spacing: 10) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, library in
-                        roomRow(library, index: index)
+            Section {
+                Toggle(AppLanguage.string("library.card_picture", default: "Picture on Library Cards"), isOn: $cardPicture)
+            } footer: {
+                Text(AppLanguage.string("library.card_picture_footer", default: "Shows each library's artwork behind its name on the cards, instead of the plain card."))
+            }
+            .zelefinRowBackground()
+
+            Section {
+                ForEach(LibraryPageBlock.allCases) { block in
+                    Toggle(isOn: blockBinding(block)) {
+                        Label(block.title, systemImage: block.systemImage)
                     }
                 }
+            } header: {
+                Text(AppLanguage.string("library.also_on_library", default: "Also on Library"))
+            } footer: {
+                Text(AppLanguage.string("library.also_on_library_footer", default: "These stay under your rooms. Hide any you don’t need."))
+            }
+            .zelefinRowBackground()
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(AppLanguage.string("library.also_on_library", default: "Also on Library"))
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Text(AppLanguage.string("library.also_on_library_footer", default: "These stay under your rooms. Hide any you don’t need."))
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.72))
-                        .fixedSize(horizontal: false, vertical: true)
-                    VStack(spacing: 10) {
-                        ForEach(LibraryPageBlock.allCases) { block in
-                            shortcutRow(block)
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-
+            Section {
                 Button(AppLanguage.string("library.reset_arrangement", default: "Reset arrangement")) {
                     orderRaw = ""
                     hiddenRaw = ""
                     pageHiddenRaw = ""
+                    statsHidden = false
+                    cardPicture = false
+                    items = Self.items(libraries: libraries, orderRaw: "")
                 }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.72))
-                .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 28)
+            .zelefinRowBackground()
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
-        .navigationTitle(AppLanguage.string("library.arrange_title", default: "Arrange"))
-        .navigationBarTitleDisplayMode(.inline)
+        .zelefinSettingsChrome(title: AppLanguage.string("library.arrange_title", default: "Arrange"), systemImage: "rectangle.3.group.fill")
         #if !os(tvOS)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .environment(\.editMode, .constant(.active))
         #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -1021,180 +1087,92 @@ private struct LibraryOrganizeView: View {
             }
         }
         .onAppear {
-            if rows.isEmpty { rows = libraries }
+            if items.isEmpty { items = Self.items(libraries: libraries, orderRaw: orderRaw) }
         }
-        .onChange(of: libraries.map(\.id).joined(separator: ",")) { _, _ in
-            guard draggingID == nil else { return }
-            rows = libraries
+        .onChange(of: libraries.map(\.id).joined(separator: ",")) {
+            items = Self.items(libraries: libraries, orderRaw: orderRaw)
         }
-        .onChange(of: orderRaw) { _, _ in
-            Task { await session.pushDisplayPreferences() }
-        }
-        .onChange(of: hiddenRaw) { _, _ in
-            Task { await session.pushDisplayPreferences() }
-        }
-        .onChange(of: pageHiddenRaw) { _, _ in
-            Task { await session.pushDisplayPreferences() }
-        }
-        .task {
-            await session.pullDisplayPreferences()
-        }
+        .onChange(of: orderRaw) { Task { await session.pushDisplayPreferences() } }
+        .onChange(of: hiddenRaw) { Task { await session.pushDisplayPreferences() } }
+        .onChange(of: pageHiddenRaw) { Task { await session.pushDisplayPreferences() } }
+        .task { await session.pullDisplayPreferences() }
     }
 
-    private func roomRow(_ library: MediaLibrary, index: Int) -> some View {
-        let shown = isShown(library.id)
-        let isDragging = draggingID == library.id
-        return HStack(spacing: 4) {
-            Image(systemName: "line.3.horizontal")
-                .font(.body.weight(.bold))
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-                .gesture(dragGesture(for: library.id))
-                .accessibilityHidden(true)
+    /// The saved order, with Stats first when the saved order says so and last otherwise.
+    private static func items(libraries: [MediaLibrary], orderRaw: String) -> [LibraryArrangeItem] {
+        let rooms = LibraryLayoutPreferences.arranged(libraries, orderRaw: orderRaw).map(LibraryArrangeItem.room)
+        return LibraryLayoutPreferences.statsAbove(orderRaw: orderRaw) ? [.stats] + rooms : rooms + [.stats]
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(library.name)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if !shown {
-                    Text(AppLanguage.string("library.hidden", default: "Hidden"))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .gesture(dragGesture(for: library.id))
-
-            Button {
+    @ViewBuilder
+    private func row(_ item: LibraryArrangeItem) -> some View {
+        switch item {
+        case let .room(library):
+            let shown = !LibraryLayoutPreferences.resolvedHidden(from: hiddenRaw, libraries: libraries).contains(library.id)
+            arrangeRow(title: library.name, systemImage: Self.symbol(for: library), shown: shown) {
                 setShown(!shown, id: library.id)
-            } label: {
-                Image(systemName: shown ? "eye" : "eye.slash")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .zelefinPosterButton()
-            .accessibilityHidden(true)
+        case .stats:
+            arrangeRow(
+                title: AppLanguage.string("stats.title", default: "Stats"),
+                systemImage: "chart.bar.fill",
+                shown: !statsHidden
+            ) {
+                statsHidden.toggle()
+            }
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .frame(minHeight: 74)
-        .background(Color.white.opacity(shown ? 0.08 : 0.04))
-        .posterCard(cornerRadius: 18)
-        .scaleEffect(isDragging ? 1.03 : 1)
-        .shadow(color: .black.opacity(isDragging ? 0.45 : 0), radius: 16, y: 8)
-        .offset(y: rowOffset(for: library.id, index: index))
-        .zIndex(isDragging ? 1 : 0)
-        .animation(isDragging ? nil : .smooth(duration: 0.22), value: neighborOffset(for: index))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(shown ? library.name : "\(library.name), hidden")
-        .accessibilityHint(AppLanguage.string("ui.drag_to_change_order", default: "Drag to change order"))
-        .accessibilityAction(named: Text(AppLanguage.string("library.move_up", default: "Move up"))) { move(library.id, by: -1) }
-        .accessibilityAction(named: Text(AppLanguage.string("library.move_down", default: "Move down"))) { move(library.id, by: 1) }
-        .accessibilityAction(named: Text(shown ? AppLanguage.string("ui.hide", default: "Hide") : "Show")) { setShown(!shown, id: library.id) }
     }
 
-    private func shortcutRow(_ block: LibraryPageBlock) -> some View {
-        let shown = isBlockShown(block)
-        return HStack(spacing: 12) {
-            Image(systemName: block.systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+    private static func symbol(for library: MediaLibrary) -> String {
+        switch library.libraryKind {
+        case .movies: "film.fill"
+        case .shows: "tv.fill"
+        case .liveTV: "antenna.radiowaves.left.and.right"
+        case .youTube: "play.rectangle.fill"
+        default: "square.stack.fill"
+        }
+    }
+
+    private func arrangeRow(title: String, systemImage: String, shown: Bool, toggle: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .foregroundStyle(AccentPreferences.current)
                 .frame(width: 28)
-            Text(block.title)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+            Text(title)
+                .foregroundStyle(shown ? .primary : .secondary)
             Spacer(minLength: 8)
-            Button {
-                setBlockShown(!shown, block)
-            } label: {
+            Button(action: toggle) {
                 Image(systemName: shown ? "eye" : "eye.slash")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                    .foregroundStyle(shown ? AccentPreferences.current : Color.secondary)
+                    .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
-            .zelefinPosterButton()
-            .accessibilityHidden(true)
+            .buttonStyle(.plain)
+            .accessibilityLabel(shown ? AppLanguage.string("ui.hide", default: "Hide") : "Show")
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .frame(minHeight: 64)
-        .background(Color.white.opacity(shown ? 0.08 : 0.04))
-        .posterCard(cornerRadius: 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(shown ? block.title : "\(block.title), hidden")
-        .accessibilityAction(named: Text(shown ? AppLanguage.string("ui.hide", default: "Hide") : "Show")) { setBlockShown(!shown, block) }
     }
 
-    private func dragGesture(for id: String) -> some Gesture {
-        #if os(tvOS)
-        TapGesture()
-        #else
-        DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { value in
-                if draggingID != id {
-                    draggingID = id
-                    dragTranslation = 0
-                }
-                dragTranslation = value.translation.height
+    private func move(from offsets: IndexSet, to destination: Int) {
+        var next = items
+        next.move(fromOffsets: offsets, toOffset: destination)
+        // Stats only has two places, so it snaps to whichever end it was dropped nearer: top or bottom.
+        if let index = next.firstIndex(of: .stats), index != 0, index != next.count - 1 {
+            next.remove(at: index)
+            if index * 2 < next.count {
+                next.insert(.stats, at: 0)
+            } else {
+                next.append(.stats)
             }
-            .onEnded { _ in
-                guard let from = rows.firstIndex(where: { $0.id == id }) else {
-                    draggingID = nil
-                    dragTranslation = 0
-                    return
-                }
-                let target = targetIndex(from: from)
-                if target != from {
-                    rows.move(fromOffsets: IndexSet(integer: from), toOffset: target > from ? target + 1 : target)
-                    orderRaw = LibraryLayoutPreferences.orderRaw(from: rows)
-                }
-                dragTranslation = 0
-                draggingID = nil
-            }
-        #endif
-    }
-
-    private func targetIndex(from index: Int) -> Int {
-        let shift = Int((dragTranslation / rowStride).rounded())
-        return min(max(0, index + shift), max(rows.count - 1, 0))
-    }
-
-    private func rowOffset(for id: String, index: Int) -> CGFloat {
-        if draggingID == id { return dragTranslation }
-        return neighborOffset(for: index)
-    }
-
-    private func neighborOffset(for index: Int) -> CGFloat {
-        guard let draggingID, let from = rows.firstIndex(where: { $0.id == draggingID }) else { return 0 }
-        let target = targetIndex(from: from)
-        if from < target, index > from, index <= target { return -rowStride }
-        if from > target, index < from, index >= target { return rowStride }
-        return 0
-    }
-
-    private func move(_ id: String, by delta: Int) {
-        guard let from = rows.firstIndex(where: { $0.id == id }) else { return }
-        let target = from + delta
-        guard rows.indices.contains(target) else { return }
-        withAnimation(.smooth(duration: 0.22)) {
-            rows.move(fromOffsets: IndexSet(integer: from), toOffset: delta > 0 ? target + 1 : target)
         }
-        orderRaw = LibraryLayoutPreferences.orderRaw(from: rows)
-    }
-
-    private func isShown(_ id: String) -> Bool {
-        !LibraryLayoutPreferences.resolvedHidden(from: hiddenRaw, libraries: rows).contains(id)
+        withAnimation(.smooth(duration: 0.22)) { items = next }
+        let rooms = next.compactMap { item -> MediaLibrary? in
+            if case let .room(library) = item { library } else { nil }
+        }
+        orderRaw = LibraryLayoutPreferences.orderRaw(from: rooms, statsAbove: next.first == .stats)
     }
 
     private func setShown(_ shown: Bool, id: String) {
-        var hidden = LibraryLayoutPreferences.resolvedHidden(from: hiddenRaw, libraries: rows)
+        var hidden = LibraryLayoutPreferences.resolvedHidden(from: hiddenRaw, libraries: libraries)
         if shown {
             hidden.remove(id)
         } else {
@@ -1203,18 +1181,19 @@ private struct LibraryOrganizeView: View {
         hiddenRaw = LibraryLayoutPreferences.hiddenRaw(from: hidden)
     }
 
-    private func isBlockShown(_ block: LibraryPageBlock) -> Bool {
-        !LibraryLayoutPreferences.hiddenBlocks(from: pageHiddenRaw).contains(block)
-    }
-
-    private func setBlockShown(_ shown: Bool, _ block: LibraryPageBlock) {
-        var hidden = LibraryLayoutPreferences.hiddenBlocks(from: pageHiddenRaw)
-        if shown {
-            hidden.remove(block)
-        } else {
-            hidden.insert(block)
-        }
-        pageHiddenRaw = LibraryLayoutPreferences.pageHiddenRaw(from: hidden)
+    private func blockBinding(_ block: LibraryPageBlock) -> Binding<Bool> {
+        Binding(
+            get: { !LibraryLayoutPreferences.hiddenBlocks(from: pageHiddenRaw).contains(block) },
+            set: { isOn in
+                var hidden = LibraryLayoutPreferences.hiddenBlocks(from: pageHiddenRaw)
+                if isOn {
+                    hidden.remove(block)
+                } else {
+                    hidden.insert(block)
+                }
+                pageHiddenRaw = LibraryLayoutPreferences.pageHiddenRaw(from: hidden)
+            }
+        )
     }
 }
 
@@ -1276,7 +1255,7 @@ struct LibraryGenresView: View {
                 }
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()
         .catalogPushedChrome(title: AppLanguage.string("library.genres", default: "Genres")) { EmptyView() }
@@ -1365,7 +1344,7 @@ struct LibraryItemsView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             CatalogIndexBar(progress: indexProgress)
                             LazyVGrid(columns: columns, spacing: PosterGridLayout.gridRowSpacing) {
-                                ForEach(shownItems) { item in
+                                LetterSectionedItems(items: shownItems, sectioned: query.sort == .name && trimmedSearch.isEmpty) { item in
                                     NavigationLink {
                                         LibraryItemRoute(item: item)
                                     } label: {
@@ -1383,7 +1362,7 @@ struct LibraryItemsView: View {
                     }
                 }
                 if !shownItems.isEmpty {
-                    CatalogAlphabetRail(items: shownItems) { id in
+                    CatalogAlphabetRail(items: shownItems, sectioned: query.sort == .name && trimmedSearch.isEmpty) { id in
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -1393,7 +1372,7 @@ struct LibraryItemsView: View {
                 }
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground()
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()
         .catalogPushedChrome(title: library.displayName) {
@@ -1417,14 +1396,14 @@ struct LibraryItemsView: View {
         )
         .task { await loadOptions() }
         .task(id: library.id) {
-            let stored = CatalogQueryStore.load(key: CatalogQueryStore.key(kind: library.libraryKind, libraryID: library.id))
+            let stored = CatalogQueryStore.load(key: CatalogQueryStore.key(kind: library.libraryKind, libraryID: library.id, userID: session.session?.userID))
             if query != stored {
                 query = stored
             }
             await load()
         }
         .onChange(of: query) { _, next in
-            CatalogQueryStore.save(key: CatalogQueryStore.key(kind: library.libraryKind, libraryID: library.id), query: next)
+            CatalogQueryStore.save(key: CatalogQueryStore.key(kind: library.libraryKind, libraryID: library.id, userID: session.session?.userID), query: next)
             guard !showFilters, !showSort else { return }
             Task { await load() }
         }
@@ -1505,5 +1484,25 @@ struct LibraryItemsView: View {
         }
         indexProgress = nil
         CatalogIndexLiveActivity.sync(nil)
+    }
+}
+
+
+/// A library's page. Apple TV opens the same page the dock shows, so Movies and Shows look and behave
+/// the same wherever you reach them from.
+struct LibraryRoomPage: View {
+    let library: MediaLibrary
+
+    var body: some View {
+        #if os(tvOS)
+        CatalogBrowseView(
+            title: library.name,
+            libraryKind: library.libraryKind,
+            libraryID: library.id,
+            showsBackButton: true
+        )
+        #else
+        LibraryItemsView(library: library)
+        #endif
     }
 }

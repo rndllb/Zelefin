@@ -406,6 +406,8 @@
     <string name="settings_home_footer_merged">In-progress titles and the next episode after you finish one appear in a single Continue Watching row. Each title is still labeled CONTINUE or NEXT.</string>
     <string name="settings_home_footer_split">Keep in-progress titles in Continue Watching and the next episode after you finish one in Next Up.</string>
     <string name="settings_featured_hero_footer">What the Home hero cycles through, and how tall the Featured and title-page backdrops run. Compact shows more of a landscape image; Tall is the previous full-bleed height. Recently Added is the default content.</string>
+    <string name="settings_page_backdrops">Picture Backgrounds</string>
+    <string name="settings_page_backdrops_footer">Puts a soft, frosted picture from your library behind your main pages, chosen to match your accent color. Turn off for plain backgrounds.</string>
     <string name="settings_poster_badges_footer">Rating stars, 4K/HDR/Atmos marks, and the watched check on posters. Turn any of them off to quiet the covers.</string>
     <string name="settings_start_page_footer">The page Zelefin opens to when you launch it. Home is the default.</string>
     <string name="settings_library_dock_footer">Turn on a custom library, such as Anime, to put it in the dock.</string>

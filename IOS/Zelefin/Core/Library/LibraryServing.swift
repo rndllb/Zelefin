@@ -69,6 +69,8 @@ protocol LibraryServing: AnyObject, Sendable {
     func trickplayTileURL(itemID: String, info: TrickplayInfo, time: TimeInterval) -> URL?
 
     func resumeItemsIgnoringErrors() async -> [MediaItem]
+    /// Every movie and episode the user has watched, with its last play date and play count. Powers Stats.
+    func watchHistory() async -> [WatchRecord]?
     func nextUpItemsIgnoringErrors() async -> [MediaItem]
     func recentlyWatchedIgnoringErrors() async -> [MediaItem]
     func featuredItemsIgnoringErrors() async -> [MediaItem]
@@ -198,6 +200,9 @@ protocol LibraryServing: AnyObject, Sendable {
 }
 
 extension LibraryServing {
+    /// Servers and demo catalogs that can't list watch history show an empty Stats page.
+    func watchHistory() async -> [WatchRecord]? { [] }
+
     func programStillURL(for item: MediaItem) -> URL? {
         programStillURL(for: item, channel: nil)
     }

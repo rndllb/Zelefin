@@ -649,7 +649,7 @@ private fun FilterChoices(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(ZelefinThumbShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             decorationBox = { inner ->
@@ -756,7 +756,7 @@ private fun SectionGroup(content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = SettingsGroupMargin)
             .clip(SettingsGroupShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         content()
     }

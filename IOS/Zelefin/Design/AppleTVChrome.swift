@@ -102,16 +102,41 @@ enum PosterMetrics {
         CGSize(width: 152, height: aboutCardHeight)
     }
 
-    static var aboutCardCornerRadius: CGFloat {
-        16
-    }
+    static var aboutCardCornerRadius: CGFloat { cornerRadius }
 
+    /// Continuous squircle for posters, shelf cards, and content tiles.
     static var cornerRadius: CGFloat {
         #if os(tvOS)
+        28
+        #else
         16
+        #endif
+    }
+
+    /// Nested / compact artwork (fan stacks, search thumbs, sheet posters).
+    static var thumbCornerRadius: CGFloat {
+        #if os(tvOS)
+        14
         #else
         10
         #endif
+    }
+
+    /// Quality, rating, and similar corner tags on posters.
+    static var tagCornerRadius: CGFloat {
+        6 * badgeScale
+    }
+
+    static var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+
+    static var thumbShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: thumbCornerRadius, style: .continuous)
+    }
+
+    static var tagShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: tagCornerRadius, style: .continuous)
     }
 
     static var rowSpacing: CGFloat {
@@ -296,9 +321,16 @@ struct CatalogIndexBar: View {
                 }
                 CatalogIndexTrack(fraction: progress.fraction, isDeterminate: progress.isDeterminate)
             }
+            #if os(tvOS)
+            // Same left and right edges as the first and last poster in a row.
+            .padding(.horizontal, 79)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
+            #else
             .padding(.horizontal, 16)
             .padding(.top, 2)
             .padding(.bottom, 10)
+            #endif
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(progress.label)
             .accessibilityValue(progress.countLabel)
@@ -955,7 +987,7 @@ struct GenrePosterCard: View {
         let fittedHeight = height ?? PosterMetrics.portraitSize.height * sidebarLayout.scale
         let size = CGSize(width: fittedWidth, height: fittedHeight)
         ZStack(alignment: .bottomLeading) {
-            GenreCardBackdrop(base: surfaces.genreBase, glow: surfaces.genreGlow)
+            GenreCardBackdrop(palette: surfaces.genrePalette(for: title))
                 .overlay(alignment: .topTrailing) { monogram(in: size) }
                 .clipped()
             VStack(alignment: .leading, spacing: size.width * 0.05) {
@@ -987,7 +1019,8 @@ struct GenrePosterCard: View {
                 .font(.custom("Outfit", size: size.height * 0.72).weight(.black))
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [surfaces.genreGlow.opacity(0.75), surfaces.genreGlow.opacity(0.05)],
+                        // Light tone of the accent, not the glow: the glow is the card's own colour, so it vanished into it.
+                        colors: [surfaces.content.opacity(0.42), surfaces.content.opacity(0.06)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -998,32 +1031,69 @@ struct GenrePosterCard: View {
         }
     }
 }
-/// Dot grid under an off-centre elliptical glow, both in the accent hue. Same layers as the CSS
-/// `radial-gradient(#ffffff33 1px, transparent 1px)` at 16px, then
-/// `radial-gradient(150% 80% at 25% 75%, glow/0.5 35%, base 100%)` over a `base` fill.
+/// Fine film grain, tiled over genre art. Black and white specks at low alpha, so it reads as a
+/// subtle texture in the gradient rather than a pattern. Generated once from a fixed seed.
+private enum GenreGrain {
+    static let image: UIImage = {
+        let side = 128
+        var state: UInt64 = 0x9E3779B97F4A7C15
+        func next() -> UInt64 {
+            state ^= state << 13
+            state ^= state >> 7
+            state ^= state << 17
+            return state
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        return renderer.image { ctx in
+            for y in 0..<side * 2 {
+                for x in 0..<side * 2 {
+                    let r = next()
+                    let alpha = Double(r & 0xFF) / 255 * 0.16
+                    let tone: CGFloat = (r >> 8) & 1 == 0 ? 1 : 0
+                    ctx.cgContext.setFillColor(gray: tone, alpha: alpha)
+                    ctx.cgContext.fill(CGRect(x: CGFloat(x) / 2, y: CGFloat(y) / 2, width: 0.5, height: 0.5))
+                }
+            }
+        }
+    }()
+}
+
+/// Three-colour gradient in the accent hue with a subtle grain. Each genre gets its own palette and
+/// either a linear or an off-centre elliptical radial gradient (`GenrePalette`). The radial version
+/// is the original CSS `radial-gradient(150% 80% at 25% 75%, ...)` over a `base` fill.
 struct GenreCardBackdrop: View {
-    let base: Color
-    let glow: Color
-    /// A touch above the CSS 0.5 so the accent reads through on small cards.
-    static let glowOpacity = 0.6
+    let palette: GenrePalette
+    /// Strong enough that the accent glow reads on small genre cards.
+    static let glowOpacity = 0.78
 
     var body: some View {
         Canvas { context, size in
             let bounds = CGRect(origin: .zero, size: size)
-            context.fill(Path(bounds), with: .color(base))
+            context.fill(Path(bounds), with: .color(palette.base))
 
-            let spacing: CGFloat = 16
-            var dots = Path()
-            var y = spacing / 2
-            while y < size.height {
-                var x = spacing / 2
-                while x < size.width {
-                    dots.addEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
-                    x += spacing
-                }
-                y += spacing
+            if palette.isLinear {
+                // Glow at the start of the direction, through the mid colour, down to the base.
+                let radians = palette.linearAngle * .pi / 180
+                let direction = CGPoint(x: cos(radians), y: sin(radians))
+                let half = (abs(direction.x) * size.width + abs(direction.y) * size.height) / 2
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                context.fill(
+                    Path(bounds),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0),
+                            .init(color: palette.mid, location: 0.5),
+                            .init(color: palette.base, location: 1)
+                        ]),
+                        startPoint: CGPoint(x: center.x - direction.x * half, y: center.y - direction.y * half),
+                        endPoint: CGPoint(x: center.x + direction.x * half, y: center.y + direction.y * half)
+                    )
+                )
+                return
             }
-            context.fill(dots, with: .color(.white.opacity(0.2)))
 
             // A radial gradient is circular, so squash the context to make the 150% x 80% ellipse.
             let radiusX = size.width * 1.5
@@ -1036,15 +1106,24 @@ struct GenreCardBackdrop: View {
                 Path(CGRect(x: 0, y: 0, width: size.width, height: size.height / squash)),
                 with: .radialGradient(
                     Gradient(stops: [
-                        .init(color: glow.opacity(GenreCardBackdrop.glowOpacity), location: 0),
-                        .init(color: glow.opacity(GenreCardBackdrop.glowOpacity), location: 0.35),
-                        .init(color: base, location: 1)
+                        .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0),
+                        .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0.2),
+                        .init(color: palette.mid, location: 0.6),
+                        .init(color: palette.base, location: 1)
                     ]),
-                    center: CGPoint(x: size.width * 0.25, y: size.height * 0.75 / squash),
+                    center: CGPoint(
+                        x: size.width * palette.radialCenter.x,
+                        y: size.height * palette.radialCenter.y / squash
+                    ),
                     startRadius: 0,
                     endRadius: radiusX
                 )
             )
+        }
+        .overlay {
+            Image(uiImage: GenreGrain.image)
+                .resizable(resizingMode: .tile)
+                .allowsHitTesting(false)
         }
         .accessibilityHidden(true)
     }
@@ -1091,7 +1170,7 @@ struct PosterRatingBadge: View {
         }
         .padding(.horizontal, 5 * scale)
         .padding(.vertical, 2.5 * scale)
-        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3 * scale, style: .continuous))
+        .background(.black.opacity(0.78), in: PosterMetrics.tagShape)
         .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
         .accessibilityElement()
         .accessibilityLabel("Rated \(text) out of 10")
@@ -2473,10 +2552,13 @@ extension View {
     }
 
     /// Poster and shelf buttons. The plain style on Apple TV paints a white platter, and the card style draws no ring the remote can follow.
+    /// Pass `cornerRadius` when the label uses a non-default squircle so the focus ring matches.
     @ViewBuilder
-    func zelefinPosterButton() -> some View {
+    func zelefinPosterButton(cornerRadius: CGFloat = PosterMetrics.cornerRadius) -> some View {
         #if os(tvOS)
-        self.buttonStyle(TVPosterButtonStyle())
+        self
+            .buttonStyle(TVPosterButtonStyle(cornerRadius: cornerRadius))
+            .focusEffectDisabled()
         #else
         self.buttonStyle(.plain)
         #endif
@@ -2486,12 +2568,13 @@ extension View {
 #if os(tvOS)
 private struct TVPosterButtonBody: View {
     let configuration: ButtonStyleConfiguration
+    var cornerRadius: CGFloat
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         configuration.label
             .overlay {
-                RoundedRectangle(cornerRadius: PosterMetrics.cornerRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: isFocused ? 5 : 0)
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
@@ -2499,8 +2582,10 @@ private struct TVPosterButtonBody: View {
 }
 
 struct TVPosterButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = PosterMetrics.cornerRadius
+
     func makeBody(configuration: Configuration) -> some View {
-        TVPosterButtonBody(configuration: configuration)
+        TVPosterButtonBody(configuration: configuration, cornerRadius: cornerRadius)
     }
 }
 #endif
@@ -3230,7 +3315,7 @@ struct ZelefinSettingsTextField: View {
     var body: some View {
         #if os(tvOS)
         let shown = text.isEmpty ? title : (secure ? String(repeating: "•", count: text.count) : text)
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = PosterMetrics.shape
         ZStack(alignment: .leading) {
             TVLoginTextInput(
                 text: $text,

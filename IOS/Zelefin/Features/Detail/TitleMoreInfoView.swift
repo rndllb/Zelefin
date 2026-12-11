@@ -123,7 +123,7 @@ struct TitleMoreInfoView: View {
                     .padding(.horizontal, 5)
                     .padding(.vertical, 3)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        PosterMetrics.tagShape
                             .strokeBorder(.white.opacity(0.85), lineWidth: 1)
                     }
                     .accessibilityHidden(true)

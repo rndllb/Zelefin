@@ -84,7 +84,7 @@ internal object LoginPalette {
     val Periwinkle = Color(0.60f, 0.59f, 0.82f)
     val Action = Brush.horizontalGradient(listOf(Lavender, Sky))
 }
-private val CardShape = RoundedCornerShape(18.dp)
+private val CardShape = ZelefinPosterShape
 
 @Composable
 fun ConnectScreen(

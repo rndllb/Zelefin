@@ -271,10 +271,10 @@ struct RemoteImagePickerView: View {
                     contentMode: kind == .logo ? .fit : .fill
                 )
                 .aspectRatio(kind.previewAspectRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(PosterMetrics.thumbShape)
                 .overlay {
                     if busyID == image.id {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        PosterMetrics.thumbShape
                             .fill(Color.black.opacity(0.45))
                         ProgressView()
                             .tint(.white)
@@ -330,7 +330,7 @@ struct RemoteImagePickerView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                PosterMetrics.thumbShape
                     .fill(kind == option ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.08)))
             )
         }
