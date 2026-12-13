@@ -9,7 +9,20 @@ import kotlinx.serialization.json.contentOrNull
 
 /** Which API an account talks to. Silo's Jellyfin-compatible API counts as [Jellyfin]. */
 @Serializable
-enum class ServerKind { Jellyfin, Emby }
+enum class ServerKind { Jellyfin, Emby, Evey }
+
+/**
+ * What an Evey account keeps beside the session token: the account's rotating refresh token and the
+ * profile in use. The profile id is the saved account's `userId`, so each profile is its own account.
+ */
+@Serializable
+data class EveyLink(
+    val refreshToken: String,
+    val accountUserId: String,
+    val profileId: String,
+    val profileName: String,
+    val profileHasPin: Boolean = false,
+)
 
 @Serializable
 data class SavedSession(
@@ -26,18 +39,22 @@ data class SavedSession(
     /** Present when signed in through Silo's own sign-in and household profiles. */
     val siloLink: SiloLink? = null,
     val serverKind: ServerKind = ServerKind.Jellyfin,
+    val eveyLink: EveyLink? = null,
 ) {
     val isEmbyServer: Boolean get() = serverKind == ServerKind.Emby
+
+    val isEveyServer: Boolean get() = serverKind == ServerKind.Evey
 
     /** A Jellyfin server proper: SyncPlay, server plugins, backups, and branding. */
     val hasJellyfinExtras: Boolean get() = serverKind == ServerKind.Jellyfin && !isSiloServer
 
     /** Admin tools, item editing, playlists, collections, likes, and remote control: Jellyfin and Emby, not Silo. */
-    val hasServerTools: Boolean get() = !isSiloServer
+    val hasServerTools: Boolean get() = !isSiloServer && !isEveyServer
 
     val serverTypeName: String
         get() = when {
             isEmbyServer -> "Emby"
+            isEveyServer -> "Evey"
             isSiloServer -> "Silo"
             else -> "Jellyfin"
         }

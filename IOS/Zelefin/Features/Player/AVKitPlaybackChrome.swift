@@ -226,6 +226,7 @@ struct AVKitPlaybackChrome: View {
             iconButton("xmark", label: AppLanguage.string("common.close", default: "Close"), size: 17) {
                 onClose()
             }
+            .macTitlebarControl()
             Spacer(minLength: 8)
             Text(title)
                 .font(.headline)
@@ -253,6 +254,7 @@ struct AVKitPlaybackChrome: View {
                 }
                 AVKitPlaybackSettingsMenuButton(isOpen: settingsOpen, action: toggleSettings)
             }
+            .macTitlebarControl()
         }
         .foregroundStyle(.white)
         .padding(.top, 4)

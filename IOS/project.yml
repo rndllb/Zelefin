@@ -191,6 +191,10 @@ schemes:
       postActions:
         - script: sh "${SRCROOT}/scripts/inject-simulator-get-task-allow.sh"
           settingsTarget: Zelefin
+    run:
+      # On Intel Macs with AMD graphics, Metal API Validation aborts inside SwiftUI's own renderer
+      # (RenderBox, "texture has only 0 slices") on the first frame. The app runs fine without it.
+      enableGPUValidationMode: false
     test:
       targets:
         - ZelefinTests

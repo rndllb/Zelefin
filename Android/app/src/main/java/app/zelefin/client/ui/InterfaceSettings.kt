@@ -130,7 +130,7 @@ fun AppearanceSettings() {
 fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
     val model: ZelefinModel = viewModel()
     val context = LocalContext.current
-    val noLiveTv = state.isSiloServer
+    val noLiveTv = state.isSiloServer || state.isEveyServer
     LaunchedEffect(Unit) { model.pullDisplayPreferences() }
 
     AccentSection()

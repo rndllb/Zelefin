@@ -429,7 +429,7 @@ struct SectionGridView: View {
             }
             .padding(PosterGridLayout.pushedGridInsets)
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .zelefinPageBackground("section:\(section.id)")
         .zelefinPushedChrome(title: section.title) { EmptyView() }
     }
 

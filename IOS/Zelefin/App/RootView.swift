@@ -24,7 +24,7 @@ struct RootView: View {
                     ItemDetailView(itemID: item.id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button(AppLanguage.string("common.done", default: "Done")) { deepLinks.dismissPresentedItem() }
+                                CloseButton { deepLinks.dismissPresentedItem() }
                             }
                         }
                 }

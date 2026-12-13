@@ -59,39 +59,50 @@ enum MacBridge {
               let type = bundle.principalClass as? NSObject.Type else { return }
         let instance = type.init()
         instance.perform(NSSelectorFromString("start"))
+        let frames: @convention(block) () -> [NSValue] = {
+            MainActor.assumeIsolated { titlebarControlFrames() }.map { NSValue(cgRect: $0) }
+        }
+        instance.setValue(frames, forKey: "titlebarControls")
         bridge = instance
     }
 
-    @MainActor private static var titlebarControls: [UUID: CGRect] = [:]
+    /// Marks behind the controls drawn in the window's title bar strip.
+    @MainActor private static let titlebarMarks = NSHashTable<UIView>.weakObjects()
 
-    /// Records a control drawn in the window's title bar strip, in window points, or forgets it when
-    /// `frame` is nil. The bridge sends clicks inside these to the app rather than to the title bar.
     @MainActor
-    static func setTitlebarControl(_ id: UUID, frame: CGRect?) {
-        titlebarControls[id] = frame
-        bridge?.setValue(titlebarControls.values.map { NSValue(cgRect: $0) }, forKey: "titlebarControls")
+    static func addTitlebarMark(_ view: UIView) {
+        titlebarMarks.add(view)
+    }
+
+    /// Where those controls are right now, in window points. Read at the moment of a click: a saved
+    /// frame went stale when a page was still sliding in as it was measured, or when you came back to
+    /// a page. A page that's covered isn't in the window, so it isn't listed.
+    @MainActor
+    private static func titlebarControlFrames() -> [CGRect] {
+        titlebarMarks.allObjects
+            .filter { $0.window != nil && !$0.bounds.isEmpty }
+            .map { $0.convert($0.bounds, to: nil) }
     }
 }
 
-/// Lets clicks reach a control drawn level with the close, minimize, and zoom buttons, where the
-/// title bar otherwise takes them for dragging the window.
-private struct MacTitlebarControl: ViewModifier {
-    @State private var id = UUID()
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                MacBridge.setTitlebarControl(id, frame: frame)
-            }
-            .onDisappear {
-                MacBridge.setTitlebarControl(id, frame: nil)
-            }
+/// An empty view the size of the control it sits behind.
+private struct MacTitlebarMark: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        MacBridge.addTitlebarMark(view)
+        return view
     }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
 extension View {
+    /// Lets clicks reach a control drawn level with the close, minimize, and zoom buttons, where the
+    /// title bar otherwise takes them for dragging the window.
     func macTitlebarControl() -> some View {
-        modifier(MacTitlebarControl())
+        background(MacTitlebarMark())
     }
 }
 
@@ -181,6 +192,13 @@ private final class SidebarLayoutWatcher: UIView {
 }
 #endif
 
+#if !targetEnvironment(macCatalyst)
+extension View {
+    /// Only the Mac has a title bar to get through.
+    func macTitlebarControl() -> some View { self }
+}
+#endif
+
 @MainActor
 final class ZelefinAppDelegate: NSObject, UIApplicationDelegate {
     func application(
@@ -239,6 +257,12 @@ struct ZelefinApp: App {
     @AppStorage(AppLanguage.storageKey) private var appLanguageRaw = AppLanguage.system.rawValue
 
     init() {
+        #if targetEnvironment(macCatalyst) && DEBUG
+        // Xcode injects its view debugger into the app. A GPU driver that compiles shaders in a
+        // helper process (AMDRadeonRDNA4) hands the helper the same setting, and the helper can't
+        // load that library, so it dies and nothing gets compiled. This app already has it loaded.
+        unsetenv("DYLD_INSERT_LIBRARIES")
+        #endif
         PlaybackPreferences.moveEveryoneToMPVOnce()
     }
 

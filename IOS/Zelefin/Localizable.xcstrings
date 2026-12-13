@@ -29188,6 +29188,9 @@
         }
       }
     },
+    "Skip buttons appear when Evey has marked an intro or credits. For titles with none, Zelefin can ask TheIntroDB directly." : {
+
+    },
     "Skip buttons appear when Silo has found a recap, intro, credits or preview, including from its built-in TheIntroDB support. For titles with none, Zelefin can ask TheIntroDB directly." : {
       "localizations" : {
         "ar" : {

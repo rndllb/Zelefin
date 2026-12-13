@@ -1323,22 +1323,22 @@ struct ProfileSheetContainer: View {
             switch destination {
             case .profile:
                 ProfileView()
-                    .profileSheetToolbar(AppLanguage.string("common.done", default: "Done")) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar { ProfilePresentation.dismiss() }
             case .sessions:
                 SessionsView()
-                    .profileSheetToolbar(AppLanguage.string("common.done", default: "Done")) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar { ProfilePresentation.dismiss() }
             case .syncplay:
                 SyncPlayView()
-                    .profileSheetToolbar(AppLanguage.string("common.done", default: "Done")) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar { ProfilePresentation.dismiss() }
             case .scheduledTasks:
                 ScheduledTasksView()
-                    .profileSheetToolbar(AppLanguage.string("common.done", default: "Done")) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar { ProfilePresentation.dismiss() }
             case .settings:
                 SettingsView()
-                    .profileSheetToolbar(AppLanguage.string("common.done", default: "Done")) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar { ProfilePresentation.dismiss() }
             case .addUser:
                 AddAccountView()
-                    .profileSheetToolbar(AppLanguage.string("common.cancel", default: "Cancel"), cancellation: true) { ProfilePresentation.dismiss() }
+                    .profileSheetToolbar(AppLanguage.string("common.cancel", default: "Cancel")) { ProfilePresentation.dismiss() }
             }
         }
     }
@@ -1346,14 +1346,19 @@ struct ProfileSheetContainer: View {
 
 private extension View {
     @ViewBuilder
-    func profileSheetToolbar(_ title: String, cancellation: Bool = false, action: @escaping () -> Void) -> some View {
+    /// An X to close, or a titled button (Cancel) when a title is given.
+    func profileSheetToolbar(_ title: String? = nil, action: @escaping () -> Void) -> some View {
         #if os(tvOS)
-        // Full-screen on Apple TV: the Menu button closes it, so there is no Done button.
+        // Full-screen on Apple TV: the Menu button closes it, so there is no close button.
         self
         #else
         toolbar {
-            ToolbarItem(placement: cancellation ? .cancellationAction : .confirmationAction) {
-                Button(title, action: action)
+            ToolbarItem(placement: .cancellationAction) {
+                if let title {
+                    Button(title, action: action)
+                } else {
+                    CloseButton(action: action)
+                }
             }
         }
         #endif

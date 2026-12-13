@@ -43,7 +43,7 @@ struct ProfileView: View {
             .zelefinRowBackground()
             #endif
 
-            if session.hasSiloLink, !session.siloProfiles.isEmpty {
+            if session.hasSiloLink || session.isEveyServer, !session.siloProfiles.isEmpty {
                 Section {
                     profileStrip
                     if let profileError {
@@ -79,14 +79,14 @@ struct ProfileView: View {
 
             accountSection(overview)
 
-            if let overview {
+            if let overview, !session.isEveyServer {
                 librariesSection(overview)
                 limitsSection(overview)
                 capabilitiesSection(overview)
                 preferencesSection(overview)
             }
 
-            if session.session != nil, !accessToken.isEmpty {
+            if session.session != nil, !accessToken.isEmpty, !session.isEveyServer {
                 Section {
                     LabeledContent(AppLanguage.string("ui.device_token", default: "Device Token"), value: tokenVisible ? accessToken : maskedToken)
                     Button(tokenVisible ? AppLanguage.string("ui.hide_token", default: "Hide Token") : AppLanguage.string("ui.show_token", default: "Show Token")) {
@@ -234,6 +234,7 @@ struct ProfileView: View {
         isLoadingOverview = true
         overviewError = nil
         defer { isLoadingOverview = false }
+        guard !session.isEveyServer else { return }
         do {
             let user = try await session.currentUserDto()
             var ratingNames: [Int: String] = [:]
@@ -333,13 +334,13 @@ struct ProfileView: View {
     }
 
     private var canRemovePhoto: Bool {
-        guard !session.isSiloServer else { return false }
+        guard !session.isSiloServer, !session.isEveyServer else { return false }
         return session.session?.userImageTag != nil || localAvatar != nil
     }
 
     /// Silo's Jellyfin-compatible API can't change pictures; Silo's own sign-in can.
     private var canChangePhoto: Bool {
-        !session.isSiloServer || session.hasSiloLink
+        !session.isEveyServer && (!session.isSiloServer || session.hasSiloLink)
     }
 
     private func copyAccessToken() {

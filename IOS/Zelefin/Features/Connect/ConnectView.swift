@@ -55,6 +55,20 @@ struct ConnectView: View {
                         session.cancelSiloProfilePick()
                     }
                 )
+            } else if session.pendingEveySignIn != nil {
+                SiloWhoIsWatchingView(
+                    profiles: session.pendingEveyProfiles,
+                    footerTitle: "Use a different account",
+                    isBusy: isPickingProfile,
+                    errorMessage: signInError,
+                    onSelect: { profile, pin in
+                        await selectProfile(profile, pin: pin)
+                    },
+                    onFooter: {
+                        signInError = nil
+                        session.cancelSiloProfilePick()
+                    }
+                )
             } else {
                 #if os(tvOS)
                 tvSignIn
@@ -86,7 +100,7 @@ struct ConnectView: View {
                 }
             }
             #else
-            if serverType != .jellyfin {
+            if serverType != .jellyfin, serverType != .evey {
                 cancelQuickConnect()
             }
             #endif
@@ -133,7 +147,7 @@ struct ConnectView: View {
                     testConnectionButton
                 }
 
-                if serverType == .jellyfin {
+                if serverType == .jellyfin || serverType == .evey {
                     if isUsingQuickConnect {
                         quickConnectPanel
                             .padding(.top, 22)
@@ -460,7 +474,7 @@ struct ConnectView: View {
                         .controlSize(.small)
                         .tint(.white)
                 }
-                Text(isStartingQuickConnect ? AppLanguage.string("ui.starting", default: "STARTING…") : "JELLYFIN QUICK CONNECT")
+                Text(isStartingQuickConnect ? AppLanguage.string("ui.starting", default: "STARTING…") : "\(serverType.title.uppercased()) QUICK CONNECT")
                     .font(.caption.weight(.bold))
                     .tracking(0.9)
             }
@@ -499,6 +513,7 @@ struct ConnectView: View {
                 Text(quickConnectCode)
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .tracking(serverType == .evey ? 6 : 0)
                     .foregroundStyle(LoginPalette.primaryText)
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -510,7 +525,7 @@ struct ConnectView: View {
                     .padding(.vertical, 8)
             }
 
-            Text(AppLanguage.string("connect.quick_connect_help", default: "Open Jellyfin on another signed-in device and enter this code under Quick Connect."))
+            Text(serverType == .evey ? "Open Evey on another signed-in device and enter this code under Quick Connect." : AppLanguage.string("connect.quick_connect_help", default: "Open Jellyfin on another signed-in device and enter this code under Quick Connect."))
                 .font(.subheadline)
                 .foregroundStyle(LoginPalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -599,8 +614,20 @@ struct ConnectView: View {
 
         do {
             let url = try await ServerProbe().resolvedURL(from: address)
+            do {
+                try await session.ensureServerType(serverType, at: url)
+            } catch {
+                testMessage = error.localizedDescription
+                testDidSucceed = false
+                return
+            }
             if await SiloAccountClient.isSiloAddress(url) {
                 testMessage = "Silo is reachable. Sign in with your Silo account."
+                testDidSucceed = true
+                return
+            }
+            if await EveyAPI.isEveyServer(at: url) {
+                testMessage = "Evey is reachable."
                 testDidSucceed = true
                 return
             }
@@ -1107,7 +1134,7 @@ extension ConnectView {
     }
 
     private func tvCodeDigits(_ code: String?) -> some View {
-        let digits = Array((code ?? "").filter(\.isNumber))
+        let digits = Array((code ?? "").filter { $0.isNumber || $0.isLetter })
         let shown = digits.count == 6 ? digits : Array(repeating: Character("•"), count: 6)
         return HStack(spacing: 22) {
             tvDigitGroup(Array(shown.prefix(3)), dimmed: code == nil)

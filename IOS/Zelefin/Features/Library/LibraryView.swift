@@ -1081,9 +1081,8 @@ private struct LibraryOrganizeView: View {
         .environment(\.editMode, .constant(.active))
         #endif
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }
-                    .fontWeight(.semibold)
+            ToolbarItem(placement: .cancellationAction) {
+                CloseButton { dismiss() }
             }
         }
         .onAppear {

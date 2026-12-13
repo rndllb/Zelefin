@@ -103,7 +103,7 @@ fun ConnectScreen(
         mutableStateOf(SignInServerType.entries.firstOrNull { it.name == prefs.getString("last-server-type", null) } ?: SignInServerType.Jellyfin)
     }
     val silo = serverType == SignInServerType.Silo
-    val quickConnect = serverType == SignInServerType.Jellyfin
+    val quickConnect = serverType == SignInServerType.Jellyfin || serverType == SignInServerType.Evey
     var password by rememberSaveable { mutableStateOf("") }
     var advanced by rememberSaveable { mutableStateOf(state.gatewayId.isNotBlank() || state.gatewaySecret.isNotBlank()) }
     var gatewayId by rememberSaveable { mutableStateOf(state.gatewayId) }
@@ -119,7 +119,7 @@ fun ConnectScreen(
     val chooseType = { type: SignInServerType ->
         if (type != serverType) {
             password = ""
-            if (type != SignInServerType.Jellyfin && state.quickConnect != null) onCancelQuickConnect()
+            if (type != SignInServerType.Jellyfin && type != SignInServerType.Evey && state.quickConnect != null) onCancelQuickConnect()
             serverType = type
         }
     }
@@ -307,6 +307,7 @@ fun ConnectScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 40.sp,
                             letterSpacing = 4.sp,
+                            textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -344,7 +345,7 @@ fun ConnectScreen(
                     if (quickConnect) {
                         Spacer(Modifier.height(10.dp))
                         LoginButton(
-                            title = "JELLYFIN QUICK CONNECT",
+                            title = "${serverType.name.uppercase()} QUICK CONNECT",
                             filled = false,
                             enabled = url.isNotBlank() && !state.busy,
                             onClick = { onQuickConnect(url) },
@@ -384,11 +385,13 @@ private fun ServerTypeTile(type: SignInServerType, selected: Boolean, size: Dp, 
         SignInServerType.Jellyfin -> R.drawable.jellyfin_logo
         SignInServerType.Silo -> R.drawable.silo_logo
         SignInServerType.Emby -> R.drawable.emby_logo
+        SignInServerType.Evey -> R.drawable.evey_logo
     }
     val inset = when (type) {
         SignInServerType.Jellyfin -> 0.22f
         SignInServerType.Silo -> 0.18f
         SignInServerType.Emby -> 0.24f
+        SignInServerType.Evey -> 0.2f
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
         Box(

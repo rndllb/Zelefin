@@ -15,6 +15,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.zelefin.client.emby.EmbyApi
 import app.zelefin.client.emby.EmbyLibrary
+import app.zelefin.client.evey.EveyApi
+import app.zelefin.client.evey.EveyLibrary
+import app.zelefin.client.evey.playbackPreferences
+import app.zelefin.client.evey.savePlaybackPreferences
+import app.zelefin.client.evey.EveyProfile
+import app.zelefin.client.evey.EveyTokens
 import app.zelefin.client.emby.EmbySocket
 import app.zelefin.client.emby.EmbySocketEvent
 import app.zelefin.client.emby.accountRights
@@ -127,6 +133,7 @@ import app.zelefin.client.silo.SiloNotice
 import app.zelefin.client.silo.SiloPinPrompt
 import app.zelefin.client.silo.SiloProfilePicker
 import app.zelefin.core.EmbyAuthResult
+import app.zelefin.core.EveyLink
 import app.zelefin.core.EmbyDetection
 import app.zelefin.core.GatewaySecrets
 import app.zelefin.core.ServerKind
@@ -170,6 +177,7 @@ import app.zelefin.client.downloads.LocalPlayback
 import app.zelefin.client.downloads.SessionDownloadBackend
 import app.zelefin.client.downloads.ZelefinDownloads
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -188,7 +196,7 @@ private const val SyncLibraryHidden = "libraryHidden"
 private const val SyncLibraryPageHidden = "libraryPageHidden"
 private const val SyncCustomHomeRows = CustomHomeRows.SYNC_KEY
 
-private const val EmbyUnsupported = "Zelefin doesn't support this on Emby yet."
+private const val EmbyUnsupported = "Zelefin doesn't support this on this server yet."
 
 private typealias BitrateMeasure = suspend (Int, Long, NetworkTransport) -> BitrateProbeResult?
 
@@ -263,6 +271,9 @@ data class ZelefinUiState(
     /** Signed in to Emby through its own API; Jellyfin-only features are hidden. */
     val isEmbyServer: Boolean get() = session?.isEmbyServer == true
 
+    /** Signed in to Evey through its own API; Jellyfin-only features are hidden. */
+    val isEveyServer: Boolean get() = session?.isEveyServer == true
+
     val hasJellyfinExtras: Boolean get() = session?.hasJellyfinExtras == true
 }
 
@@ -286,6 +297,14 @@ sealed interface PlayerDirective {
 data class AddAccountState(
     val busy: Boolean = false,
     val message: String? = null,
+)
+
+private class PendingEveySignIn(
+    val baseUrl: String,
+    val tokens: EveyTokens,
+    val accountUserId: String,
+    val serverName: String?,
+    val profiles: List<EveyProfile>,
 )
 
 private class PendingSiloSignIn(
@@ -314,7 +333,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         session = { _state.value.session },
         allSessions = { vault.accounts() },
-        tmdbCatalog = { pick({ it.tmdbCatalog() }, { it.tmdbCatalog(userUuid()) }) },
+        tmdbCatalog = { pick({ it.tmdbCatalog() }, { it.tmdbCatalog(userUuid()) }, { it.tmdbCatalog() }) },
         emby = { embyClient() },
         silo = { _state.value.session?.takeIf { it.siloLink != null }?.let { runCatching { siloClientFor(it) }.getOrNull() } },
     )
@@ -322,6 +341,9 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     private var jellyfin: JellyfinLibrary? = null
     private var emby: EmbyLibrary? = null
+    private var evey: EveyLibrary? = null
+    /** An Evey sign-in waiting on the "Who's watching?" pick. */
+    private var eveyPending: PendingEveySignIn? = null
     private var movieCatalogJob: Job? = null
     private var showCatalogJob: Job? = null
     private var overviewJob: Job? = null
@@ -454,6 +476,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(busy = false, message = "Emby is reachable.") }
                 return@launch
             }
+            if (EveyApi.detect(url) != null) {
+                _state.update { it.copy(busy = false, message = "Evey is reachable.") }
+                return@launch
+            }
             val library = JellyfinLibrary(getApplication(), url)
             val reachability = library.probe()
             val message = when {
@@ -474,6 +500,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 SiloAccountClient.isSiloAddress(url),
                 isSiloCompatAddress = { isSiloCompatAddress(url) },
                 isEmbyAddress = { isEmbyAddress(url, required = type == SignInServerType.Emby) },
+                isEveyAddress = { EveyApi.detect(url) != null },
             )
             when (route) {
                 SignInRoute.SiloNative -> {
@@ -482,9 +509,24 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 }
                 SignInRoute.Jellyfin -> signInJellyfin(url, username, password)
                 SignInRoute.Emby -> signInEmby(url, username, password)
-                is SignInRoute.Refused -> throw ZelefinException.server(route.message)
+                SignInRoute.Evey -> {
+                    openEveyPicker(url, username.trim(), password)
+                    _state.update { it.copy(busy = false, message = null) }
+                }
+                is SignInRoute.Refused -> throw ZelefinException.server(
+                    if (type == SignInServerType.Evey) whatIsThisServer(url) ?: route.message else route.message,
+                )
             }
         }
+    }
+
+    /** Names the server behind an address that was entered under Evey, so a mix-up reads as one. */
+    private suspend fun whatIsThisServer(url: String): String? = when {
+        SiloAccountClient.isSiloAddress(url) -> "This is a Silo server. Choose Silo."
+        isEmbyAddress(url, required = false) -> SignInRouting.EmbyAddressMessage
+        runCatching { JellyfinLibrary(getApplication(), url).probe().isReachable }.getOrDefault(false) ->
+            "This is a Jellyfin server. Choose Jellyfin."
+        else -> null
     }
 
     /**
@@ -541,6 +583,148 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // MARK: Evey
+
+    private fun EveyProfile.asHouseholdProfile() =
+        SiloProfile(id = id, name = name, avatarUrl = avatarUrl, hasPin = hasPin, isChild = isKids, isPrimary = isDefault)
+
+    /** Evey's own sign-in, then the account's profiles for "Who's watching?". */
+    private suspend fun openEveyPicker(url: String, username: String, password: String) {
+        if (username.isEmpty()) throw ZelefinException.server("Enter a username.")
+        openEveyPicker(url, EveyApi.login(url, username, password))
+    }
+
+    private suspend fun openEveyPicker(url: String, login: app.zelefin.client.evey.EveyLogin) {
+        val profiles = EveyApi.profiles(url, login.tokens.access, login.userId)
+        if (profiles.isEmpty()) throw ZelefinException.server("This Evey account has no profiles.")
+        val serverName = EveyApi.detect(url)
+        eveyPending = PendingEveySignIn(url, login.tokens, login.userId, serverName, profiles)
+        _state.update {
+            it.copy(
+                siloPicker = SiloProfilePicker(serverName ?: "Evey", login.userName, profiles.map { p -> p.asHouseholdProfile() }),
+                siloPin = null,
+            )
+        }
+    }
+
+    private fun linkEveyProfile(profile: SiloProfile, pin: String?) {
+        val pending = eveyPending ?: return
+        siloJob?.cancel()
+        _state.update {
+            it.copy(
+                siloPicker = it.siloPicker?.copy(busyProfileId = profile.id, message = null),
+                siloPin = it.siloPin?.copy(busy = true, message = null),
+            )
+        }
+        siloJob = viewModelScope.launch {
+            runCatching {
+                val proof = pin?.let { EveyApi.verifyPin(pending.baseUrl, pending.tokens.access, profile.id, it) }
+                val tokens = EveyApi.switchProfile(pending.baseUrl, pending.tokens.refresh, profile.id, proof)
+                eveySession(pending.baseUrl, pending.serverName, pending.accountUserId, profile, tokens)
+            }.onSuccess { session ->
+                eveyPending = null
+                vault.save(session)
+                activate(session)
+            }.onFailure { error ->
+                if (error is CancellationException) return@onFailure
+                val message = error.message ?: "Evey could not open this profile."
+                _state.update {
+                    if (it.siloPin != null) {
+                        it.copy(siloPin = it.siloPin.copy(busy = false, message = message), siloPicker = it.siloPicker?.copy(busyProfileId = null))
+                    } else {
+                        it.copy(siloPicker = it.siloPicker?.copy(busyProfileId = null, message = message))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun eveySession(url: String, serverName: String?, accountUserId: String, profile: SiloProfile, tokens: EveyTokens) = SavedSession(
+        serverUrl = url,
+        accessToken = tokens.access,
+        userId = profile.id,
+        userName = profile.name,
+        deviceId = vault.deviceId,
+        serverName = serverName,
+        serverKind = ServerKind.Evey,
+        eveyLink = EveyLink(tokens.refresh, accountUserId, profile.id, profile.name, profile.hasPin),
+    )
+
+    private fun switchEveyProfile(session: SavedSession, profile: SiloProfile, pin: String?) {
+        val link = session.eveyLink ?: return
+        val library = evey ?: return
+        if (profile.id == session.userId) return
+        if (_state.value.household.switchingTo != null) return
+        if (profile.hasPin && pin == null) {
+            _state.update { it.copy(siloPin = SiloPinPrompt(profile)) }
+            return
+        }
+        siloJob?.cancel()
+        _state.update {
+            it.copy(
+                household = it.household.copy(switchingTo = profile.id, message = null),
+                siloPin = it.siloPin?.copy(busy = true, message = null),
+            )
+        }
+        siloJob = viewModelScope.launch {
+            runCatching {
+                val proof = pin?.let { EveyApi.verifyPin(session.serverUrl, library.api.accessToken, profile.id, it) }
+                val tokens = EveyApi.switchProfile(session.serverUrl, library.api.refreshToken, profile.id, proof)
+                eveySession(session.serverUrl, session.serverName, link.accountUserId, profile, tokens)
+            }.onSuccess { next ->
+                if (_state.value.session?.accountId != session.accountId) return@onSuccess
+                vault.replace(session.accountId, next)
+                activate(next)
+            }.onFailure { error ->
+                if (error is CancellationException) return@onFailure
+                val message = error.message ?: "Evey could not switch to ${profile.name}."
+                _state.update {
+                    val pinOpen = it.siloPin != null
+                    it.copy(
+                        household = it.household.copy(switchingTo = null, message = message),
+                        siloPin = if (pinOpen) it.siloPin?.copy(busy = false, message = message) else null,
+                        siloNotice = if (pinOpen) null else SiloNotice("Couldn’t Switch Profile", message),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadEveyHousehold(session: SavedSession) {
+        val link = session.eveyLink ?: return
+        if (householdJob?.isActive == true) return
+        householdJob = viewModelScope.launch {
+            val library = evey ?: return@launch
+            runCatching { EveyApi.profiles(session.serverUrl, library.api.accessToken, link.accountUserId) }
+                .onSuccess { profiles ->
+                    if (_state.value.session?.accountId != session.accountId) return@onSuccess
+                    _state.update { it.copy(household = SiloHousehold(profiles = profiles.map { p -> p.asHouseholdProfile() })) }
+                }
+        }
+    }
+
+    private fun makeEvey(saved: SavedSession): EveyLibrary =
+        EveyLibrary(
+            getApplication(),
+            saved.serverUrl,
+            accessToken = saved.accessToken,
+            refreshToken = saved.eveyLink?.refreshToken.orEmpty(),
+            profileId = saved.userId,
+            deviceId = saved.deviceId,
+            onTokens = { tokens -> persistEveyTokens(saved.accountId, tokens) },
+        )
+
+    /** The session token is renewed every 15 minutes and the refresh token rotates with it; keep both. */
+    private fun persistEveyTokens(accountId: String, tokens: EveyTokens) {
+        val saved = vault.accounts().firstOrNull { it.accountId == accountId } ?: return
+        val link = saved.eveyLink ?: return
+        val updated = saved.copy(accessToken = tokens.access, eveyLink = link.copy(refreshToken = tokens.refresh))
+        vault.save(updated, select = false)
+        if (_state.value.session?.accountId == accountId) {
+            _state.update { it.copy(session = updated, accounts = vault.accounts()) }
+        }
+    }
+
     /** A tap on the "Who's watching?" picker. */
     fun chooseSiloProfile(profile: SiloProfile) {
         if (_state.value.siloPicker?.busyProfileId != null) return
@@ -573,6 +757,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     /** "Use a different account": drops the pending Silo sign-in. */
     fun cancelSiloPicker() {
         siloJob?.cancel()
+        eveyPending = null
         siloPending?.client?.let(::logOutSiloQuietly)
         siloPending = null
         _state.update { it.copy(siloPicker = null, siloPin = null, busy = false, addAccount = AddAccountState()) }
@@ -589,6 +774,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun linkPendingProfile(profile: SiloProfile, pin: String?) {
+        if (eveyPending != null) {
+            linkEveyProfile(profile, pin)
+            return
+        }
         val pending = siloPending ?: return
         siloJob?.cancel()
         _state.update {
@@ -639,6 +828,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     /** Reloads the household profiles of a Silo-linked account. */
     fun refreshHousehold() {
         val session = _state.value.session
+        if (session?.isEveyServer == true) {
+            loadEveyHousehold(session)
+            return
+        }
         val link = session?.siloLink
         if (session == null || link == null) {
             householdJob?.cancel()
@@ -681,6 +874,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
      */
     fun switchSiloProfile(profile: SiloProfile, pin: String? = null) {
         val session = _state.value.session ?: return
+        if (session.isEveyServer) {
+            switchEveyProfile(session, profile, pin)
+            return
+        }
         val link = session.siloLink ?: return
         if (profile.id == link.profileId) return
         if (_state.value.household.switchingTo != null) return
@@ -788,6 +985,21 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         quickConnectJob = viewModelScope.launch {
             runCatching {
                 val url = ServerAddress.resolve(rawUrl)
+                if (EveyApi.detect(url) != null) {
+                    val handshake = EveyApi.quickConnectInitiate(url)
+                    _state.update { it.copy(busy = false, quickConnect = handshake, message = null) }
+                    val deadline = System.currentTimeMillis() + 5 * 60_000
+                    while (System.currentTimeMillis() < deadline) {
+                        val login = EveyApi.quickConnectCheck(url, handshake.secret)
+                        if (login != null) {
+                            _state.update { it.copy(quickConnect = null) }
+                            openEveyPicker(url, login)
+                            return@runCatching
+                        }
+                        delay(2000)
+                    }
+                    throw ZelefinException.quickConnectExpired()
+                }
                 if (isEmbyAddress(url, required = false)) throw ZelefinException.server(SignInRouting.EmbyAddressMessage)
                 val library = JellyfinLibrary(getApplication(), url)
                 if (!library.quickConnectEnabled()) throw ZelefinException.quickConnectDisabled()
@@ -824,6 +1036,12 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     /** Approves a Quick Connect code from another device for the signed-in account. */
     suspend fun authorizeQuickConnect(code: String) {
         val session = _state.value.session ?: throw ZelefinException.missingUser()
+        if (session.isEveyServer) {
+            val trimmed = code.filter { !it.isWhitespace() }
+            if (trimmed.isEmpty()) throw ZelefinException.server("Enter the Quick Connect code.")
+            (evey ?: throw ZelefinException.missingUser()).authorizeQuickConnect(trimmed)
+            return
+        }
         if (session.isEmbyServer) throw ZelefinException.server("Quick Connect is a Jellyfin feature.")
         val digits = code.filter { it.isDigit() }
         if (digits.length < 4) throw ZelefinException.server("Enter the Quick Connect code.")
@@ -868,7 +1086,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(search = it.search.copy(term = term, loading = true)) }
         searchJob = viewModelScope.launch {
             kotlinx.coroutines.delay(SearchDebounceMillis)
-            val result = runCatching { pick({ it.searchHints(trimmed) }, { it.searchHints(userUuid(), trimmed) }) }
+            val result = runCatching { pick({ it.searchHints(trimmed) }, { it.searchHints(userUuid(), trimmed) }, { it.searchHints(trimmed) }) }
             result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val hits = result.getOrDefault(emptyList())
             _state.update { state ->
@@ -907,7 +1125,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.search.genres.isNotEmpty()) return
         _state.update { it.copy(search = it.search.copy(genresLoading = true)) }
         viewModelScope.launch {
-            val genres = runCatching { pick({ it.genres(limit = 48) }, { it.genres(userUuid(), limit = 48) }) }
+            val genres = runCatching { pick({ it.genres(limit = 48) }, { it.genres(userUuid(), limit = 48) }, { it.genres(limit = 48) }) }
                 .getOrDefault(emptyList()).collapsedGenres().take(24)
             _state.update { it.copy(search = it.search.copy(genres = genres, genresLoading = false)) }
         }
@@ -1032,7 +1250,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
      * sources in the season's episode list.
      */
     suspend fun versions(item: MediaItem): List<MediaVersion> =
-        runCatching { pick({ it.mediaItem(item.id) }, { it.mediaItem(userUuid(), item.id) }) }
+        runCatching { pick({ it.mediaItem(item.id) }, { it.mediaItem(userUuid(), item.id) }, { it.mediaItem(item.id) }) }
             .getOrNull()?.versions ?: item.versions
 
     suspend fun remoteArtwork(item: MediaItem, kind: RemoteArtworkKind): List<RemoteImageChoice> =
@@ -1144,6 +1362,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     suspend fun loadPerson(id: String): app.zelefin.core.CreditPerson? {
         val session = _state.value.session ?: return null
         embyClient()?.let { return runCatching { it.person(id) }.getOrNull() }
+        if (_state.value.isEveyServer) return runCatching { evey?.person(id) }.getOrNull()
         val userId = runCatching { UUID.fromString(session.userId) }.getOrNull() ?: return null
         return runCatching { jellyfinClient().person(userId, id) }.getOrNull()
     }
@@ -1179,6 +1398,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             runCatching { library.peopleWithPhotos(people, onBatch) }
             return
         }
+        if (_state.value.isEveyServer) return
         val userId = runCatching { UUID.fromString(session.userId) }.getOrNull() ?: return
         runCatching { jellyfinClient().peopleWithPhotos(userId, people, onBatch) }
     }
@@ -1202,6 +1422,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                             pick(
                                 { it.collectionsContaining(target) },
                                 { it.collectionsContaining(UUID.fromString(_state.value.session?.userId), target) },
+                                { emptyList() },
                             )
                         }.getOrDefault(emptyList())
                         _state.update { state ->
@@ -1246,6 +1467,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 pick(
                     { if (played) it.markPlayed(item.id) else it.markUnplayed(item.id) },
                     { if (played) it.markPlayed(item.id) else it.markUnplayed(item.id) },
+                    { if (played) it.markPlayed(item.id) else it.markUnplayed(item.id) },
                 )
             }.onSuccess {
                 _state.update { state -> state.withItem(item.id) { copy(isPlayed = played) } }
@@ -1257,7 +1479,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     fun toggleFavorite(item: MediaItem) {
         val favorite = !item.isFavorite
         viewModelScope.launch {
-            runCatching { pick({ it.setFavorite(item.id, favorite) }, { it.setFavorite(item.id, favorite) }) }.onSuccess {
+            runCatching { pick({ it.setFavorite(item.id, favorite) }, { it.setFavorite(item.id, favorite) }, { it.setFavorite(item.id, favorite) }) }.onSuccess {
                 _state.update { state -> state.withItem(item.id) { copy(isFavorite = favorite) } }
                 refreshLibrary()
             }.onFailure { error -> _state.update { it.copy(message = error.message) } }
@@ -1322,7 +1544,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun pickRandomTitle() {
         runCatching {
-            pick({ it.randomTitle() }, { it.randomTitle(userUuid()) }) ?: throw ZelefinException.server("Nothing to pick yet.")
+            pick({ it.randomTitle() }, { it.randomTitle(userUuid()) }, { it.randomTitle() }) ?: throw ZelefinException.server("Nothing to pick yet.")
         }.onSuccess { openItem(it) }
             .onFailure { error ->
                 if (error is CancellationException) throw error
@@ -1452,6 +1674,14 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                     ) { sourceBitrate ->
                         qualityOverride ?: streamingCap(appContext, client::measureBitrate, sourceBitrate)
                     }
+                },
+                { client ->
+                    client.playback(
+                        playing,
+                        audioStreamIndex = launch.audioIndex,
+                        subtitleStreamIndex = launch.subtitleStreamIndex,
+                        bitrate = qualityOverride ?: JellyfinLibrary.MAX_BITRATE,
+                    )
                 },
             )
             val reported = PlaybackResumePolicy.reportStartPosition(0.0, plan.startTimeSeconds)
@@ -1690,7 +1920,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun jellyfinPlaybackPreferences(): JellyfinPlaybackPreferences {
         if (_state.value.session == null) throw ZelefinException.server("Sign in to change these settings.")
-        return pick({ it.playbackPreferences() }, { it.playbackPreferences() })
+        return pick({ it.playbackPreferences() }, { it.playbackPreferences() }, { it.playbackPreferences() })
     }
 
     /**
@@ -1702,6 +1932,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         pick(
             { it.savePlaybackPreferences(preferences) },
             { it.savePlaybackPreferences(UUID.fromString(session.userId), preferences) },
+            { it.savePlaybackPreferences(preferences) },
         )
         val appContext = getApplication<Application>()
         PlaybackPreferences.setAudioLanguage(appContext, PlaybackPreferences.AUTOMATIC)
@@ -1750,7 +1981,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         activePlan = null
         viewModelScope.launch {
             runCatching {
-                pick({ it.reportStop(plan, positionSeconds) }, { it.reportStop(plan, positionSeconds) })
+                pick({ it.reportStop(plan, positionSeconds) }, { it.reportStop(plan, positionSeconds) }, { it.reportStop(plan, positionSeconds) })
             }
         }
     }
@@ -1764,7 +1995,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
         // A failed or interrupted load must never look like "no history": keep the last good answer, else let it fail.
         val records = try {
-            pick({ it.watchHistory() }, { it.watchHistory(userUuid()) })
+            pick({ it.watchHistory() }, { it.watchHistory(userUuid()) }, { it.watchHistory() })
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1849,6 +2080,8 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
         jellyfin = null
         emby = null
+        evey = null
+        eveyPending = null
         householdJob?.cancel()
         plugins.reset()
         routeJob?.cancel()
@@ -1924,6 +2157,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 val user = jellyfin.currentUser()
                 ProfileAccountOverview.fromJellyfin(user, libraries, ratingNames(user.policy?.isAdministrator == true))
             },
+            { ProfileAccountOverview.fromEmby(kotlinx.serialization.json.JsonObject(emptyMap()), libraries, emptyMap()) },
         )
     }
 
@@ -1996,6 +2230,11 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 if (name.isEmpty()) throw ZelefinException.server("Enter a username.")
                 if (isSiloSignIn(url, name)) {
                     openSiloPicker(url, name, password)
+                    _state.update { it.copy(addAccount = AddAccountState()) }
+                    return@runCatching
+                }
+                if (_state.value.isEveyServer || EveyApi.detect(url) != null) {
+                    openEveyPicker(url, name, password)
                     _state.update { it.copy(addAccount = AddAccountState()) }
                     return@runCatching
                 }
@@ -2380,7 +2619,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             (home.continueWatching + home.nextUp).filter { it.kind == MediaKind.Episode && it.seriesId == seriesId },
         )?.let { return it }
         val session = _state.value.session ?: return fromDetail
-        return pick({ it.playableItem(fromDetail) }, { it.playableItem(UUID.fromString(session.userId), fromDetail) })
+        return pick({ it.playableItem(fromDetail) }, { it.playableItem(UUID.fromString(session.userId), fromDetail) }, { it.playableItem(fromDetail) })
     }
 
     private suspend fun signInEmby(url: String, username: String, password: String) {
@@ -2454,6 +2693,13 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun restore(saved: SavedSession) {
+        if (saved.isEveyServer) {
+            jellyfin = null
+            emby = null
+            evey = makeEvey(saved)
+            return
+        }
+        evey = null
         if (saved.isEmbyServer) {
             jellyfin = null
             val library = EmbyLibrary(getApplication(), saved.serverUrl, saved.accessToken, saved.userId)
@@ -2492,7 +2738,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     private suspend fun currentHome(): HomeFeed {
         val hero = JellyfinLibrary.HeroContent.entries.first { it.name == app.zelefin.client.ui.HomeLayoutPreferences.heroContent.name }
         val base = visibleHome(
-            pick({ it.home(hero) }, { it.home(UUID.fromString(_state.value.session?.userId), hero) }),
+            pick({ it.home(hero) }, { it.home(UUID.fromString(_state.value.session?.userId), hero) }, { it.home(hero) }),
         )
         return withCustomHomeRows(base)
     }
@@ -2687,7 +2933,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val items = _state.value.libraryGrids[route]?.items.orEmpty()
             val options = runCatching {
-                pick({ it.catalogFilters(jellyfinScope(route)) }, { it.catalogFilters(userUuid(), jellyfinScope(route)) })
+                pick({ it.catalogFilters(jellyfinScope(route)) }, { it.catalogFilters(userUuid(), jellyfinScope(route)) }, { it.catalogFilters(jellyfinScope(route)) })
             }.getOrDefault(catalogOptionsFromItems(items))
             updateGrid(route) { copy(filters = options.forServer()) }
         }
@@ -2718,7 +2964,8 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     /** One title by id from whichever server is signed in; null when it can't be read. */
     suspend fun lookupItem(id: String): MediaItem? = runCatching {
-        if (_state.value.isEmbyServer) embyClient()?.mediaItem(id) else jellyfinClient().mediaItem(userUuid(), id)
+        if (_state.value.isEveyServer) evey?.mediaItem(id)
+        else if (_state.value.isEmbyServer) embyClient()?.mediaItem(id) else jellyfinClient().mediaItem(userUuid(), id)
     }.getOrElse { if (it is CancellationException) throw it else null }
 
     private fun CatalogBrowseQuery.forServer(): CatalogBrowseQuery = when {
@@ -2784,6 +3031,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                     else -> pick(
                         { it.browse(jellyfinScope(route), effective, onPage) },
                         { it.browse(userUuid(), jellyfinScope(route), effective, onPage) },
+                        { it.browse(jellyfinScope(route), effective, onPage) },
                     )
                 }
             }.onSuccess { items ->
@@ -2806,6 +3054,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun jellyfinServerCounts(rooms: List<LibraryRoom>): LibraryCounts {
         embyClient()?.let { return it.serverCounts() }
+        if (_state.value.isEveyServer) return evey?.serverCounts() ?: throw ZelefinException.missingUser()
         val client = jellyfinClient()
         val counts = client.serverCounts(userUuid())
         if (rooms.none { it.kind == LibraryKind.YouTube }) return counts
@@ -2836,7 +3085,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                         .getOrDefault(emptyList())
                     _state.update { it.copy(libraryOverview = it.libraryOverview.copy(collections = collections)) }
                 }
-                runCatching { pick({ it.libraries() }, { it.libraries(userUuid()) }) }.onSuccess { rooms ->
+                runCatching { pick({ it.libraries() }, { it.libraries(userUuid()) }, { it.libraries() }) }.onSuccess { rooms ->
                     roomsReady.complete(rooms)
                     val changed = rooms != _state.value.libraries
                     overviewLoadedFor = account
@@ -2861,14 +3110,14 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             rooms.forEach { room ->
                 if (!onlyMissing || room.id !in state.libraryOverview.roomCounts) launch {
-                    val counts = runCatching { pick({ it.roomCounts(room) }, { it.roomCounts(userUuid(), room) }) }.getOrNull() ?: return@launch
+                    val counts = runCatching { pick({ it.roomCounts(room) }, { it.roomCounts(userUuid(), room) }, { it.roomCounts(room) }) }.getOrNull() ?: return@launch
                     _state.update {
                         it.copy(libraryOverview = it.libraryOverview.copy(roomCounts = it.libraryOverview.roomCounts + (room.id to counts)))
                     }
                 }
                 if (room.kind == LibraryKind.LiveTV || state.libraryOverview.covers[room.id]?.isNotEmpty() == true) return@forEach
                 launch {
-                    val covers = runCatching { pick({ it.previewItems(room) }, { it.previewItems(userUuid(), room) }) }.getOrDefault(emptyList())
+                    val covers = runCatching { pick({ it.previewItems(room) }, { it.previewItems(userUuid(), room) }, { it.previewItems(room) }) }.getOrDefault(emptyList())
                     if (covers.isEmpty()) return@launch
                     _state.update {
                         it.copy(libraryOverview = it.libraryOverview.copy(covers = it.libraryOverview.covers + (room.id to covers)))
@@ -2971,10 +3220,11 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun loadDetail(id: String): TitleDetail =
-        pick({ it.detail(id) }, { it.detail(UUID.fromString(_state.value.session?.userId), id) })
+        pick({ it.detail(id) }, { it.detail(UUID.fromString(_state.value.session?.userId), id) }, { it.detail(id) })
 
     private suspend fun report(plan: PlaybackPlan, position: Double, paused: Boolean, start: Boolean) {
         pick(
+            { if (start) it.reportStart(plan, position) else it.reportProgress(plan, position, paused) },
             { if (start) it.reportStart(plan, position) else it.reportProgress(plan, position, paused) },
             { if (start) it.reportStart(plan, position) else it.reportProgress(plan, position, paused) },
         )
@@ -2982,13 +3232,21 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     /** Jellyfin's SDK reads item ids as UUIDs, so it must never be handed an Emby session. */
     private fun jellyfinClient(): JellyfinLibrary {
-        if (_state.value.isEmbyServer) throw ZelefinException.server(EmbyUnsupported)
+        if (_state.value.isEmbyServer || _state.value.isEveyServer) throw ZelefinException.server(EmbyUnsupported)
         return jellyfin ?: throw ZelefinException.missingUser()
     }
 
     private fun embyClient(): EmbyLibrary? = emby.takeIf { _state.value.isEmbyServer }
 
-    private suspend fun <T> pick(onEmby: suspend (EmbyLibrary) -> T, onJellyfin: suspend (JellyfinLibrary) -> T): T {
+    private suspend fun <T> pick(
+        onEmby: suspend (EmbyLibrary) -> T,
+        onJellyfin: suspend (JellyfinLibrary) -> T,
+        onEvey: (suspend (EveyLibrary) -> T)? = null,
+    ): T {
+        if (_state.value.isEveyServer) {
+            val library = evey ?: throw ZelefinException.missingUser()
+            return (onEvey ?: throw ZelefinException.server(EmbyUnsupported))(library)
+        }
         if (_state.value.isEmbyServer) return onEmby(emby ?: throw ZelefinException.missingUser())
         return onJellyfin(jellyfinClient())
     }

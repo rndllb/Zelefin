@@ -1,0 +1,730 @@
+import Foundation
+
+/// Catalog, artwork, and playback for an Evey server.
+final class EveyLibraryClient: @unchecked Sendable {
+    let api: EveyAPI
+    /// The signed-in profile's id; watch progress and what is listed follow it.
+    let userID: String
+    private let lock = NSLock()
+    private var seriesBySeason: [String: String] = [:]
+    private var favoritesCache: (ids: Set<String>, at: Date)?
+
+    init(api: EveyAPI, userID: String) {
+        self.api = api
+        self.userID = userID
+    }
+
+    // MARK: Helpers
+
+    private static let pageSize = 500
+
+    private func unsupported(_ what: String = "This") -> ZelefinError {
+        ZelefinError.server("\(what) isn't available on Evey yet.")
+    }
+
+    private func cachedSeries(for seasonID: String) -> String? {
+        lock.withLock { seriesBySeason[seasonID] }
+    }
+
+    private func remember(seasonID: String, seriesID: String) {
+        lock.withLock { seriesBySeason[seasonID] = seriesID }
+    }
+
+    private func favoriteIDs() async -> Set<String> {
+        if let cached = lock.withLock({ favoritesCache }), Date().timeIntervalSince(cached.at) < 60 {
+            return cached.ids
+        }
+        guard let data = try? await api.data("GET", "/api/v1/favorites"),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = object["items"] as? [[String: Any]] else { return [] }
+        let ids = Set(rows.compactMap { ($0["mediaItemId"] ?? $0["id"]) as? String })
+        lock.withLock { favoritesCache = (ids, Date()) }
+        return ids
+    }
+
+    private func mapped(_ raw: [EveyMedia], seriesID: String? = nil, queueKind: PlaybackQueueKind = .resume) async -> [MediaItem] {
+        let favorites = await favoriteIDs()
+        var result: [MediaItem] = []
+        for media in raw {
+            var series = seriesID
+            if series == nil, media.type == "MEDIA_ITEM_TYPE_EPISODE", let season = media.parentId, !season.isEmpty {
+                series = await resolveSeries(ofSeason: season)
+            }
+            guard var item = EveyMapper.item(media, seriesID: series, queueKind: queueKind) else { continue }
+            if favorites.contains(item.id) { item.isFavorite = true }
+            result.append(item)
+        }
+        return result
+    }
+
+    private func resolveSeries(ofSeason seasonID: String) async -> String? {
+        if let known = cachedSeries(for: seasonID) { return known }
+        guard let season = try? await api.decode(EveyMedia.self, "/api/v1/media/\(seasonID)"),
+              let parent = season.parentId, !parent.isEmpty else { return nil }
+        remember(seasonID: seasonID, seriesID: parent)
+        return parent
+    }
+
+    /// One page-through of `/media`, reporting each page so a grid can paint early.
+    private func listMedia(
+        libraryID: String? = nil,
+        type: String? = nil,
+        parentID: String? = nil,
+        personID: String? = nil,
+        genre: String? = nil,
+        sortField: String? = nil,
+        descending: Bool = false,
+        limit: Int? = nil,
+        summary: Bool = true,
+        seriesID: String? = nil,
+        onPage: CatalogPageHandler? = nil
+    ) async throws -> [EveyMedia] {
+        var all: [EveyMedia] = []
+        var cursor: String?
+        var first = true
+        while true {
+            let size = limit.map { min($0 - all.count, Self.pageSize) } ?? (first && onPage != nil ? 60 : Self.pageSize)
+            first = false
+            let page = try await api.decode(EveyMediaPage.self, "/api/v1/media", query: [
+                ("libraryId", libraryID),
+                ("type", type),
+                ("parentId", parentID),
+                ("personId", personID),
+                ("genre", genre),
+                ("sortField", sortField),
+                ("sortOrder", sortField == nil ? nil : (descending ? "SORT_ORDER_DESC" : "SORT_ORDER_ASC")),
+                ("pagination.pageSize", String(size)),
+                ("pagination.cursor", cursor),
+                ("summary", summary ? "true" : nil)
+            ])
+            let items = page.items ?? []
+            all.append(contentsOf: items)
+            if let onPage {
+                let mappedItems = await mapped(all, seriesID: seriesID)
+                await onPage(CatalogPageUpdate(items: mappedItems, totalCount: page.pagination?.totalItems))
+            }
+            if let limit, all.count >= limit { break }
+            guard let next = page.pagination?.nextCursor, !next.isEmpty, !items.isEmpty else { break }
+            cursor = next
+        }
+        return all
+    }
+
+    private func total(libraryID: String?, type: String?) async -> Int {
+        let page = try? await api.decode(EveyMediaPage.self, "/api/v1/media", query: [
+            ("libraryId", libraryID), ("type", type), ("pagination.pageSize", "1"), ("summary", "true")
+        ])
+        return page?.pagination?.totalItems ?? 0
+    }
+
+    private func typeFilter(for library: MediaLibrary) -> String? {
+        switch library.libraryKind {
+        case .movies: "MEDIA_ITEM_TYPE_MOVIE"
+        case .shows: "MEDIA_ITEM_TYPE_SERIES"
+        default: nil
+        }
+    }
+
+    /// Filters a fetched list in the app: Evey's list route has no status, rating, or multi-value filters.
+    private func apply(_ query: CatalogBrowseQuery, to items: [MediaItem]) -> [MediaItem] {
+        var result = items
+        if !query.genres.isEmpty {
+            result = result.filter { !Set($0.genres).isDisjoint(with: query.genres) }
+        }
+        if !query.officialRatings.isEmpty {
+            result = result.filter { query.officialRatings.contains($0.officialRating ?? "") }
+        }
+        if !query.years.isEmpty {
+            result = result.filter { $0.year.map(query.years.contains) ?? false }
+        }
+        if !query.statuses.isEmpty {
+            result = result.filter { item in
+                query.statuses.contains { status in
+                    switch status {
+                    case .played: item.isPlayed
+                    case .unplayed: !item.isPlayed
+                    case .favorite: item.isFavorite
+                    case .continueWatching: item.playbackPosition > 0 && !item.isPlayed
+                    }
+                }
+            }
+        }
+        return query.sorted(result)
+    }
+
+    private func browse(
+        libraries: [MediaLibrary],
+        query: CatalogBrowseQuery,
+        onPage: CatalogPageHandler?
+    ) async -> [MediaItem] {
+        var gathered: [MediaItem] = []
+        let stream = libraries.count == 1 && query.isDefault
+        for library in libraries {
+            let raw = (try? await listMedia(
+                libraryID: library.id,
+                type: typeFilter(for: library),
+                sortField: "MEDIA_SORT_FIELD_TITLE",
+                onPage: stream ? onPage : nil
+            )) ?? []
+            gathered += await mapped(raw)
+        }
+        let result = apply(query, to: gathered)
+        if !stream { await onPage?(CatalogPageUpdate(items: result, totalCount: result.count)) }
+        return result
+    }
+
+    /// A feed row names an item; the full item is one fetch away.
+    private func items(from feed: EveyFeed?, queueKind: PlaybackQueueKind = .resume, limit: Int = 24) async -> [MediaItem] {
+        let rows = Array((feed?.items ?? []).prefix(limit))
+        var raw: [Int: EveyMedia] = [:]
+        await withTaskGroup(of: (Int, EveyMedia?).self) { group in
+            for (index, row) in rows.enumerated() {
+                group.addTask { (index, try? await self.api.decode(EveyMedia.self, "/api/v1/media/\(row.mediaItemId)")) }
+            }
+            for await (index, media) in group { raw[index] = media }
+        }
+        let ordered = rows.indices.compactMap { raw[$0] }
+        return await withEpisodeSeries(await mapped(ordered, queueKind: queueKind))
+    }
+
+    private func withEpisodeSeries(_ items: [MediaItem]) async -> [MediaItem] { items }
+
+    private func artworkURL(_ id: String, _ type: String, width: Int?) -> URL? {
+        api.url("/api/v1/media/\(id)/artwork/\(type)", query: [("w", width.map(String.init))])
+    }
+}
+
+// MARK: - LibraryServing
+
+extension EveyLibraryClient: LibraryServing {
+    func updateServerVersion(_ raw: String?) {}
+
+    // Artwork
+
+    func artworkURL(for item: MediaItem, style: HomeSection.Style) -> URL? {
+        switch style {
+        case .portrait, .ranked, .labeledPortrait:
+            return artworkURL(item.id, item.kind == .episode ? "still" : "poster", width: 400)
+        case .landscape, .replayLandscape:
+            if item.kind == .episode { return artworkURL(item.id, "still", width: 640) }
+            return artworkURL(item.id, "backdrop", width: 640)
+        }
+    }
+
+    func programStillURL(for item: MediaItem, channel: MediaItem?) -> URL? { nil }
+
+    func primaryURL(for item: MediaItem, maxHeight: Int) -> URL? {
+        artworkURL(item.id, item.kind == .episode ? "still" : "poster", width: max(200, maxHeight * 2 / 3))
+    }
+
+    func backdropURL(for item: MediaItem, maxWidth: Int) -> URL? {
+        artworkURL(item.id, item.kind == .episode ? "still" : "backdrop", width: maxWidth)
+    }
+
+    func bannerURL(for item: MediaItem, maxWidth: Int) -> URL? { backdropURL(for: item, maxWidth: maxWidth) }
+
+    func logoURL(for item: MediaItem, maxHeight: Int) -> URL? { nil }
+
+    func userAvatarURL(userID: String, tag: String?) -> URL? { nil }
+
+    func personImageURL(id: String, tag: String?, maxHeight: Int) -> URL? { nil }
+
+    func searchHitImageURL(_ hit: LibrarySearchHit) -> URL? {
+        if let url = hit.imageURL { return url }
+        guard case let .title(kind) = hit.kind else { return nil }
+        return artworkURL(hit.id, kind == .episode ? "still" : "poster", width: 300)
+    }
+
+    func cacheableArtworkURLs(for item: MediaItem) -> [URL] {
+        [primaryURL(for: item, maxHeight: ArtworkURLBuilder.posterMaxHeight)].compactMap { $0 }
+    }
+
+    func chapterImageURL(itemID: String, index: Int, tag: String?) -> URL? { nil }
+
+    func trickplayTileURL(itemID: String, info: TrickplayInfo, time: TimeInterval) -> URL? { nil }
+
+    // Home
+
+    func resumeItemsIgnoringErrors() async -> [MediaItem] {
+        guard let data = try? await api.data("GET", "/api/v1/playback/resume"),
+              let list = try? EveyAPI.decoder.decode(EveyResumeList.self, from: data) else { return [] }
+        var positions: [String: TimeInterval] = [:]
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let rows = object["progress"] as? [[String: Any]] {
+            for row in rows {
+                guard let id = row["mediaItemId"] as? String else { continue }
+                if let text = row["positionMs"] as? String, let ms = Double(text) { positions[id] = ms / 1000 }
+                if let ms = row["positionMs"] as? Double { positions[id] = ms / 1000 }
+            }
+        }
+        let items = await mapped(list.items ?? [], queueKind: .resume).map { item -> MediaItem in
+            guard item.playbackPosition == 0, let position = positions[item.id] else { return item }
+            var copy = item
+            copy.playbackPosition = position
+            return copy
+        }
+        return await withEpisodeSeries(items)
+    }
+
+    func nextUpItemsIgnoringErrors() async -> [MediaItem] {
+        let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/next-episode")
+        return await items(from: feed, queueKind: .nextUp)
+    }
+
+    func recentlyWatchedIgnoringErrors() async -> [MediaItem] {
+        guard let data = try? await api.data("GET", "/api/v1/playback/history", query: [("pagination.pageSize", "40")]),
+              let list = try? EveyAPI.decoder.decode(EveyResumeList.self, from: data) else { return [] }
+        return await withEpisodeSeries(await mapped(list.items ?? []))
+    }
+
+    func featuredItemsIgnoringErrors() async -> [MediaItem] {
+        let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/recently-added")
+        let rows = (feed?.items ?? []).filter { $0.type == "MEDIA_ITEM_TYPE_MOVIE" || $0.type == "MEDIA_ITEM_TYPE_SERIES" }
+        return await items(from: EveyFeed(items: Array(rows.prefix(8))), limit: 8)
+    }
+
+    func libraryHomeIgnoringErrors() async -> (libraries: [MediaLibrary], sections: [HomeSection]) {
+        let rooms = (try? await libraries()) ?? []
+        var sections: [HomeSection] = []
+        for room in rooms where room.libraryKind == .movies || room.libraryKind == .shows {
+            let raw = (try? await listMedia(
+                libraryID: room.id,
+                type: typeFilter(for: room),
+                sortField: "MEDIA_SORT_FIELD_DATE_ADDED",
+                descending: true,
+                limit: 20
+            )) ?? []
+            let items = await mapped(raw)
+            guard !items.isEmpty else { continue }
+            sections.append(HomeSection(id: "latest-\(room.id)", title: "Recently Added in \(room.displayName)", style: .portrait, items: items))
+        }
+        return (rooms, sections)
+    }
+
+    func collectionsSectionIgnoringErrors() async -> HomeSection? { nil }
+    func genresSectionIgnoringErrors() async -> HomeSection? { nil }
+    func movieRecommendationsIgnoringErrors() async -> [HomeSection] { [] }
+    func upcomingEpisodesIgnoringErrors() async -> [MediaItem] { [] }
+
+    // Catalog
+
+    func libraries() async throws -> [MediaLibrary] {
+        let list = try await api.decode(EveyLibraryList.self, "/api/v1/libraries")
+        return (list.libraries ?? []).map(EveyMapper.library)
+    }
+
+    func tmdbCatalog() async -> JellyfinTmdbCatalog { JellyfinTmdbCatalog() }
+
+    func items(in library: MediaLibrary, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        await browse(libraries: [library], query: query, onPage: onPage)
+    }
+
+    func items(inLibraries libraries: [MediaLibrary], query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async -> [MediaItem] {
+        await browse(libraries: libraries, query: query, onPage: onPage)
+    }
+
+    func browseCatalog(
+        kind: LibraryKind,
+        libraries: [MediaLibrary],
+        query: CatalogBrowseQuery,
+        onPage: CatalogPageHandler?
+    ) async -> [MediaItem] {
+        switch kind {
+        case .collections, .watchlist:
+            return []
+        case .favorites:
+            let ids = await favoriteIDs()
+            var found: [MediaItem] = []
+            for id in ids {
+                if let raw = try? await api.decode(EveyMedia.self, "/api/v1/media/\(id)"),
+                   let item = EveyMapper.item(raw) {
+                    var copy = item
+                    copy.isFavorite = true
+                    found.append(copy)
+                }
+            }
+            let result = apply(query, to: found)
+            await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
+            return result
+        default:
+            let matches = libraries.filter { $0.libraryKind == kind }
+            return await browse(libraries: matches, query: query, onPage: onPage)
+        }
+    }
+
+    func catalogCount(kind: LibraryKind, libraries: [MediaLibrary]) async -> Int {
+        var count = 0
+        for library in libraries where library.libraryKind == kind {
+            count += await total(libraryID: library.id, type: typeFilter(for: library))
+        }
+        return count
+    }
+
+    func serverCatalogCounts() async -> ServerCatalogCounts {
+        let rooms = (try? await libraries()) ?? []
+        var movies = 0
+        var shows = 0
+        for room in rooms {
+            if room.libraryKind == .movies { movies += await total(libraryID: room.id, type: "MEDIA_ITEM_TYPE_MOVIE") }
+            if room.libraryKind == .shows { shows += await total(libraryID: room.id, type: "MEDIA_ITEM_TYPE_SERIES") }
+        }
+        let episodes = await total(libraryID: nil, type: "MEDIA_ITEM_TYPE_EPISODE")
+        return ServerCatalogCounts(movies: movies, shows: shows, episodes: episodes)
+    }
+
+    func roomCounts(for library: MediaLibrary) async -> LibraryRoomCounts {
+        switch library.libraryKind {
+        case .movies:
+            return LibraryRoomCounts(movies: await total(libraryID: library.id, type: "MEDIA_ITEM_TYPE_MOVIE"), shows: 0, episodes: 0)
+        case .shows:
+            return LibraryRoomCounts(
+                movies: 0,
+                shows: await total(libraryID: library.id, type: "MEDIA_ITEM_TYPE_SERIES"),
+                episodes: await total(libraryID: library.id, type: "MEDIA_ITEM_TYPE_EPISODE")
+            )
+        default:
+            return LibraryRoomCounts(movies: 0, shows: 0, episodes: 0)
+        }
+    }
+
+    func catalogFilterOptions(for library: MediaLibrary) async -> CatalogFilterOptions {
+        let list = try? await api.decode(EveyGenreList.self, "/api/v1/libraries/\(library.id)/genres")
+        return CatalogFilterOptions(genres: CatalogFilterLists.choices(from: list?.genres))
+    }
+
+    func catalogFilterOptions(for kind: LibraryKind) async -> CatalogFilterOptions {
+        var names: [String] = []
+        for library in (try? await libraries()) ?? [] where library.libraryKind == kind {
+            let list = try? await api.decode(EveyGenreList.self, "/api/v1/libraries/\(library.id)/genres")
+            names += list?.genres ?? []
+        }
+        return CatalogFilterOptions(genres: CatalogFilterLists.choices(from: Array(Set(names)).sorted()))
+    }
+
+    func mixedCatalogFilterOptions(parentID: String?) async -> CatalogFilterOptions {
+        var names: [String] = []
+        for library in (try? await libraries()) ?? [] {
+            let list = try? await api.decode(EveyGenreList.self, "/api/v1/libraries/\(library.id)/genres")
+            names += list?.genres ?? []
+        }
+        return CatalogFilterOptions(genres: CatalogFilterLists.choices(from: Array(Set(names)).sorted()))
+    }
+
+    func collectionFilterOptions(parentID: String) async -> CatalogFilterOptions { CatalogFilterOptions() }
+
+    func items(genreID: String, genreName: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        let name = genreName.isEmpty ? genreID : genreName
+        let raw = try await listMedia(genre: name)
+        let result = apply(query, to: await mapped(raw).filter { $0.kind == .movie || $0.kind == .series })
+        await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
+        return result
+    }
+
+    func items(genreID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        try await items(genreID: genreID, genreName: genreID, query: query, onPage: onPage)
+    }
+
+    func items(parentID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        let result = apply(query, to: await mapped(try await listMedia(libraryID: parentID)))
+        await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
+        return result
+    }
+
+    func items(personID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        let raw = try await listMedia(personID: personID)
+        let result = apply(query, to: await mapped(raw).filter { $0.kind == .movie || $0.kind == .series })
+        await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
+        return result
+    }
+
+    func items(studioID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] { [] }
+
+    func collectionItems(query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] { [] }
+
+    func boxSets() async -> [MediaItem] { [] }
+
+    // Detail
+
+    func item(id: String) async throws -> MediaItem {
+        let raw = try await api.decode(EveyMedia.self, "/api/v1/media/\(id)")
+        guard let item = EveyMapper.item(raw) else { throw ZelefinError.server("Zelefin can't show this kind of item yet.") }
+        var result = item
+        if await favoriteIDs().contains(id) { result.isFavorite = true }
+        if raw.type == "MEDIA_ITEM_TYPE_EPISODE" {
+            return (await withEpisodeSeries([result])).first ?? result
+        }
+        return result
+    }
+
+    /// Evey's watch history lists what was played and when; each title's genres, year and credits come from
+    /// its media record. Nil when a page failed, so a hiccup is never mistaken for "no history".
+    func watchHistory() async -> [WatchRecord]? {
+        struct Row: Decodable {
+            var mediaItemId: String?
+            var played: Bool?
+            var playCount: Int?
+            var lastPlayedAt: String?
+            var mediaType: String?
+        }
+        struct Page: Decodable {
+            struct Pagination: Decodable { var nextCursor: String? }
+            var items: [Row]?
+            var pagination: Pagination?
+        }
+        var rows: [Row] = []
+        var cursor: String?
+        while rows.count < 20_000 {
+            var query: [(String, String?)] = [("pagination.pageSize", "500")]
+            if let cursor { query.append(("pagination.cursor", cursor)) }
+            guard let page = try? await api.decode(Page.self, "/api/v1/playback/history", query: query) else { return nil }
+            rows += (page.items ?? []).filter { $0.played == true && $0.mediaItemId != nil }
+            guard let next = page.pagination?.nextCursor, !next.isEmpty, !(page.items ?? []).isEmpty else { break }
+            cursor = next
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        var records: [WatchRecord] = []
+        var index = 0
+        let batch = 8
+        while index < rows.count {
+            let slice = Array(rows[index ..< min(index + batch, rows.count)])
+            index += batch
+            let fetched = await withTaskGroup(of: (Row, EveyMedia?).self) { group in
+                for row in slice {
+                    group.addTask { [api] in
+                        (row, try? await api.decode(EveyMedia.self, "/api/v1/media/\(row.mediaItemId ?? "")"))
+                    }
+                }
+                var out: [(Row, EveyMedia?)] = []
+                for await pair in group { out.append(pair) }
+                return out
+            }
+            for (row, raw) in fetched {
+                guard let raw, let item = EveyMapper.item(raw),
+                      item.kind == .movie || item.kind == .episode else { continue }
+                let credits = EveyMapper.credits(raw.people ?? []) { _ in nil }
+                let directors = credits.filter { $0.roleLabel == "Director" }
+                    .map { WatchPerson(id: $0.id, name: $0.name, isDirector: true, imageTag: nil) }
+                let actors = credits.filter { $0.rank < 1000 }.prefix(6)
+                    .map { WatchPerson(id: $0.id, name: $0.name, isDirector: false, imageTag: nil) }
+                let played = row.lastPlayedAt.flatMap { formatter.date(from: $0) ?? plain.date(from: $0) }
+                records.append(WatchRecord(
+                    id: item.id,
+                    title: item.name,
+                    kind: item.kind,
+                    seriesID: item.seriesID,
+                    seriesName: item.seriesName,
+                    runtime: item.runtime ?? 0,
+                    playedAt: played,
+                    playCount: max(1, row.playCount ?? 1),
+                    genres: item.genres,
+                    year: item.year,
+                    people: directors + actors
+                ))
+            }
+        }
+        return records
+    }
+
+    func titleMoreInfo(for item: MediaItem) async -> TitleMoreInfo { TitleMoreInfo() }
+    func trailers(for item: MediaItem) async -> [TitleTrailer] { [] }
+
+    func similarItems(for item: MediaItem) async -> [MediaItem] {
+        let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/similar/\(item.id)")
+        return await items(from: feed, limit: 16)
+    }
+
+    func collections(containing itemID: String) async -> [ItemCollectionMembership] { [] }
+
+    func credits(for item: MediaItem) async -> [CreditPerson] {
+        guard let raw = try? await api.decode(EveyMedia.self, "/api/v1/media/\(item.id)") else { return [] }
+        return EveyMapper.credits(raw.people ?? []) { URL(string: $0 ?? "") }
+            .sorted { $0.rank < $1.rank }
+    }
+
+    func specialFeatures(for itemID: String) async -> [TitleExtra] { [] }
+    func themeVideos(for itemID: String) async -> [TitleExtra] { [] }
+    func themeMedia(for itemID: String) async -> ThemeMedia { ThemeMedia() }
+    func cinemaIntros(for itemID: String) async -> [MediaItem] { [] }
+
+    func seasons(seriesID: String) async throws -> [MediaItem] {
+        let raw = try await listMedia(parentID: seriesID, summary: false)
+        for season in raw { remember(seasonID: season.id, seriesID: seriesID) }
+        return await mapped(raw, seriesID: seriesID).filter { $0.kind == .season }
+            .sorted { ($0.seasonIndex ?? 0) < ($1.seasonIndex ?? 0) }
+    }
+
+    func episodes(seriesID: String, seasonID: String?) async throws -> [MediaItem] {
+        if let seasonID {
+            remember(seasonID: seasonID, seriesID: seriesID)
+            let raw = try await listMedia(parentID: seasonID, summary: false)
+            return await mapped(raw, seriesID: seriesID).filter { $0.kind == .episode }
+                .sorted { ($0.episodeIndex ?? 0) < ($1.episodeIndex ?? 0) }
+        }
+        var all: [MediaItem] = []
+        for season in try await seasons(seriesID: seriesID) {
+            all += try await episodes(seriesID: seriesID, seasonID: season.id)
+        }
+        return all
+    }
+
+    func nextEpisode(after item: MediaItem) async -> MediaItem? {
+        guard let seriesID = item.seriesID,
+              let all = try? await episodes(seriesID: seriesID, seasonID: nil),
+              let index = all.firstIndex(where: { $0.id == item.id }),
+              index + 1 < all.count else { return nil }
+        return all[index + 1]
+    }
+
+    func search(term: String) async throws -> [MediaItem] {
+        let page = try await api.decode(EveyMediaPage.self, "/api/v1/media/search", query: [
+            ("query", term), ("limit", "40"), ("summary", "true")
+        ])
+        return await withEpisodeSeries(await mapped(page.items ?? []))
+    }
+
+    func searchLibrary(_ term: String) async throws -> [LibrarySearchHit] {
+        try await search(term: term).map { item in
+            LibrarySearchHit(
+                id: item.id,
+                name: item.name,
+                kind: .title(item.kind),
+                subtitle: item.kind == .episode ? item.seriesName : nil,
+                year: item.year,
+                imageTag: EveyMapper.artTag,
+                imageURL: nil
+            )
+        }
+    }
+
+    func person(id: String) async -> CreditPerson? {
+        guard let detail = try? await api.decode(EveyPersonDetail.self, "/api/v1/people/\(id)") else { return nil }
+        return CreditPerson(
+            id: id,
+            name: detail.name ?? "",
+            roleLabel: "",
+            imageTag: nil,
+            rank: 0,
+            overview: detail.biography,
+            imageURL: URL(string: detail.thumbUrl ?? "")
+        )
+    }
+
+    func mediaVersions(for itemID: String) async -> [MediaVersion] { [] }
+
+    // Playback
+
+    func playbackPlan(
+        for item: MediaItem,
+        audioIndex: Int?,
+        subtitleIndex: Int?,
+        allowDirectPlay: Bool,
+        maxBitrate: Int?,
+        startTime: TimeInterval?,
+        mediaSourceID: String?
+    ) async throws -> PlaybackPlan {
+        try await EveyPlayback.plan(
+            api: api,
+            item: item,
+            audioIndex: audioIndex,
+            subtitleIndex: subtitleIndex,
+            allowDirectPlay: allowDirectPlay,
+            maxBitrate: maxBitrate ?? PlaybackPreferences.maxStreamingBitrate,
+            startTime: startTime
+        )
+    }
+
+    func streamTracks(for itemID: String, mediaSourceID: String?) async -> (audio: [MediaTrack], subtitles: [MediaTrack]) {
+        let streams = (try? await api.decode(EveyMedia.self, "/api/v1/media/\(itemID)"))?.streams ?? []
+        return (EveyMapper.tracks(streams, kind: .audio), EveyMapper.tracks(streams, kind: .subtitle))
+    }
+
+    func originalFileDownloadURL(for itemID: String) throws -> URL { throw unsupported("Downloads") }
+    func originalFileDownloadURL(for itemID: String, mediaSourceID: String?) throws -> URL { throw unsupported("Downloads") }
+
+    func prepareDownloadAsset(for item: MediaItem, plan: PlaybackPlan, mediaSourceID: String?) async throws -> DownloadAsset {
+        throw unsupported("Downloads")
+    }
+
+    func finalizeServerDownload(id: String) async {}
+    func deleteServerDownload(id: String) async {}
+    func downloadsAvailable() async -> Bool { false }
+
+    func measureStreamingBitrate(size: Int, timeout: TimeInterval, transport: NetworkTransport) async -> BitrateProbeResult? { nil }
+
+    // User data
+
+    func markPlayed(itemID: String) async throws {
+        _ = try await api.data("POST", "/api/v1/playback/\(itemID)/watched", body: Data("{}".utf8))
+    }
+
+    func markUnplayed(itemID: String) async throws {
+        _ = try await api.data("POST", "/api/v1/playback/\(itemID)/unwatched", body: Data("{}".utf8))
+    }
+
+    func markFavorite(itemID: String, isFavorite: Bool) async throws -> Bool {
+        _ = try await api.data(isFavorite ? "POST" : "DELETE", "/api/v1/favorites/\(itemID)", body: isFavorite ? Data("{}".utf8) : nil)
+        lock.withLock { favoritesCache = nil }
+        return isFavorite
+    }
+
+    func setLikes(itemID: String, likes: Bool?) async throws -> Bool? { likes }
+    func additionalParts(for itemID: String) async -> [MediaItem] { [] }
+
+    func randomTitle() async -> MediaItem? {
+        let rooms = ((try? await libraries()) ?? []).filter { $0.libraryKind == .movies }
+        guard let room = rooms.randomElement() else { return nil }
+        let raw = (try? await listMedia(libraryID: room.id, type: "MEDIA_ITEM_TYPE_MOVIE")) ?? []
+        return await mapped(raw.shuffled().prefix(1).map { $0 }).first
+    }
+
+    func watchlistItems() async -> [MediaItem] { [] }
+    func setWatchlisted(itemID: String, watchlisted: Bool) async throws { throw unsupported("Watchlist") }
+    func identifyHits(for item: MediaItem) async -> [RemoteIdentifyHit] { [] }
+    func applyIdentify(itemID: String, hit: RemoteIdentifyHit) async throws { throw unsupported("Identify") }
+    func updateItemMetadata(itemID: String, draft: ItemMetadataDraft) async throws { throw unsupported("Editing metadata") }
+
+    // Playlists, collections, and the rest
+
+    func playlists() async throws -> [MediaItem] { [] }
+    func playlistEntries(playlistID: String) async throws -> [PlaylistEntry] { [] }
+    func createPlaylist(name: String, itemIDs: [String]) async throws { throw unsupported("Playlists") }
+    func addToPlaylist(playlistID: String, itemIDs: [String]) async throws { throw unsupported("Playlists") }
+    func removeFromPlaylist(playlistID: String, entryIDs: [String]) async throws { throw unsupported("Playlists") }
+    func addToCollection(collectionID: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
+    func removeFromCollection(collectionID: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
+    func createCollection(name: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
+    func displayPreferenceCustomPrefs() async throws -> [String: String] { [:] }
+    func updateDisplayPreferenceCustomPrefs(_ prefs: [String: String]) async throws {}
+    func refreshItemMetadata(itemID: String, replaceImages: Bool) async throws { throw unsupported("Refreshing metadata") }
+    func deleteLibraryItem(itemID: String) async throws { throw unsupported("Deleting items") }
+    func remoteArtwork(for itemID: String, kind: RemoteArtworkKind) async throws -> [RemoteImageChoice] { [] }
+    func downloadRemoteArtwork(itemID: String, kind: RemoteArtworkKind, imageURL: URL) async throws { throw unsupported("Artwork changes") }
+
+    func scanLibraries() async throws {
+        for library in try await libraries() {
+            _ = try await api.data("POST", "/api/v1/libraries/\(library.id)/scan", body: Data("{}".utf8))
+        }
+    }
+
+    func playOnSession(sessionID: String, itemIDs: [String], startPosition: TimeInterval?) async throws { throw unsupported("Remote play") }
+    func syncPlayReady(isPlaying: Bool, playlistItemID: String?, position: TimeInterval) async throws { throw unsupported("SyncPlay") }
+    func syncPlaySetQueue(itemIDs: [String], startPosition: TimeInterval) async throws { throw unsupported("SyncPlay") }
+    func syncPlayCreateGroup(name: String) async throws -> SyncPlayGroupInfo { throw unsupported("SyncPlay") }
+    func syncPlayJoinGroup(id: String) async throws { throw unsupported("SyncPlay") }
+    func syncPlayLeaveGroup() async throws {}
+    func syncPlayPause() async throws { throw unsupported("SyncPlay") }
+    func syncPlayUnpause() async throws { throw unsupported("SyncPlay") }
+    func syncPlaySeek(to seconds: TimeInterval) async throws { throw unsupported("SyncPlay") }
+    func syncPlayStop() async throws { throw unsupported("SyncPlay") }
+    func syncPlayGroups() async throws -> [SyncPlayGroupInfo] { [] }
+}
+
+extension NSLock {
+    fileprivate func withLock<T>(_ body: () throws -> T) rethrows -> T {
+        lock()
+        defer { unlock() }
+        return try body()
+    }
+}

@@ -65,7 +65,12 @@ struct ServerInfoView: View {
             return
         }
 
-        if session.isEmbyServer {
+        if session.isEveyServer {
+            if let status = try? await EveyAPI.setupStatus(at: baseURL) {
+                next.serverName = nonEmpty(status.serverName) ?? next.serverName
+                next.product = "Evey"
+            }
+        } else if session.isEmbyServer {
             if let info = try? await EmbyAPI.publicInfo(at: baseURL) {
                 next.serverName = nonEmpty(info.serverName) ?? next.serverName
                 next.version = nonEmpty(info.version) ?? next.version

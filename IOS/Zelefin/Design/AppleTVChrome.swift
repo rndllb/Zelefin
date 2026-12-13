@@ -1069,63 +1069,60 @@ struct GenreCardBackdrop: View {
     /// Strong enough that the accent glow reads on small genre cards.
     static let glowOpacity = 0.78
 
+    /// Plain SwiftUI gradients, not a `Canvas`: on Intel Macs with AMD graphics the canvas renderer draws
+    /// nothing, which left every card flat grey instead of accent-tinted.
     var body: some View {
-        Canvas { context, size in
-            let bounds = CGRect(origin: .zero, size: size)
-            context.fill(Path(bounds), with: .color(palette.base))
-
-            if palette.isLinear {
-                // Glow at the start of the direction, through the mid colour, down to the base.
-                let radians = palette.linearAngle * .pi / 180
-                let direction = CGPoint(x: cos(radians), y: sin(radians))
-                let half = (abs(direction.x) * size.width + abs(direction.y) * size.height) / 2
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                context.fill(
-                    Path(bounds),
-                    with: .linearGradient(
-                        Gradient(stops: [
-                            .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0),
-                            .init(color: palette.mid, location: 0.5),
-                            .init(color: palette.base, location: 1)
-                        ]),
-                        startPoint: CGPoint(x: center.x - direction.x * half, y: center.y - direction.y * half),
-                        endPoint: CGPoint(x: center.x + direction.x * half, y: center.y + direction.y * half)
-                    )
-                )
-                return
-            }
-
-            // A radial gradient is circular, so squash the context to make the 150% x 80% ellipse.
-            let radiusX = size.width * 1.5
-            let radiusY = size.height * 0.8
-            guard radiusX > 0, radiusY > 0 else { return }
-            let squash = radiusY / radiusX
-            var glowContext = context
-            glowContext.scaleBy(x: 1, y: squash)
-            glowContext.fill(
-                Path(CGRect(x: 0, y: 0, width: size.width, height: size.height / squash)),
-                with: .radialGradient(
-                    Gradient(stops: [
-                        .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0),
-                        .init(color: palette.glow.opacity(GenreCardBackdrop.glowOpacity), location: 0.2),
-                        .init(color: palette.mid, location: 0.6),
-                        .init(color: palette.base, location: 1)
-                    ]),
-                    center: CGPoint(
-                        x: size.width * palette.radialCenter.x,
-                        y: size.height * palette.radialCenter.y / squash
-                    ),
-                    startRadius: 0,
-                    endRadius: radiusX
-                )
-            )
+        GeometryReader { proxy in
+            gradient(in: proxy.size)
         }
+        .background(palette.base)
         .overlay {
             Image(uiImage: GenreGrain.image)
                 .resizable(resizingMode: .tile)
                 .allowsHitTesting(false)
         }
+        .clipped()
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func gradient(in size: CGSize) -> some View {
+        if size.width <= 0 || size.height <= 0 {
+            Color.clear
+        } else if palette.isLinear {
+            // Glow at the start of the direction, through the mid colour, down to the base.
+            let radians = palette.linearAngle * .pi / 180
+            let direction = CGPoint(x: cos(radians), y: sin(radians))
+            let half = (abs(direction.x) * size.width + abs(direction.y) * size.height) / 2
+            LinearGradient(
+                stops: [
+                    .init(color: palette.glow.opacity(Self.glowOpacity), location: 0),
+                    .init(color: palette.mid, location: 0.5),
+                    .init(color: palette.base, location: 1)
+                ],
+                startPoint: UnitPoint(x: 0.5 - direction.x * half / size.width, y: 0.5 - direction.y * half / size.height),
+                endPoint: UnitPoint(x: 0.5 + direction.x * half / size.width, y: 0.5 + direction.y * half / size.height)
+            )
+        } else {
+            // A radial gradient is circular, so squash a taller one to make the 150% x 80% ellipse.
+            let radiusX = size.width * 1.5
+            let squash = size.height * 0.8 / radiusX
+            let tall = size.height / squash
+            RadialGradient(
+                stops: [
+                    .init(color: palette.glow.opacity(Self.glowOpacity), location: 0),
+                    .init(color: palette.glow.opacity(Self.glowOpacity), location: 0.2),
+                    .init(color: palette.mid, location: 0.6),
+                    .init(color: palette.base, location: 1)
+                ],
+                center: UnitPoint(x: palette.radialCenter.x, y: palette.radialCenter.y),
+                startRadius: 0,
+                endRadius: radiusX
+            )
+            .frame(width: size.width, height: tall)
+            .scaleEffect(x: 1, y: squash, anchor: .top)
+            .frame(width: size.width, height: size.height, alignment: .top)
+        }
     }
 }
 
@@ -2885,6 +2882,31 @@ struct MacPushedChromeRow<Trailing: View>: View {
         .accessibilityHidden(!isVisible)
     }
 }
+
+/// Holds the pushed page's button row in a native view of its own. Drawn straight over the page's
+/// scroll view, SwiftUI gave the clicks to the scroll view and the buttons never fired.
+private struct MacHostedChrome<Row: View>: UIViewControllerRepresentable {
+    var row: Row
+
+    private func rooted(_ context: Context) -> AnyView {
+        AnyView(row.environment(\.self, context.environment))
+    }
+
+    func makeUIViewController(context: Context) -> UIHostingController<AnyView> {
+        let host = UIHostingController(rootView: rooted(context))
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        return host
+    }
+
+    func updateUIViewController(_ host: UIHostingController<AnyView>, context: Context) {
+        host.rootView = rooted(context)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: UIHostingController<AnyView>, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: MacChromeMetrics.topInset + ZelefinPillMetrics.height)
+    }
+}
 #endif
 
 /// Moves a row of 45pt glass controls onto the floating iPad tab bar's centre line: the tab bar
@@ -3048,7 +3070,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
         if contentIgnoresTopSafeArea {
             ZStack(alignment: .top) {
                 content
-                MacPushedChromeRow(isVisible: chromeVisible) { trailing }
+                MacHostedChrome(row: MacPushedChromeRow(isVisible: chromeVisible) { trailing })
             }
             .ignoresSafeArea(edges: .top)
         } else {
@@ -3056,7 +3078,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
                 ZStack(alignment: .top) {
                     content
                         .safeAreaPadding(.top, max(0, MacChromeMetrics.rowHeight - geo.safeAreaInsets.top))
-                    MacPushedChromeRow(isVisible: chromeVisible) { trailing }
+                    MacHostedChrome(row: MacPushedChromeRow(isVisible: chromeVisible) { trailing })
                         .ignoresSafeArea(edges: .top)
                 }
             }

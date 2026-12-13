@@ -43,12 +43,14 @@ enum SignInServerType: String, CaseIterable, Sendable {
     case jellyfin
     case silo
     case emby
+    case evey
 
     var title: String {
         switch self {
         case .jellyfin: "Jellyfin"
         case .silo: "Silo"
         case .emby: "Emby"
+        case .evey: "Evey"
         }
     }
 
@@ -57,6 +59,7 @@ enum SignInServerType: String, CaseIterable, Sendable {
         case .jellyfin: "JellyfinLogo"
         case .silo: "SiloLogo"
         case .emby: "EmbyLogo"
+        case .evey: "EveyLogo"
         }
     }
 
@@ -65,6 +68,7 @@ enum SignInServerType: String, CaseIterable, Sendable {
         case .jellyfin: tileSize * 0.22
         case .silo: tileSize * 0.18
         case .emby: tileSize * 0.24
+        case .evey: tileSize * 0.2
         }
     }
 }
@@ -81,6 +85,7 @@ struct ConnectBackendPicker: View {
             tile(.jellyfin)
             tile(.silo)
             tile(.emby)
+            tile(.evey)
         }
         .frame(maxWidth: .infinity, alignment: pinsLeading ? .leading : .center)
     }
@@ -93,7 +98,7 @@ struct ConnectBackendPicker: View {
             VStack(spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: tileSize * 0.24, style: .continuous)
-                        .fill(Color.white.opacity(selected ? 0.16 : 0.08))
+                                .fill(Color.white.opacity(selected ? 0.16 : 0.08))
                     RoundedRectangle(cornerRadius: tileSize * 0.24, style: .continuous)
                         .strokeBorder(Color.white.opacity(selected ? 0.9 : 0.22), lineWidth: selected ? 1.5 : 1)
                     Image(backend.logoName)

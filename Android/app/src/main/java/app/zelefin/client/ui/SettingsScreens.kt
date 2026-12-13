@@ -287,14 +287,16 @@ fun SettingsScreen(
             }
         }
         if (session != null && !state.isEmbyServer) {
-            QuickConnectAuthorizeSection(session.userName)
+            QuickConnectAuthorizeSection(session.userName, text = state.isEveyServer)
         }
-        SettingsHeader(stringResource(R.string.settings_account))
-        SettingsNavGroup(
-            listOf(
-                SettingsHubItem("Notifications", "Alerts from your server", Icons.Outlined.Notifications) { onTopic("notifications") },
-            ),
-        )
+        if (!state.isEveyServer) {
+            SettingsHeader(stringResource(R.string.settings_account))
+            SettingsNavGroup(
+                listOf(
+                    SettingsHubItem("Notifications", "Alerts from your server", Icons.Outlined.Notifications) { onTopic("notifications") },
+                ),
+            )
+        }
         SettingsHeader(stringResource(R.string.settings_playback))
         SettingsNavGroup(
             listOf(
@@ -373,14 +375,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun QuickConnectAuthorizeSection(userName: String) {
+private fun QuickConnectAuthorizeSection(userName: String, text: Boolean = false) {
     val model: ZelefinModel = viewModel()
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val digits = code.filter(Char::isDigit)
-    val canAuthorize = digits.length >= 4 && !busy
+    val digits = if (text) code.trim() else code.filter(Char::isDigit)
+    val canAuthorize = (if (text) digits.isNotEmpty() else digits.length >= 4) && !busy
     fun authorize() {
         if (!canAuthorize) return
         busy = true
@@ -404,9 +406,9 @@ private fun QuickConnectAuthorizeSection(userName: String) {
             label = "",
             value = code,
             icon = Icons.Outlined.Link,
-            onChange = { if (!busy) code = it.filter(Char::isDigit).take(12) },
+            onChange = { if (!busy) code = if (text) it.take(80) else it.filter(Char::isDigit).take(12) },
             placeholder = "Quick Connect code",
-            keyboard = KeyboardType.Number,
+            keyboard = if (text) KeyboardType.Ascii else KeyboardType.Number,
             ime = ImeAction.Go,
             onIme = { authorize() },
         )
@@ -458,7 +460,7 @@ fun ProfileScreen(state: ZelefinUiState, onBack: () -> Unit, bar: SettingsBarAct
     val siloLink = session?.siloLink
     val household = state.household
     val serverType = session?.serverTypeName ?: "Jellyfin"
-    val canChangePhoto = session != null && (!silo || siloLink != null)
+    val canChangePhoto = session != null && !state.isEveyServer && (!silo || siloLink != null)
     val canRemovePhoto = !silo && session?.userImageTag != null
     val biometricsAvailable = AccountBiometrics.canUse(context)
     val biometricsName = if (biometricsAvailable) AccountBiometrics.name(context) else null
@@ -1348,7 +1350,7 @@ private fun PlaybackTopic(state: ZelefinUiState) {
     var themeVideoSound by remember { mutableStateOf(PlaybackPreferences.themeVideoSound(context)) }
     val languages = remember(context) { PlaybackLanguage.choices(context) }
 
-    JellyfinPlaybackPreferencesSections(model, languages, serverName = if (state.isEmbyServer) "Emby" else "Jellyfin")
+    JellyfinPlaybackPreferencesSections(model, languages, serverName = if (state.isEveyServer) "Evey" else if (state.isEmbyServer) "Emby" else "Jellyfin")
 
     SettingsHeader(stringResource(R.string.player_quality))
     SettingsCard {
@@ -1456,6 +1458,7 @@ private fun PlaybackTopic(state: ZelefinUiState) {
             playerFooter,
     )
 
+    if (!state.isEveyServer) {
     SettingsHeader(stringResource(R.string.ui_theme_media))
     SettingsCard {
         SettingsToggleRow(stringResource(R.string.ui_theme_songs), themeSongs, {
@@ -1485,6 +1488,7 @@ private fun PlaybackTopic(state: ZelefinUiState) {
             "Plays a title's $serverName theme video in place of the backdrop, or its theme song when it has no video. Theme videos are muted unless Theme Video Sound is on."
         },
     )
+    }
 }
 
 @Composable
@@ -2213,9 +2217,10 @@ private fun PluginsTopic(state: ZelefinUiState, plugins: PluginsController) {
     val jellyfin = pluginState.jellyfin
     val silo = state.isSiloServer
     val emby = state.isEmbyServer
+    val evey = state.isEveyServer
     SettingsHeader(stringResource(R.string.ui_skip_recaps_intros_credits_and_previews))
     SettingsCard {
-        if (!silo && !emby) {
+        if (!silo && !emby && !evey) {
             SkipPluginRow("Intro Skipper", jellyfin.introSkipper, "TheIntroDB", jellyfin.theIntroDB)
             CardDivider()
             SkipPluginRow("TheIntroDB", jellyfin.theIntroDB, "Intro Skipper", jellyfin.introSkipper)
@@ -2233,12 +2238,13 @@ private fun PluginsTopic(state: ZelefinUiState, plugins: PluginsController) {
     }
     SettingsFooter(
         when {
+            evey -> "Skip buttons appear when Evey has marked an intro or credits. For titles with none, Zelefin can ask TheIntroDB directly."
             silo -> "Skip buttons appear when Silo has found a recap, intro, credits or preview, including from its built-in TheIntroDB support. For titles with none, Zelefin can ask TheIntroDB directly."
             emby -> "Skip buttons appear when Emby has marked an intro or credits, or the file has chapters named Intro or Credits. Emby has no TheIntroDB plugin, so for everything else Zelefin can ask TheIntroDB directly."
             else -> "Skip buttons come from Jellyfin's media segments, which Intro Skipper and the TheIntroDB plugin fill in once the Media Segment Scan task has run. For titles with none, Zelefin can ask TheIntroDB directly."
         },
     )
-    if (!silo && !emby) JellyfinServerPlugins(state, jellyfin)
+    if (!silo && !emby && !evey) JellyfinServerPlugins(state, jellyfin)
     if (emby) {
         SettingsHeader(stringResource(R.string.ui_open_subtitles))
         SettingsCard { PluginStatusRow("Open Subtitles", jellyfin.openSubtitles) }
@@ -3014,6 +3020,7 @@ private fun NetworkTopic(state: ZelefinUiState) {
     }
     SettingsFooter(stringResource(R.string.ui_add_the_networks_that_should_use_the_local_url))
 
+    if (!state.isEveyServer) {
     SettingsHeader(stringResource(R.string.ui_access_gateway))
     SettingsCard {
         SettingsTextField(
@@ -3035,6 +3042,7 @@ private fun NetworkTopic(state: ZelefinUiState) {
         )
     }
     SettingsFooter(stringResource(R.string.ui_needed_when_this_server_sits_behind_cloudflare_z))
+    }
 }
 
 /** Mirrors iOS `TabCustomizationView`. */

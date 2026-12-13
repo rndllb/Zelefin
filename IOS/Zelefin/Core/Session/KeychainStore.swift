@@ -6,6 +6,7 @@ import Security
 enum ServerKind: String, Codable, Sendable {
     case jellyfin
     case emby
+    case evey
 }
 
 struct SavedSession: Codable, Equatable, Sendable, Identifiable {
@@ -23,6 +24,8 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
     /// Present when Zelefin signed in through Silo's own sign-in and picked a household profile.
     var siloLink: SiloLink?
     var serverKind: ServerKind
+    /// Present for an Evey account: the refresh token and profile behind `accessToken`.
+    var eveyLink: EveyLink?
     /// Signed in through the Silo-native backend Zelefin no longer has; its tokens do not work
     /// against the Jellyfin-compatible API, so the account is dropped on load.
     private(set) var isRetiredSiloSignIn = false
@@ -30,6 +33,8 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
     var id: String { accountID }
 
     var isEmbyServer: Bool { serverKind == .emby }
+
+    var isEveyServer: Bool { serverKind == .evey }
 
     var accountID: String {
         let host = serverURL.host?.lowercased() ?? serverURL.absoluteString.lowercased()
@@ -61,7 +66,8 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
         serverName: String? = nil,
         isSiloServer: Bool = false,
         siloLink: SiloLink? = nil,
-        serverKind: ServerKind = .jellyfin
+        serverKind: ServerKind = .jellyfin,
+        eveyLink: EveyLink? = nil
     ) {
         self.serverURL = serverURL
         self.accessToken = accessToken
@@ -74,11 +80,12 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
         self.isSiloServer = isSiloServer
         self.siloLink = siloLink
         self.serverKind = serverKind
+        self.eveyLink = eveyLink
     }
 
     private enum CodingKeys: String, CodingKey {
         case serverURL, accessToken, userID, userName, deviceID, userImageTag, serverVersion, serverName
-        case isSiloServer, siloLink, serverKind
+        case isSiloServer, siloLink, serverKind, eveyLink
         case backend
     }
 
@@ -96,6 +103,7 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
         userName = Self.displayName(userName, isSiloServer: isSiloServer)
         siloLink = try? container.decodeIfPresent(SiloLink.self, forKey: .siloLink)
         serverKind = (try? container.decodeIfPresent(ServerKind.self, forKey: .serverKind)) ?? .jellyfin
+        eveyLink = try? container.decodeIfPresent(EveyLink.self, forKey: .eveyLink)
         isRetiredSiloSignIn = (try? container.decodeIfPresent(String.self, forKey: .backend)) == "silo"
     }
 
@@ -112,6 +120,7 @@ struct SavedSession: Codable, Equatable, Sendable, Identifiable {
         try container.encode(isSiloServer, forKey: .isSiloServer)
         try container.encodeIfPresent(siloLink, forKey: .siloLink)
         try container.encode(serverKind, forKey: .serverKind)
+        try container.encodeIfPresent(eveyLink, forKey: .eveyLink)
     }
 }
 

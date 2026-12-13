@@ -47,7 +47,7 @@ struct PlaybackSettingsView: View {
     // MARK: Jellyfin user settings
 
     private var serverProduct: String {
-        session.isEmbyServer ? "Emby" : "Jellyfin"
+        session.isEveyServer ? "Evey" : session.isEmbyServer ? "Emby" : "Jellyfin"
     }
 
     private var serverAudioSection: some View {
@@ -179,7 +179,12 @@ struct PlaybackSettingsView: View {
         .zelefinRowBackground()
     }
 
+    @ViewBuilder
     private var themeMediaSection: some View {
+        if !session.isEveyServer { themeMediaContent }
+    }
+
+    private var themeMediaContent: some View {
         Section {
             Toggle(AppLanguage.string("ui.theme_songs", default: "Theme Songs"), isOn: $themeSongs)
             // Silo's Jellyfin-compatible API serves theme songs but never theme videos.

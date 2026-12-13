@@ -9,8 +9,8 @@ struct QuickConnectAuthorizeRows: View {
     @State private var statusIsError = false
 
     var body: some View {
-        ZelefinSettingsTextField(AppLanguage.string("ui.quick_connect_code", default: "Quick Connect code"), text: $code, keyboard: .numberPad, contentType: .oneTimeCode)
-            .keyboardType(.numberPad)
+        ZelefinSettingsTextField(AppLanguage.string("ui.quick_connect_code", default: "Quick Connect code"), text: $code, keyboard: session.isEveyServer ? .default : .numberPad, contentType: .oneTimeCode)
+            .keyboardType(session.isEveyServer ? .default : .numberPad)
             .textContentType(.oneTimeCode)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -33,7 +33,7 @@ struct QuickConnectAuthorizeRows: View {
     }
 
     private var normalizedCode: String {
-        code.filter(\.isNumber)
+        session.isEveyServer ? code.filter { !$0.isWhitespace } : code.filter(\.isNumber)
     }
 
     private var canAuthorize: Bool {

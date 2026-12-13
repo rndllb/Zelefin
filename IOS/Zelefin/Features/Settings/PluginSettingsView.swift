@@ -27,7 +27,9 @@ struct PluginSettingsView: View {
 
     var body: some View {
         Form {
-            if session.isSiloServer {
+            if session.isEveyServer {
+                eveySkipSection
+            } else if session.isSiloServer {
                 siloSkipSection
             } else if session.isEmbyServer {
                 embySkipSection
@@ -132,6 +134,17 @@ struct PluginSettingsView: View {
             Text(AppLanguage.string("Skip Recaps, Intros, Credits and Previews", default: "Skip Recaps, Intros, Credits and Previews"))
         } footer: {
             Text(AppLanguage.string("Skip buttons appear when Silo has found a recap, intro, credits or preview, including from its built-in TheIntroDB support. For titles with none, Zelefin can ask TheIntroDB directly.", default: "Skip buttons appear when Silo has found a recap, intro, credits or preview, including from its built-in TheIntroDB support. For titles with none, Zelefin can ask TheIntroDB directly."))
+        }
+        .zelefinRowBackground()
+    }
+
+    private var eveySkipSection: some View {
+        Section {
+            skipToggles
+        } header: {
+            Text(AppLanguage.string("Skip Recaps, Intros, Credits and Previews", default: "Skip Recaps, Intros, Credits and Previews"))
+        } footer: {
+            Text("Skip buttons appear when Evey has marked an intro or credits. For titles with none, Zelefin can ask TheIntroDB directly.")
         }
         .zelefinRowBackground()
     }

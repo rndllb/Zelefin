@@ -55,7 +55,7 @@ struct ReportIssueView: View {
             .zelefinSettingsChrome(title: AppLanguage.string("ui.report_issue", default: "Report Issue"), systemImage: "exclamationmark.bubble.fill")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(AppLanguage.string("common.close", default: "Close")) { dismiss() }
+                    CloseButton { dismiss() }
                 }
             }
             .task {

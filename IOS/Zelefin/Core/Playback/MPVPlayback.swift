@@ -2,6 +2,7 @@
 /// The Metal layer itself stays put so MoltenVK is not involved in the drag.
 let LayerHostScaleName = "zelefin.picture-scale"
 
+import Metal
 import AVFoundation
 import UIKit
 import Foundation
@@ -247,6 +248,17 @@ private final class MPVCore: @unchecked Sendable {
         #endif
     }
 
+    /// The third-party RDNA4 driver for Hackintosh Macs never puts an HDR swapchain on screen: the
+    /// sound plays over a black window. There the layer stays SDR and mpv tone-maps into it.
+    private static var showsHDR: Bool {
+        #if targetEnvironment(macCatalyst)
+        guard let device = MTLCreateSystemDefaultDevice() else { return true }
+        return !NSStringFromClass(type(of: device as AnyObject)).contains("RDNA4")
+        #else
+        true
+        #endif
+    }
+
     private enum Observed: UInt64 {
         case timePos = 1, duration, pause, pausedForCache, seeking, eofReached, trackCount, aid, sid, width, height
     }
@@ -278,7 +290,7 @@ private final class MPVCore: @unchecked Sendable {
         let options: [(String, String)] = output + [
             ("hwdec-codecs", "all"),
             ("hwdec-software-fallback", "yes"),
-            ("target-colorspace-hint", "yes"),
+            ("target-colorspace-hint", Self.showsHDR ? "yes" : "no"),
             ("ao", "audiounit"),
             // Without it the audiounit output re-sets the session with mixWithOthers, and iOS never
             // lists a mixable app as Now Playing: no Lock Screen or Control Center controls.

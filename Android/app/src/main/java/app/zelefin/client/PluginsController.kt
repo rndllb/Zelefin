@@ -86,6 +86,7 @@ data class PluginsUiState(
     val usesTheIntroDB: Boolean = true,
     val isSiloServer: Boolean = false,
     val isEmbyServer: Boolean = false,
+    val isEveyServer: Boolean = false,
     val pushEnabled: Boolean = true,
     val pushRegistered: Boolean = false,
     val pushBusy: Boolean = false,
@@ -110,7 +111,7 @@ data class PluginsUiState(
     val alertsMessageIsError: Boolean = false,
 ) {
     /** Silo and Emby run no Jellyfin server plugins. */
-    val runsJellyfinPlugins: Boolean get() = !isSiloServer && !isEmbyServer
+    val runsJellyfinPlugins: Boolean get() = !isSiloServer && !isEmbyServer && !isEveyServer
 
     val companionAvailable: Boolean get() = runsJellyfinPlugins && jellyfin.companion
 
@@ -233,7 +234,12 @@ class PluginsController(
             settings.seerrOwnerAccountId = current.accountId
         }
         lastUser = current.accountId
-        _state.update { it.copy(isSiloServer = current.isSiloServer, isEmbyServer = current.isEmbyServer, detecting = true) }
+        _state.update { it.copy(isSiloServer = current.isSiloServer, isEmbyServer = current.isEmbyServer, isEveyServer = current.isEveyServer, detecting = !current.isEveyServer) }
+        // Evey answers its web page, not an error, on every route it doesn't have, so Jellyfin's plugin probes read as a gateway challenge.
+        if (current.isEveyServer) {
+            detectJob?.cancel()
+            return
+        }
         detectJob?.cancel()
         detectJob = scope.launch {
             detectJellyfin(current)
@@ -266,6 +272,7 @@ class PluginsController(
      */
     fun registerPush() {
         val current = session() ?: return
+        if (current.isEveyServer) return
         if (current.isEmbyServer) {
             scope.launch { refreshEmbyAlertToken(current) }
             return
@@ -953,7 +960,9 @@ class PluginsController(
     suspend fun skipSegments(item: MediaItem, loadItem: suspend (String) -> MediaItem?): List<SkipSegment> {
         val current = session() ?: return emptyList()
         val server = runCatching {
-            if (current.isEmbyServer) {
+            if (current.isEveyServer) {
+                emptyList()
+            } else if (current.isEmbyServer) {
                 emby()?.skipSegments(item.id).orEmpty()
             } else {
                 IntroSkipperClient(current.serverUrl, current.accessToken).segments(item.id)

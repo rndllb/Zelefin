@@ -18,7 +18,7 @@ struct SettingsView: View {
             }
             accountSection
             playbackSection
-            if canAdminister {
+            if canAdminister, !session.isEveyServer {
                 serverSection
             }
             deviceSection
@@ -62,7 +62,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(accountDisplayName)
                             .font(Self.titleFont.weight(.semibold))
-                        Text(session.isSiloServer ? AppLanguage.string("settings.silo_account", default: "Silo account") : session.isEmbyServer ? AppLanguage.string("settings.emby_account", default: "Emby account") : AppLanguage.string("settings.jellyfin_account", default: "Jellyfin account"))
+                        Text(session.isEveyServer ? "Evey profile" : session.isSiloServer ? AppLanguage.string("settings.silo_account", default: "Silo account") : session.isEmbyServer ? AppLanguage.string("settings.emby_account", default: "Emby account") : AppLanguage.string("settings.jellyfin_account", default: "Jellyfin account"))
                             .font(Self.subtitleFont)
                             .foregroundStyle(.secondary)
                     }
@@ -105,7 +105,12 @@ struct SettingsView: View {
         .zelefinRowBackground()
     }
 
+    @ViewBuilder
     private var accountSection: some View {
+        if !session.isEveyServer { accountSectionContent }
+    }
+
+    private var accountSectionContent: some View {
         Section(AppLanguage.string("settings.account", default: "Account")) {
             settingsRow(AppLanguage.string("settings.notifications", default: "Notifications"), systemImage: "bell", subtitle: AppLanguage.string("settings.notifications_subtitle", default: "Alerts from your server")) {
                 NotificationSettingsView()

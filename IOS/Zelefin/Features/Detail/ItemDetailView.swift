@@ -179,7 +179,7 @@ struct ItemDetailView: View {
                     PhotoViewerView(item: photo)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button(AppLanguage.string("common.done", default: "Done")) { viewingPhoto = nil }
+                                CloseButton { viewingPhoto = nil }
                             }
                         }
                 }
@@ -862,8 +862,12 @@ struct ItemDetailView: View {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white.opacity(0.55))
+                    #if os(tvOS)
+                    // Full width so the remote can reach the picker from any card below it.
                     Spacer(minLength: 0)
+                    #endif
                 }
+                // The season menu opens as wide as this label, so elsewhere it hugs its text.
                 .padding(.horizontal, DetailRowLayout.inset)
                 .contentShape(Rectangle())
             }

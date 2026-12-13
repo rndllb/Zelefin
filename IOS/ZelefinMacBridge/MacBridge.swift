@@ -8,11 +8,11 @@ import AppKit
 final class ZelefinMacBridge: NSObject {
     /// Each sidebar's width when it first opened, which SwiftUI sets; it's kept from then on.
     private var lockedWidths: [ObjectIdentifier: CGFloat] = [:]
-    /// The app's controls in the title bar strip (back, filter, search), in window points from the
-    /// top left. The app sets these as the controls move.
-    @objc var titlebarControls: [NSValue] = []
-    /// The view a click in a title bar control went to, which gets the rest of that click too.
-    private var clickTarget: NSView?
+    /// Asks the app where its controls in the title bar strip (back, filter, search) are, in window
+    /// points from the top left.
+    @objc var titlebarControls: (@convention(block) () -> [NSValue])?
+    /// Title bar view classes already changed to let clicks through to those controls.
+    private var openedClasses: Set<ObjectIdentifier> = []
 
     @objc func start() {
         // Windows update after every event, so a sidebar or toolbar item that turns up late is
@@ -46,45 +46,39 @@ final class ZelefinMacBridge: NSObject {
                 NSApp.windows.forEach { self?.hideSidebarButtons(in: $0) }
             }
         }
-        // The title bar strip takes clicks for dragging the window, even over the app's controls
-        // drawn there. Clicks inside those controls go to the app instead.
-        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
-            let handled = MainActor.assumeIsolated { self?.route(event) ?? false }
-            return handled ? nil : event
+    }
+
+    /// The title bar sits over the top strip of the app and takes the clicks there, even on the app's
+    /// controls. Its views are changed to miss inside those controls, so AppKit delivers the click to
+    /// the app the usual way. Passing the event on by hand didn't work: Catalyst ignored it.
+    private func openTitlebar(of window: NSWindow) {
+        guard let content = window.contentView, let frame = content.superview else { return }
+        for view in frame.subviews where view !== content && String(describing: type(of: view)).contains("Titlebar") {
+            letClicksThrough(type(of: view))
         }
     }
 
-    /// True when the click went to the app instead of the title bar.
-    private func route(_ event: NSEvent) -> Bool {
-        switch event.type {
-        case .leftMouseDown:
-            guard let target = titlebarControlTarget(for: event) else { return false }
-            clickTarget = target
-            target.mouseDown(with: event)
-            return true
-        case .leftMouseDragged:
-            guard let target = clickTarget else { return false }
-            target.mouseDragged(with: event)
-            return true
-        case .leftMouseUp:
-            guard let target = clickTarget else { return false }
-            clickTarget = nil
-            target.mouseUp(with: event)
-            return true
-        default:
-            return false
+    private func letClicksThrough(_ viewClass: NSView.Type) {
+        guard openedClasses.insert(ObjectIdentifier(viewClass)).inserted else { return }
+        let selector = #selector(NSView.hitTest(_:))
+        guard let method = class_getInstanceMethod(viewClass, selector) else { return }
+        typealias HitTest = @convention(c) (NSView, Selector, NSPoint) -> NSView?
+        let original = unsafeBitCast(method_getImplementation(method), to: HitTest.self)
+        let replacement: @convention(block) (NSView, NSPoint) -> NSView? = { [weak self] view, point in
+            let passes = MainActor.assumeIsolated { self?.isOverControl(point, in: view) ?? false }
+            return passes ? nil : original(view, selector, point)
         }
+        class_replaceMethod(viewClass, selector, imp_implementationWithBlock(replacement), method_getTypeEncoding(method))
     }
 
-    /// The app's view under a click that lands on one of its controls inside the title bar strip.
-    private func titlebarControlTarget(for event: NSEvent) -> NSView? {
-        guard let window = event.window, let content = window.contentView, let frame = content.superview else { return nil }
-        let local = content.convert(event.locationInWindow, from: nil)
+    /// Whether `point`, in the coordinates of `view`'s superview, is on one of the app's controls.
+    private func isOverControl(_ point: NSPoint, in view: NSView) -> Bool {
+        guard let content = view.window?.contentView, let superview = view.superview else { return false }
+        let local = content.convert(superview.convert(point, to: nil), from: nil)
         let fromTop = CGPoint(x: local.x, y: content.isFlipped ? local.y : content.bounds.height - local.y)
-        let titlebarHeight = window.frame.height - window.contentLayoutRect.height
-        guard fromTop.y <= titlebarHeight,
-              titlebarControls.contains(where: { $0.rectValue.contains(fromTop) }) else { return nil }
-        return content.hitTest(frame.convert(event.locationInWindow, from: nil))
+        // Only the top strip can hold the title bar, so other points don't need the app's answer.
+        guard fromTop.y < 80, let frames = titlebarControls?() else { return false }
+        return frames.contains { $0.rectValue.contains(fromTop) }
     }
 
     @objc private func toolbarWillAddItem(_ notification: Notification) {
@@ -99,6 +93,7 @@ final class ZelefinMacBridge: NSObject {
     }
 
     private func apply(to window: NSWindow) {
+        openTitlebar(of: window)
         lockSidebars(in: window)
         hideSidebarButtons(in: window)
         fitFullScreenToolbar(in: window)

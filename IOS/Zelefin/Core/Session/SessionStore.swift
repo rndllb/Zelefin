@@ -25,6 +25,9 @@ final class SessionStore {
     private(set) var siloProfiles: [SiloProfile] = []
     private(set) var siloAvatarUploadEnabled = false
     private var siloClient: SiloAccountClient?
+    /// Evey sign-in waiting for "Who's watching?".
+    private(set) var pendingEveySignIn: EveyPendingSignIn?
+    private var eveyProfileTask: Task<Void, Never>?
     private(set) var isRestoring = true
     private(set) var needsFirstRunSetup = false
     private(set) var serverName: String?
@@ -249,6 +252,10 @@ final class SessionStore {
            let avatar = siloProfiles.first(where: { $0.id == link.profileID })?.avatarURL {
             return avatar
         }
+        if account.isEveyServer {
+            guard account.accountID == session?.accountID else { return nil }
+            return siloProfiles.first(where: { $0.id == account.userID })?.avatarURL
+        }
         let builder: ArtworkURLBuilder
         if account.isEmbyServer {
             builder = ArtworkURLBuilder(serverURL: account.serverURL, accessToken: account.accessToken)
@@ -274,17 +281,21 @@ final class SessionStore {
     /// Signed in through Silo's own sign-in, so profiles and profile pictures go through Silo.
     var hasSiloLink: Bool { session?.siloLink != nil }
 
-    var currentSiloProfileID: String? { session?.siloLink?.profileID }
+    var currentSiloProfileID: String? { session?.siloLink?.profileID ?? session?.eveyLink?.profileID }
+
+    var isEveyServer: Bool { session?.isEveyServer == true }
+
+    var eveyLibrary: EveyLibraryClient? { library as? EveyLibraryClient }
 
     /// Signed in to an Emby server through Emby's own API. There is no Jellyfin `client`.
     var isEmbyServer: Bool { session?.isEmbyServer == true }
 
     /// Neither Silo's Jellyfin-compatible API nor Emby has SyncPlay, Quick Connect, or Jellyfin
     /// plugins (Zelefin's notifications, Intro Skipper, Jellyfin Enhanced).
-    var lacksJellyfinOnlyFeatures: Bool { isSiloServer || isEmbyServer }
+    var lacksJellyfinOnlyFeatures: Bool { isSiloServer || isEmbyServer || isEveyServer }
 
     /// Silo serves no Live TV; on Emby it shows only when the server has Live TV turned on.
-    var hidesLiveTV: Bool { isSiloServer || (isEmbyServer && !embyLiveTVEnabled) }
+    var hidesLiveTV: Bool { isSiloServer || isEveyServer || (isEmbyServer && !embyLiveTVEnabled) }
 
     private(set) var embyLiveTVEnabled = false
     /// Emby's Webhooks notifier, which carries this iPhone's lock-screen alerts on Emby.
@@ -315,6 +326,9 @@ final class SessionStore {
         if let embyLibrary {
             return EmbyPlaybackReporter(api: embyLibrary.api, plan: plan)
         }
+        if let eveyLibrary {
+            return EveyPlaybackReporter(api: eveyLibrary.api, plan: plan)
+        }
         if let client {
             return PlaybackReporter(client: client, plan: plan)
         }
@@ -329,7 +343,7 @@ final class SessionStore {
     }
 
     var activeServerURL: URL? {
-        client?.configuration.url ?? embyLibrary?.api.serverURL ?? session?.serverURL
+        client?.configuration.url ?? embyLibrary?.api.serverURL ?? eveyLibrary?.api.serverURL ?? session?.serverURL
     }
 
     var otherAccounts: [SavedSession] {
@@ -373,8 +387,29 @@ final class SessionStore {
             serverAddress: current.serverURL.absoluteString,
             username: name,
             password: password,
-            serverType: current.isEmbyServer ? .emby : .jellyfin
+            serverType: current.isEveyServer ? .evey : current.isEmbyServer ? .emby : .jellyfin
         )
+        // The profile picker only exists on the sign-in screen, so a signed-in app opens the account's
+        // main profile; the others are one tap away in Profile.
+        if let pending = pendingEveySignIn {
+            let open = pending.profiles.filter { !($0.hasPin ?? false) }
+            guard let chosen = open.first(where: { $0.isDefault ?? false }) ?? open.first,
+                  let profile = Self.householdProfiles([chosen], serverURL: pending.url).first else {
+                pendingEveySignIn = nil
+                throw ZelefinError.server("Every profile on that account has a PIN. Sign out to choose one.")
+            }
+            try await signInEveyProfile(
+                profile,
+                pin: nil,
+                url: pending.url,
+                accessToken: pending.accessToken,
+                refreshToken: pending.refreshToken,
+                accountUserID: pending.accountUserID,
+                serverName: pending.serverName,
+                replacing: nil
+            )
+            pendingEveySignIn = nil
+        }
     }
 
     func connect(
@@ -393,8 +428,26 @@ final class SessionStore {
     }
 
     private static func serverKind(_ saved: SavedSession) -> String {
-        let kind = saved.isEmbyServer ? "Emby" : (saved.isSiloServer ? "Silo" : "Jellyfin")
+        let kind = saved.isEveyServer ? "Evey" : (saved.isEmbyServer ? "Emby" : (saved.isSiloServer ? "Silo" : "Jellyfin"))
         return saved.serverVersion.map { "\(kind) \($0)" } ?? kind
+    }
+
+    /// Says what the address really is when it is not the server type chosen, so a mix-up reads as one
+    /// ("This is an Evey server") instead of whatever error the wrong API happens to produce.
+    func ensureServerType(_ chosen: SignInServerType, at url: URL) async throws {
+        if chosen != .evey, await EveyAPI.isEveyServer(at: url) {
+            throw ZelefinError.server("This is an Evey server. Choose Evey.")
+        }
+        guard chosen == .evey else { return }
+        if await SiloAccountClient.isSiloAddress(url) {
+            throw ZelefinError.server("This is a Silo server. Choose Silo.")
+        }
+        if await EmbyAPI.isEmbyServer(at: url) {
+            throw ZelefinError.server("This is an Emby server. Choose Emby.")
+        }
+        if (try? await probe.publicInfo(at: url)) != nil {
+            throw ZelefinError.server("This is a Jellyfin server. Choose Jellyfin.")
+        }
     }
 
     private func signIn(
@@ -404,8 +457,13 @@ final class SessionStore {
         serverType: SignInServerType
     ) async throws {
         let url = try await probe.resolvedURL(from: serverAddress)
+        try await ensureServerType(serverType, at: url)
         if serverType == .emby {
             try await connectEmby(url: url, username: username, password: password)
+            return
+        }
+        if serverType == .evey {
+            try await startEveySignIn(url: url, username: username, password: password)
             return
         }
         let isSiloMainAddress = await SiloAccountClient.isSiloAddress(url)
@@ -425,7 +483,7 @@ final class SessionStore {
             if await EmbyAPI.isEmbyServer(at: url) {
                 throw ZelefinError.server("This is an Emby server. Choose Emby.")
             }
-        case .emby:
+        case .emby, .evey:
             break
         }
         let info = try await probe.publicInfo(at: url)
@@ -503,7 +561,192 @@ final class SessionStore {
         )
     }
 
+    // MARK: Evey
+
+    /// Evey's profiles in the shape the household picker already draws.
+    private static func householdProfiles(_ profiles: [EveyProfile], serverURL: URL) -> [SiloProfile] {
+        profiles.map { profile in
+            let path = profile.avatarPath ?? ""
+            let avatar: URL? = path.isEmpty ? nil : URL(string: path, relativeTo: serverURL)?.absoluteURL
+            return SiloProfile(
+                id: profile.id,
+                name: profile.name,
+                avatar: nil,
+                avatarURL: avatar,
+                hasPin: profile.hasPin == true,
+                isChild: profile.isKids == true,
+                isPrimary: profile.isDefault == true,
+                avatarSource: nil
+            )
+        }
+    }
+
+    var pendingEveyProfiles: [SiloProfile] {
+        guard let pending = pendingEveySignIn else { return [] }
+        return Self.householdProfiles(pending.profiles, serverURL: pending.url)
+    }
+
+    private func startEveySignIn(url: URL, username: String, password: String) async throws {
+        guard await EveyAPI.isEveyServer(at: url) else {
+            throw ZelefinError.server("This isn't an Evey server. Choose another server type, or check the address.")
+        }
+        let auth: EveyAuthResponse
+        do {
+            auth = try await EveyAPI.login(url: url, username: username, password: password)
+        } catch EveyError.unauthorized(let message) {
+            throw ZelefinError.server(message ?? "Invalid username or password.")
+        }
+        try await beginEveyProfilePick(url: url, auth: auth)
+    }
+
+    private func beginEveyProfilePick(url: URL, auth: EveyAuthResponse) async throws {
+        let user: EveyUser
+        if let known = auth.user {
+            user = known
+        } else {
+            user = try await EveyAPI.currentUser(at: url, accessToken: auth.accessToken)
+        }
+        let profiles = try await EveyAPI.profiles(url: url, accessToken: auth.accessToken, userID: user.id)
+        guard !profiles.isEmpty else { throw ZelefinError.server("This Evey account has no profiles.") }
+        let status = try? await EveyAPI.setupStatus(at: url)
+        pendingEveySignIn = EveyPendingSignIn(
+            url: url,
+            accessToken: auth.accessToken,
+            refreshToken: auth.refreshToken,
+            accountUserID: user.id,
+            serverName: status?.serverName,
+            profiles: profiles
+        )
+    }
+
+    private func selectEveyProfile(_ profile: SiloProfile, pin: String?) async throws {
+        guard let pending = pendingEveySignIn else { throw ZelefinError.missingUser }
+        try await signInEveyProfile(
+            profile,
+            pin: pin,
+            url: pending.url,
+            accessToken: pending.accessToken,
+            refreshToken: pending.refreshToken,
+            accountUserID: pending.accountUserID,
+            serverName: pending.serverName,
+            replacing: nil
+        )
+        pendingEveySignIn = nil
+    }
+
+    private func switchEveyProfile(_ profile: SiloProfile, pin: String?) async throws {
+        guard let current = session, let link = current.eveyLink, let api = eveyLibrary?.api else {
+            throw ZelefinError.missingUser
+        }
+        guard profile.id != current.userID else { return }
+        try await signInEveyProfile(
+            profile,
+            pin: pin,
+            url: current.serverURL,
+            accessToken: api.accessToken,
+            refreshToken: api.refreshToken,
+            accountUserID: link.accountUserID,
+            serverName: current.serverName,
+            replacing: current
+        )
+    }
+
+    private func signInEveyProfile(
+        _ profile: SiloProfile,
+        pin: String?,
+        url: URL,
+        accessToken: String,
+        refreshToken: String,
+        accountUserID: String,
+        serverName name: String?,
+        replacing previous: SavedSession?
+    ) async throws {
+        var pinToken: String?
+        if profile.hasPin {
+            let trimmed = pin?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !trimmed.isEmpty else { throw ZelefinError.server("Enter this profile's PIN.") }
+            pinToken = try await EveyAPI.verifyPIN(url: url, accessToken: accessToken, profileID: profile.id, pin: trimmed)
+        }
+        let auth: EveyAuthResponse
+        do {
+            auth = try await EveyAPI.switchProfile(url: url, refreshToken: refreshToken, profileID: profile.id, pinToken: pinToken)
+        } catch EveyError.unauthorized(let message) {
+            throw ZelefinError.server(message ?? "Evey rejected the sign-in. Sign in again.")
+        }
+        let saved = SavedSession(
+            serverURL: url,
+            accessToken: auth.accessToken,
+            userID: profile.id,
+            userName: profile.name,
+            deviceID: DeviceIdentity.deviceID(),
+            serverName: name,
+            serverKind: .evey,
+            eveyLink: EveyLink(
+                refreshToken: auth.refreshToken,
+                accountUserID: accountUserID,
+                profileID: profile.id,
+                profileName: profile.name,
+                profileHasPin: profile.hasPin
+            )
+        )
+        serverName = name
+        apply(saved, serverVersion: nil)
+        persist(saved)
+        // Every Evey profile is its own saved account, so switching would show first-run setup again each time.
+        if let previous, FirstRunSetupStore.hasCompleted(accountID: previous.accountID) {
+            FirstRunSetupStore.markCompleted(accountID: saved.accountID)
+        }
+        beginFirstRunSetupIfNeeded(for: saved)
+        guard let previous, previous.accountID != saved.accountID else { return }
+        if var box = try? vault.loadBox() {
+            _ = box.remove(id: previous.accountID)
+            box.upsert(saved)
+            try? vault.persist(box)
+            accounts = box.accounts
+        }
+    }
+
+    private func makeEveyLibrary(for saved: SavedSession, url: URL) -> EveyLibraryClient {
+        let api = EveyAPI(
+            serverURL: url,
+            accessToken: saved.accessToken,
+            refreshToken: saved.eveyLink?.refreshToken ?? "",
+            profileID: saved.userID,
+            deviceID: saved.deviceID
+        )
+        let accountID = saved.accountID
+        api.onTokens = { [weak self] access, refresh in
+            Task { @MainActor in self?.storeEveyTokens(access: access, refresh: refresh, accountID: accountID) }
+        }
+        return EveyLibraryClient(api: api, userID: saved.userID)
+    }
+
+    private func storeEveyTokens(access: String, refresh: String, accountID: String) {
+        guard var saved = session, saved.accountID == accountID, var link = saved.eveyLink else { return }
+        saved.accessToken = access
+        link.refreshToken = refresh
+        saved.eveyLink = link
+        session = saved
+        persist(saved)
+    }
+
+    private func refreshEveyProfiles(for saved: SavedSession) {
+        eveyProfileTask?.cancel()
+        guard saved.isEveyServer, let link = saved.eveyLink else { return }
+        let accountID = saved.accountID
+        eveyProfileTask = Task { [weak self] in
+            guard let self, let api = self.eveyLibrary?.api,
+                  let list = try? await api.decode(EveyProfileList.self, "/api/v1/users/\(link.accountUserID)/profiles"),
+                  !Task.isCancelled, self.session?.accountID == accountID else { return }
+            self.siloProfiles = Self.householdProfiles(list.profiles ?? [], serverURL: api.serverURL)
+        }
+    }
+
     func cancelSiloProfilePick() {
+        if pendingEveySignIn != nil {
+            pendingEveySignIn = nil
+            return
+        }
         if let client = pendingSiloSignIn?.client {
             Task { await client.logout() }
         }
@@ -511,6 +754,10 @@ final class SessionStore {
     }
 
     func selectSiloProfile(_ profile: SiloProfile, pin: String?) async throws {
+        if pendingEveySignIn != nil {
+            try await selectEveyProfile(profile, pin: pin)
+            return
+        }
         guard let pending = pendingSiloSignIn else { throw ZelefinError.missingUser }
         try await signInSiloProfile(
             profile,
@@ -527,6 +774,10 @@ final class SessionStore {
 
     /// Switches the Silo account to another household profile without the password.
     func switchSiloProfile(_ profile: SiloProfile, pin: String?) async throws {
+        if session?.isEveyServer == true {
+            try await switchEveyProfile(profile, pin: pin)
+            return
+        }
         guard let current = session, let link = current.siloLink, let client = siloClient else {
             throw ZelefinError.missingUser
         }
@@ -578,6 +829,8 @@ final class SessionStore {
             profileHasPin: profile.hasPin,
             profileToken: profileToken
         )
+        // Switching profiles on the same server must not show first-run setup again.
+        let skipSetup = previous.map { FirstRunSetupStore.hasCompleted(accountID: $0.accountID) } ?? false
         try completeSignIn(
             auth,
             serverURL: compatURL,
@@ -588,6 +841,10 @@ final class SessionStore {
             fallbackName: profile.name,
             client: jellyfin
         )
+        if skipSetup, let id = session?.accountID {
+            FirstRunSetupStore.markCompleted(accountID: id)
+            needsFirstRunSetup = false
+        }
         guard let previous, previous.accountID != session?.accountID else { return }
         if var box = try? vault.loadBox() {
             _ = box.remove(id: previous.accountID)
@@ -616,6 +873,10 @@ final class SessionStore {
 
     /// Approves a Quick Connect code from another device for the signed-in account.
     func authorizeQuickConnect(code: String) async throws {
+        if let eveyLibrary {
+            try await eveyLibrary.api.authorizeQuickConnect(code: code.trimmingCharacters(in: .whitespacesAndNewlines))
+            return
+        }
         guard !isEmbyServer else {
             throw ZelefinError.server("Quick Connect is a Jellyfin feature.")
         }
@@ -646,7 +907,35 @@ final class SessionStore {
             try await connectEmbyUsingQuickConnect(serverAddress: serverAddress, presentCode: presentCode)
         case .silo:
             throw ZelefinError.server("Silo signs in with a username and password.")
+        case .evey:
+            try await connectEveyUsingQuickConnect(serverAddress: serverAddress, presentCode: presentCode)
         }
+    }
+
+    private func connectEveyUsingQuickConnect(
+        serverAddress: String,
+        presentCode: @escaping @MainActor @Sendable (String) -> Void
+    ) async throws {
+        let url = try await probe.resolvedURL(from: serverAddress)
+        try await ensureServerType(.evey, at: url)
+        guard await EveyAPI.isEveyServer(at: url) else {
+            throw ZelefinError.server("This isn't an Evey server. Choose another server type, or check the address.")
+        }
+        let handshake = try await EveyAPI.quickConnectInitiate(at: url)
+        // Evey approves the code's last six characters as well, which is what a person can type.
+        presentCode(String(handshake.code.suffix(6)).uppercased())
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let expiry = handshake.expiresAt.flatMap { formatter.date(from: $0) } ?? Date().addingTimeInterval(300)
+        while Date() < expiry {
+            try Task.checkCancellation()
+            if let auth = try await EveyAPI.quickConnectCheck(at: url, code: handshake.code) {
+                try await beginEveyProfilePick(url: url, auth: auth)
+                return
+            }
+            try await Task.sleep(for: .seconds(2))
+        }
+        throw ZelefinError.quickConnectExpired
     }
 
     private func connectJellyfinUsingQuickConnect(
@@ -654,6 +943,7 @@ final class SessionStore {
         presentCode: @escaping @MainActor @Sendable (String) -> Void
     ) async throws {
         let url = try await probe.resolvedURL(from: serverAddress)
+        try await ensureServerType(.jellyfin, at: url)
         if await SiloAccountClient.isSiloAddress(url) {
             throw ZelefinError.siloNativeAddress
         }
@@ -692,6 +982,7 @@ final class SessionStore {
         presentCode: @escaping @MainActor @Sendable (String) -> Void
     ) async throws {
         let url = try await probe.resolvedURL(from: serverAddress)
+        try await ensureServerType(.emby, at: url)
         let info: EmbyPublicInfo
         do {
             info = try await EmbyAPI.publicInfo(at: url)
@@ -771,6 +1062,7 @@ final class SessionStore {
         let embyClient = embyLibrary
         let remote = client
         let emby = embyLibrary?.api
+        let evey = eveyLibrary?.api
         let companion = remote.map(ZelefinCompanionClient.init)
         let remaining: SavedSession?
         if let id = session?.accountID, var box = try? vault.loadBox() {
@@ -798,6 +1090,7 @@ final class SessionStore {
             await companion?.deleteDevice()
             try? await remote?.signOut()
             await emby?.signOut()
+            await evey?.signOut()
         }
     }
 
@@ -1189,6 +1482,8 @@ final class SessionStore {
         siloProfiles = []
         siloAvatarUploadEnabled = false
         pendingSiloSignIn = nil
+        pendingEveySignIn = nil
+        eveyProfileTask?.cancel()
         serverName = nil
         homeLayout = HomeLayout(featured: [], sections: [])
         libraries = []
@@ -1293,11 +1588,15 @@ final class SessionStore {
             return
         }
         applySiloLink(saved)
+        refreshEveyProfiles(for: saved)
         startHomeNetworkMonitor()
         let endpoint = homeNetworkEndpoint(for: saved)
         activeRoute = endpoint.route
         let jellyfin: JellyfinClient?
-        if saved.isEmbyServer {
+        if saved.isEveyServer {
+            jellyfin = nil
+            library = makeEveyLibrary(for: saved, url: endpoint.url)
+        } else if saved.isEmbyServer {
             jellyfin = nil
             library = Self.makeEmbyLibrary(for: saved, url: endpoint.url)
         } else if let existing,
@@ -1495,6 +1794,11 @@ final class SessionStore {
         guard let saved = session, !ReviewDemo.isSession(saved) else { return }
         let endpoint = homeNetworkEndpoint(for: saved)
         activeRoute = endpoint.route
+        if saved.isEveyServer {
+            // Evey has no Jellyfin client or socket; just rebuild its library for the active route.
+            library = makeEveyLibrary(for: saved, url: endpoint.url)
+            return
+        }
         if saved.isEmbyServer {
             if let embyLibrary, HomeNetworkResolver.isSameEndpoint(embyLibrary.api.serverURL, endpoint.url) {
                 return
@@ -1533,6 +1837,13 @@ final class SessionStore {
     }
 
     private func refreshServerCapabilities(at url: URL) async {
+        // Evey answers its web page, not an error, on every route it doesn't have, so a Jellyfin probe reads as a gateway challenge.
+        if isEveyServer {
+            if let status = try? await EveyAPI.setupStatus(at: url), let name = status.serverName {
+                serverName = name
+            }
+            return
+        }
         if isEmbyServer {
             guard let info = try? await EmbyAPI.publicInfo(at: url), var saved = session, saved.isEmbyServer else { return }
             serverName = info.serverName ?? serverName
@@ -1583,6 +1894,15 @@ final class SessionStore {
         let mode: SubtitlePlaybackMode = subtitleCode == PlaybackLanguage.offCode
             ? .none
             : subtitle.isEmpty ? .default : .smart
+        if let eveyLibrary {
+            var preferences = JellyfinPlaybackPreferences()
+            preferences.audioLanguage = ServerLanguageCode.fromServer(audio)
+            preferences.playDefaultAudioTrack = audio.isEmpty
+            preferences.subtitleLanguage = ServerLanguageCode.fromServer(subtitle)
+            preferences.subtitleMode = mode
+            try? await eveyLibrary.savePlaybackPreferences(preferences)
+            return
+        }
         if let embyLibrary {
             var preferences = JellyfinPlaybackPreferences()
             preferences.audioLanguage = ServerLanguageCode.fromServer(audio)
@@ -1602,6 +1922,9 @@ final class SessionStore {
     }
 
     func jellyfinPlaybackPreferences() async throws -> JellyfinPlaybackPreferences {
+        if let eveyLibrary {
+            return try await eveyLibrary.playbackPreferences()
+        }
         if let embyLibrary {
             return JellyfinPlaybackPreferences(configuration: try await embyLibrary.userConfiguration())
         }
@@ -1615,6 +1938,12 @@ final class SessionStore {
     /// Jellyfin picks the starting streams from these, so the device-side language picks
     /// step aside; otherwise an older local pick would override what the user just chose.
     func saveJellyfinPlaybackPreferences(_ preferences: JellyfinPlaybackPreferences) async throws {
+        if let eveyLibrary {
+            try await eveyLibrary.savePlaybackPreferences(preferences)
+            PlaybackPreferences.audioLanguageCode = PlaybackLanguage.automaticCode
+            PlaybackPreferences.subtitleLanguageCode = PlaybackLanguage.automaticCode
+            return
+        }
         if let embyLibrary {
             try await embyLibrary.updatePlaybackPreferences(preferences)
             PlaybackPreferences.audioLanguageCode = PlaybackLanguage.automaticCode

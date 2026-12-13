@@ -513,13 +513,12 @@ private struct LiveTVFilterSheet: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button(AppLanguage.string("common.clear", default: "Clear")) { selection.removeAll() }
                         .disabled(selection.isEmpty)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }
-                        .fontWeight(.semibold)
+                ToolbarItem(placement: .cancellationAction) {
+                    CloseButton { dismiss() }
                 }
             }
         }

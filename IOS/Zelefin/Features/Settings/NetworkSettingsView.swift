@@ -33,7 +33,9 @@ struct NetworkSettingsView: View {
 
             homeWiFiSection
 
-            AccessGatewaySection()
+            if !session.isEveyServer {
+                AccessGatewaySection()
+            }
         }
         .zelefinSettingsChrome(title: AppLanguage.string("settings.network", default: "Network"), systemImage: "wifi")
         .task {

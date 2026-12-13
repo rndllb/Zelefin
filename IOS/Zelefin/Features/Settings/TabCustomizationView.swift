@@ -376,7 +376,8 @@ struct TabCustomizationView: View {
     /// In the order the sidebar lists them. The Watchlist is a Jellyfin playlist, and Silo has none.
     private var sidebarBlocks: [LibraryPageBlock] {
         [LibraryPageBlock.collections, .favorites, .watchlist, .genres, .downloaded].filter { block in
-            !(block == .watchlist && session.isSiloServer)
+            !(block == .watchlist && (session.isSiloServer || session.isEveyServer))
+                && !(session.isEveyServer && (block == .collections || block == .downloaded))
         }
     }
 

@@ -396,13 +396,12 @@ struct CatalogFilterSheet: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button(AppLanguage.string("common.clear", default: "Clear")) { query.clearFilters() }
                         .disabled(query.activeFilterCount == 0)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }
-                        .fontWeight(.semibold)
+                ToolbarItem(placement: .cancellationAction) {
+                    CloseButton { dismiss() }
                 }
             }
         }
@@ -572,9 +571,8 @@ struct CatalogSortSheet: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(AppLanguage.string("common.done", default: "Done")) { dismiss() }
-                        .fontWeight(.semibold)
+                ToolbarItem(placement: .cancellationAction) {
+                    CloseButton { dismiss() }
                 }
             }
         }
