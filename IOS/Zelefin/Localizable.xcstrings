@@ -103,6 +103,9 @@
     "%@ h" : {
 
     },
+    "%@ plugin" : {
+
+    },
     "%@ stored the file on the server. The subtitle list on this title is updated." : {
       "localizations" : {
         "ar" : {
@@ -169,6 +172,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已把文件保存到服务器。此标题的字幕列表已更新。"
+          }
+        }
+      }
+    },
+    "%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@"
           }
         }
       }
@@ -9829,6 +9842,9 @@
         }
       }
     },
+    "Evey takes requests itself. Search, open Discover, then tap Request. Seerr and Ombi aren't used with this account." : {
+
+    },
     "Groups" : {
 
     },
@@ -11594,7 +11610,13 @@
         }
       }
     },
+    "Join a Room" : {
+
+    },
     "Join and Play" : {
+
+    },
+    "Kids Profiles" : {
 
     },
     "Language and autoplay defaults live on the server. Caps and library access are changed from the dashboard." : {
@@ -13849,6 +13871,9 @@
     "Loading account…" : {
 
     },
+    "Locked Right Now" : {
+
+    },
     "Matches for %@" : {
       "localizations" : {
         "ar" : {
@@ -14218,6 +14243,9 @@
         }
       }
     },
+    "No duplicates found." : {
+
+    },
     "No lock-screen alerts during this window. Overnight ranges are fine (for example 10:00 PM to 7:00 AM)." : {
       "localizations" : {
         "ar" : {
@@ -14289,6 +14317,9 @@
       }
     },
     "No matches found." : {
+
+    },
+    "No missing seasons or episodes." : {
 
     },
     "No networks configured" : {
@@ -14655,6 +14686,12 @@
           }
         }
       }
+    },
+    "Others join with the room code, shown while you watch and under Watch Together in Settings." : {
+
+    },
+    "Outside these hours the profile locks on every device, playback included. Times follow the server's time zone%@." : {
+
     },
     "Parental Controls" : {
       "localizations" : {
@@ -17891,6 +17928,9 @@
         }
       }
     },
+    "Requested" : {
+
+    },
     "Requested by %@" : {
       "localizations" : {
         "ar" : {
@@ -18178,6 +18218,9 @@
       }
     },
     "Saved recordings from this server will show up here." : {
+
+    },
+    "Search for a movie or show to request it. Your requests appear here." : {
 
     },
     "search.add_subtitles" : {
@@ -18956,6 +18999,7 @@
       }
     },
     "search.request_setup" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -30244,6 +30288,9 @@
           }
         }
       }
+    },
+    "The trash is empty." : {
+
     },
     "Theme Media" : {
       "localizations" : {

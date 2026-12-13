@@ -871,6 +871,7 @@ enum ProfileSheet: String, Identifiable {
     case scheduledTasks
     case settings
     case addUser
+    case weather
 
     var id: String { rawValue }
 }
@@ -984,6 +985,18 @@ struct ProfileMenu: View {
     var nameFont: Font = .body.weight(.semibold)
     /// The thin glass outline; the Mac sidebar shows the plain photo, as the TV app does.
     var showsGlassRing = true
+    /// Stacks the weather above the photo, for Apple TV's narrow side dock.
+    var vertical = false
+
+    private var weather: EveyWeatherStore { .shared }
+    /// With Evey's Weather plugin the button is a pill. The Mac keeps its plain photo.
+    private var showsPill: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        weather.pluginID != nil
+        #endif
+    }
 
     /// Thin glass outline; photo fills most of the circle.
     private var glassInset: CGFloat { showsGlassRing ? max(2, (diameter * 0.07).rounded()) : 0 }
@@ -1003,18 +1016,20 @@ struct ProfileMenu: View {
                     accessibilityLabel: showsName ? displayName : AppLanguage.string("settings.profile", default: "Profile"),
                     otherAccounts: session.otherAccounts,
                     isSiloServer: session.isSiloServer,
+                    watchTogetherName: session.watchTogetherName,
                     siloProfiles: session.siloProfiles,
                     currentSiloProfileID: session.currentSiloProfileID,
                     onProfile: { ProfilePresentation.show(.profile) },
                     onSessions: session.isSiloServer
                         ? nil
                         : { ProfilePresentation.show(.sessions) },
-                    onSyncPlay: session.lacksJellyfinOnlyFeatures
+                    onSyncPlay: !session.supportsWatchTogether
                         ? nil
                         : { ProfilePresentation.show(.syncplay) },
                     onScheduledTasks: session.isAdministrator
                         ? { ProfilePresentation.show(.scheduledTasks) }
                         : nil,
+                    onWeather: showsPill ? { ProfilePresentation.show(.weather) } : nil,
                     onAddUser: { ProfilePresentation.show(.addUser) },
                     onSettings: { ProfilePresentation.show(.settings) },
                     onSignOut: { Task { await session.signOut() } },
@@ -1030,11 +1045,41 @@ struct ProfileMenu: View {
                 )
             }
             .frame(minWidth: 44, minHeight: 44)
+            .task(id: session.session?.accountID) { await weather.load(session) }
     }
 
     @ViewBuilder
     private var labelContent: some View {
-        if showsName {
+        if showsPill, vertical {
+            VStack(spacing: 4) {
+                weatherReading
+                photo
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .zelefinLiquidGlassCapsule(interactive: false)
+            .contentShape(Capsule())
+        } else if showsPill {
+            HStack(spacing: 8) {
+                if showsName {
+                    photo
+                    Text(displayName)
+                        .font(nameFont)
+                        .lineLimit(1)
+                    weatherReading
+                } else {
+                    weatherReading
+                    photo
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, showsName ? 4 : diameter * 0.35)
+            .padding(.trailing, showsName ? diameter * 0.35 : 4)
+            .padding(.vertical, max(glassInset, 3))
+            .zelefinLiquidGlassCapsule(interactive: false)
+            .contentShape(Capsule())
+        } else if showsName {
             HStack(spacing: 10) {
                 avatarBadge
                 Text(displayName)
@@ -1045,6 +1090,29 @@ struct ProfileMenu: View {
             .contentShape(Rectangle())
         } else {
             avatarBadge
+        }
+    }
+
+    private var photo: some View {
+        UserAvatarView(url: session.avatarURL, diameter: photoDiameter)
+            .id(session.session?.accountID ?? "")
+    }
+
+    @ViewBuilder
+    private var weatherReading: some View {
+        let reading = Group {
+            Image(systemName: weather.forecast?.symbol ?? "cloud.sun")
+                .symbolRenderingMode(.monochrome)
+            Text(weather.temperature ?? "—")
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .font(.system(size: (diameter * 0.34).rounded(), weight: .semibold))
+        .foregroundStyle(.white)
+        if vertical {
+            VStack(spacing: 2) { reading }
+        } else {
+            HStack(spacing: 6) { reading }
         }
     }
 
@@ -1088,12 +1156,14 @@ private struct ProfileSystemMenuButton: UIViewRepresentable {
     var accessibilityLabel: String
     var otherAccounts: [SavedSession]
     var isSiloServer: Bool
+    var watchTogetherName: String
     var siloProfiles: [SiloProfile]
     var currentSiloProfileID: String?
     var onProfile: () -> Void
     var onSessions: (() -> Void)?
     var onSyncPlay: (() -> Void)?
     var onScheduledTasks: (() -> Void)?
+    var onWeather: (() -> Void)?
     var onAddUser: () -> Void
     var onSettings: () -> Void
     var onSignOut: () -> Void
@@ -1159,6 +1229,9 @@ private struct ProfileSystemMenuButton: UIViewRepresentable {
                     parent.onProfile()
                 }
             ]
+            if let onWeather = parent.onWeather {
+                rows.append(Self.action("Weather Location", "location") { onWeather() })
+            }
             let otherProfiles = parent.siloProfiles.filter { $0.id != parent.currentSiloProfileID }
             if !otherProfiles.isEmpty {
                 let switchProfile = parent.onSwitchToProfile
@@ -1193,7 +1266,7 @@ private struct ProfileSystemMenuButton: UIViewRepresentable {
             }
             if let onSyncPlay = parent.onSyncPlay {
                 rows.append(
-                    Self.action(AppLanguage.string("account.syncplay", default: "SyncPlay"), "person.2.wave.2") {
+                    Self.action(parent.watchTogetherName, "person.2.wave.2") {
                         onSyncPlay()
                     }
                 )
@@ -1288,7 +1361,7 @@ private final class ProfileMenuHitButton: UIButton {
         super.didUpdateFocus(in: context, with: coordinator)
         let isFocused = context.nextFocusedView === self
         coordinator.addCoordinatedAnimations {
-            self.layer.cornerRadius = self.bounds.height / 2
+            self.layer.cornerRadius = min(self.bounds.width, self.bounds.height) / 2
             self.layer.borderColor = UIColor.white.cgColor
             self.layer.borderWidth = isFocused ? 5 : 0
             self.transform = isFocused ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
@@ -1336,6 +1409,11 @@ struct ProfileSheetContainer: View {
             case .settings:
                 SettingsView()
                     .profileSheetToolbar { ProfilePresentation.dismiss() }
+            case .weather:
+                if let pluginID = EveyWeatherStore.shared.pluginID {
+                    WeatherCityView(pluginID: pluginID)
+                        .onDisappear { Task { await EveyWeatherStore.shared.load(session, force: true) } }
+                }
             case .addUser:
                 AddAccountView()
                     .profileSheetToolbar(AppLanguage.string("common.cancel", default: "Cancel")) { ProfilePresentation.dismiss() }

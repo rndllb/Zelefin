@@ -30,6 +30,7 @@ struct LibraryView: View {
     @State private var headerVisible = true
     @State private var showsOrganize = false
     @State private var randomItem: MediaItem?
+    @State private var showsPickTonight = false
     @State private var randomDiceFace = 5
     @State private var isRollingRandom = false
 
@@ -197,6 +198,9 @@ struct LibraryView: View {
             seedCovers(for: libraries)
             Task { await loadMissingDetails() }
         }
+        .navigationDestination(isPresented: $showsPickTonight) {
+            PickTonightView()
+        }
         .navigationDestination(item: $randomItem) { item in
             ItemDetailView(item: item)
         }
@@ -204,6 +208,11 @@ struct LibraryView: View {
 
     private func pickRandom() async {
         guard !isRollingRandom else { return }
+        // With Evey's Marquee plugin the dice opens its picker; without it, it jumps to one title.
+        if let evey = session.library as? EveyLibraryClient, await evey.installedPlugins().marqueeID != nil {
+            showsPickTonight = true
+            return
+        }
         isRollingRandom = true
         let ticker = Task {
             while !Task.isCancelled {

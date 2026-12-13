@@ -172,7 +172,7 @@ struct SiloWhoIsWatchingView: View {
                 }
                 .modifier(LoginActionButtonStyle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LoginPressStyle())
             .disabled(pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
             .opacity(pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy ? 0.42 : 1)
         }
@@ -369,19 +369,8 @@ struct SiloWhoIsWatchingView: View {
                 Text(AppLanguage.string("common.continue", default: "Continue"))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(LoginPalette.actionLabel)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(
-                        PosterMetrics.shape
-                            .fill(
-                                LinearGradient(
-                                    colors: [LoginPalette.lavender, LoginPalette.sky],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                    )
-                    .modifier(TVLoginFocus())
+                    .modifier(LoginPill(prominent: true))
+                    .modifier(TVLoginFocus(cornerRadius: 100))
                     .opacity(pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy ? 0.42 : 1)
             }
             .buttonStyle(TVPlainButtonStyle())

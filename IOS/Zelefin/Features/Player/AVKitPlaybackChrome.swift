@@ -21,6 +21,9 @@ struct AVKitWatchTogetherChrome {
     var syncPlayTitle: String? = nil
     var syncPlayIsActive = false
     var onSyncPlay: (() -> Void)? = nil
+    /// Evey rooms only.
+    var onSyncEveryone: (() -> Void)? = nil
+    var onCatchUp: (() -> Void)? = nil
 
     var hasAnyOption: Bool {
         onAirPlay != nil
@@ -310,6 +313,22 @@ struct AVKitPlaybackChrome: View {
                         syncTitle,
                         systemImage: routes.syncPlayIsActive ? "person.2.fill" : "person.2"
                     )
+                }
+            }
+            if let onSyncEveryone = routes.onSyncEveryone {
+                Button {
+                    onSyncEveryone()
+                    revealControls()
+                } label: {
+                    Label("Sync Everyone", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            if let onCatchUp = routes.onCatchUp {
+                Button {
+                    onCatchUp()
+                    revealControls()
+                } label: {
+                    Label("Catch Up", systemImage: "forward.end")
                 }
             }
         } label: {

@@ -18,7 +18,15 @@ final class SessionStore {
     private(set) var session: SavedSession?
     private(set) var accounts: [SavedSession] = []
     private(set) var client: JellyfinClient?
-    private(set) var library: (any LibraryServing)?
+    private(set) var library: (any LibraryServing)? {
+        didSet {
+            // Leaving an Evey account also leaves its watch-together room.
+            if let old = oldValue as? EveyLibraryClient, old !== library as? EveyLibraryClient {
+                Task { await old.watchRoom.leave() }
+            }
+            PluginSettings.eveyRequests = (library as? EveyLibraryClient).map { EveyRequestClient(api: $0.api) }
+        }
+    }
     /// Silo sign-in waiting for "Who's watching?".
     private(set) var pendingSiloSignIn: SiloPendingSignIn?
     /// Household profiles of the signed-in Silo account, when Zelefin signed in through Silo.
@@ -293,6 +301,13 @@ final class SessionStore {
     /// Neither Silo's Jellyfin-compatible API nor Emby has SyncPlay, Quick Connect, or Jellyfin
     /// plugins (Zelefin's notifications, Intro Skipper, Jellyfin Enhanced).
     var lacksJellyfinOnlyFeatures: Bool { isSiloServer || isEmbyServer || isEveyServer }
+    /// Jellyfin has SyncPlay groups; Evey has its own watch-together rooms.
+    var supportsWatchTogether: Bool { !isSiloServer && !isEmbyServer }
+
+    /// Evey calls it Watch Together; SyncPlay is Jellyfin's name.
+    var watchTogetherName: String {
+        isEveyServer ? "Watch Together" : AppLanguage.string("settings.syncplay", default: "SyncPlay")
+    }
 
     /// Silo serves no Live TV; on Emby it shows only when the server has Live TV turned on.
     var hidesLiveTV: Bool { isSiloServer || isEveyServer || (isEmbyServer && !embyLiveTVEnabled) }
@@ -367,6 +382,7 @@ final class SessionStore {
             return
         }
         accounts = box.accounts
+        ZelefinLog.info("Requests", PluginSettings.savedSignInSummary(accountID: saved.accountID))
         apply(saved, serverVersion: saved.serverVersion)
         ZelefinLog.info("Session", "Opened the saved \(Self.serverKind(saved)) account at \(saved.serverURL.host ?? "?") without waiting for the server")
         // Opens on the saved account without waiting for the server: an unreachable one held the
@@ -1339,8 +1355,8 @@ final class SessionStore {
         if let name, !name.isEmpty {
             syncPlayGroupName = name
         }
-        let label = syncPlayGroupName ?? "SyncPlay"
-        SyncPlayActivityPresenter.start(groupName: label, statusLine: "Joined")
+        let label = syncPlayGroupName ?? watchTogetherName
+        SyncPlayActivityPresenter.start(groupName: label, statusLine: "Joined", service: watchTogetherName)
     }
 
     func noteSyncPlayLeft() {
@@ -1375,6 +1391,14 @@ final class SessionStore {
         noteSyncPlayLeft()
     }
 
+    /// Joins an Evey room by its code and opens what it is watching.
+    func joinWatchRoom(code: String) async throws {
+        guard let library = library as? EveyLibraryClient else { throw ZelefinError.missingUser }
+        let room = try await library.watchRoom.join(code: code)
+        noteSyncPlayJoined(groupID: room.roomID, name: EveyWatchRoom.name(code: code.uppercased()))
+        pendingPlayerItem = try await library.item(id: room.mediaID)
+    }
+
     /// Regular Play while already in a group should queue the title for everyone.
     @discardableResult
     func playIfSyncPlay(_ item: MediaItem) -> Bool {
@@ -1388,7 +1412,7 @@ final class SessionStore {
             try await createSyncPlayGroup(name: name)
         }
         guard syncPlayGroupID != nil, let library else {
-            throw ZelefinError.server("Join or create a SyncPlay group first.")
+            throw ZelefinError.server(isEveyServer ? "Join or create a room first." : "Join or create a SyncPlay group first.")
         }
         try await library.syncPlaySetQueue(
             itemIDs: [item.id],
@@ -1575,7 +1599,7 @@ final class SessionStore {
     ) {
         let previousAccountID = session?.accountID
         if PluginSettings.shouldClearSession(switchingFrom: previousAccountID, to: saved.accountID) {
-            PluginSettings.clearSeerrSession()
+            PluginSettings.clearSeerrSession(reason: "a different media server account or address was opened")
         } else if PluginSettings.hasRequestSession, PluginSettings.seerrOwnerAccountID == nil {
             PluginSettings.seerrOwnerAccountID = saved.accountID
         }
@@ -1965,6 +1989,13 @@ final class SessionStore {
         }
         try await ZelefinPluginInstaller(client: client).install()
         await detectPlugins()
+    }
+
+    /// The Seerr address saved in the server's Zelefin plugin, if there is one.
+    func companionSeerrURL() async -> String? {
+        guard let client else { return nil }
+        let url = await ZelefinCompanionClient(client: client).config()?.seerrUrl
+        return url?.isEmpty == false ? url : nil
     }
 
     func restartJellyfinAfterPluginInstall() async throws {

@@ -34,7 +34,7 @@ class PluginSettings(context: Context) {
 
     /** Seerr or Ombi. Both use the address, username, and password above. */
     var requestService: RequestService
-        get() = RequestService.from(prefs.getString(REQUEST_SERVICE_KEY, null))
+        get() = if (eveyRequests != null) RequestService.Evey else RequestService.from(prefs.getString(REQUEST_SERVICE_KEY, null))
         set(value) = prefs.edit().putString(REQUEST_SERVICE_KEY, value.raw).apply()
 
     var ombiSession: OmbiSession?
@@ -50,6 +50,7 @@ class PluginSettings(context: Context) {
         get() = when (requestService) {
             RequestService.Seerr -> seerrSession?.displayName
             RequestService.Ombi -> ombiSession?.displayName
+            RequestService.Evey -> RequestService.Evey.title
         }
 
     var seerrCredentials: SeerrCredentials?
@@ -95,6 +96,7 @@ class PluginSettings(context: Context) {
 
     private suspend fun signInAt(normalized: String, username: String, password: String, ownerAccountId: String?): String =
         when (requestService) {
+            RequestService.Evey -> RequestService.Evey.title
             RequestService.Seerr -> {
                 val signedIn = SeerrClient.signIn(normalized, username, password)
                 rememberSignIn(signedIn, username, password, ownerAccountId)
@@ -126,6 +128,7 @@ class PluginSettings(context: Context) {
                 when (requestService) {
                     RequestService.Seerr -> seerrSession = seerrSession?.copy(displayName = user.displayLabel)
                     RequestService.Ombi -> ombiSession = ombiSession?.copy(displayName = user.displayLabel)
+                    RequestService.Evey -> Unit
                 }
             }
         } catch (cancel: CancellationException) {
@@ -137,6 +140,7 @@ class PluginSettings(context: Context) {
     }
 
     private suspend fun reauthenticate(): SeerrUser? {
+        if (requestService == RequestService.Evey) return null
         val url = normalizedSeerrUrl
         val credentials = seerrCredentials
         if (url == null || credentials == null) {
@@ -178,10 +182,12 @@ class PluginSettings(context: Context) {
 
     /** The chosen request server's client, or null when signed out. */
     fun requestClient(): RequestCatalog? {
+        eveyRequests?.let { return it }
         val url = normalizedSeerrUrl ?: return null
         return when (requestService) {
             RequestService.Seerr -> seerrSession?.let { SeerrRequestCatalog(SeerrClient(url, it)) }
             RequestService.Ombi -> ombiSession?.let { OmbiClient(url, it) }
+            RequestService.Evey -> null
         }
     }
 
@@ -216,6 +222,10 @@ class PluginSettings(context: Context) {
         }
 
     companion object {
+        /** Set while an Evey account is signed in; its own request system then replaces Seerr and Ombi. */
+        @Volatile
+        var eveyRequests: RequestCatalog? = null
+
         const val PREFS_NAME = "zelefin.plugins"
         const val SECRETS_NAME = "zelefin.secrets"
         const val SEERR_URL_KEY = "zelefin.seerr.url"

@@ -789,6 +789,8 @@ private struct SearchPage: View {
     @State private var discoverHome = SeerrDiscoverHome()
     @State private var isLoadingDiscover = false
     @State private var discoverError: String?
+    /// Counts sign-ins made on this page. The saved sign-in isn't observable, so this redraws it.
+    @State private var requestSignIns = 0
     @State private var playingItem: MediaItem?
     @State private var playbackError: String?
     @State private var subtitleSearchItem: MediaItem?
@@ -824,15 +826,16 @@ private struct SearchPage: View {
                     .animation(ZelefinMotion.sidebarChrome, value: reservedHeaderHeight)
                 Group {
                     if scope == .discover {
-                        if session.isDiscoverAvailable {
+                        if session.isDiscoverAvailable, requestSignIns >= 0 {
                             discoverContent
                         } else {
-                            ContentUnavailableView(
-                                AppLanguage.string("search.sign_in_request", default: "Sign In to Seerr or Ombi"),
-                                systemImage: "sparkles.rectangle.stack",
-                                description: Text(AppLanguage.string("search.request_setup", default: "Add Seerr or Ombi in Settings → Plugins to request movies and shows."))
-                            )
-                            .padding(.top, 24)
+                            RequestSignInCard {
+                                requestSignIns += 1
+                                Task {
+                                    await loadDiscover()
+                                    await search(term)
+                                }
+                            }
                         }
                     } else if isSearchActive {
                         libraryContent
@@ -958,7 +961,14 @@ private struct SearchPage: View {
 
     @ViewBuilder
     private var discoverContent: some View {
-        if trimmedTerm.isEmpty {
+        if trimmedTerm.isEmpty, PluginSettings.requestService == .evey, discoverHome.isEmpty, !isLoadingDiscover {
+            ContentUnavailableView(
+                "Request from Evey",
+                systemImage: "plus.rectangle.on.rectangle",
+                description: Text("Search for a movie or show to request it. Your requests appear here.")
+            )
+            .padding(.top, 24)
+        } else if trimmedTerm.isEmpty {
             SeerrDiscoverHomeView(home: $discoverHome, isLoading: isLoadingDiscover) { title in
                 markRequested(title)
             }

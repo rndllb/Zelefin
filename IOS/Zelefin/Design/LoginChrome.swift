@@ -46,35 +46,135 @@ struct LoginCanvasGlow: View, Equatable {
     }
 }
 
+/// The sign-in buttons take the shape and motion of zelefin.app's TestFlight button: a pill with an
+/// arrow knob, filled with a slowly sliding iridescent gradient.
 struct LoginActionButtonStyle: ViewModifier {
+    var knob = "arrow.up.right"
+
     func body(content: Content) -> some View {
         content
             .foregroundStyle(LoginPalette.actionLabel)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(
-                PosterMetrics.shape
-                    .fill(
-                        LinearGradient(
-                            colors: [LoginPalette.lavender, LoginPalette.sky],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-            )
+            .modifier(LoginPill(prominent: true, knob: knob))
     }
 }
 
+/// The website's glass button, for the choices beside the main one.
 struct LoginSecondaryButtonStyle: ViewModifier {
+    var knob = "arrow.up.right"
+
     func body(content: Content) -> some View {
         content
             .foregroundStyle(.white)
+            .modifier(LoginPill(prominent: false, knob: knob))
+    }
+}
+
+/// The pill and its knob, for buttons that color their own label.
+struct LoginPill: ViewModifier {
+    var prominent: Bool
+    var knob = "arrow.up.right"
+    @State private var isHovered = false
+
+    private static let knobSize: CGFloat = 34
+    private static let inset: CGFloat = 8
+
+    func body(content: Content) -> some View {
+        content
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(
-                PosterMetrics.shape
-                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5)
+            // Room for the knob, matched on the leading side so the label stays centered.
+            .padding(.horizontal, Self.knobSize + Self.inset)
+            .padding(.vertical, Self.inset)
+            .frame(minHeight: Self.knobSize + Self.inset * 2)
+            .background {
+                if prominent {
+                    LoginHoloFill()
+                        .overlay(LoginGrain())
+                        .compositingGroup()
+                        .clipShape(Capsule())
+                        .shadow(color: .black.opacity(0.35), radius: 10, y: 8)
+                } else {
+                    Capsule()
+                        .fill(Color.white.opacity(0.05))
+                        .overlay(LoginGrain().clipShape(Capsule()))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                }
+            }
+            .overlay(alignment: .trailing) {
+                Image(systemName: knob)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: Self.knobSize, height: Self.knobSize)
+                    .background(
+                        Circle().fill(prominent ? LoginPalette.actionLabel.opacity(0.12) : Color.white.opacity(0.1))
+                    )
+                    .scaleEffect(isHovered ? 1.06 : 1)
+                    .offset(x: isHovered ? 2 : 0, y: isHovered ? -1 : 0)
+                    .padding(.trailing, Self.inset)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Capsule())
+            #if !os(tvOS)
+            .onHover { hovering in
+                withAnimation(LoginMotion.press) { isHovered = hovering }
+            }
+            #endif
+    }
+}
+
+enum LoginMotion {
+    static let press = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.6)
+}
+
+/// Shrinks the pill slightly while pressed, as the website does.
+struct LoginPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(LoginMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// The website's film grain: fine white noise blended over the fill.
+private struct LoginGrain: View {
+    var body: some View {
+        Image("PillGrain")
+            .resizable(resizingMode: .tile)
+            .blendMode(.overlay)
+            .opacity(0.24)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The website's `--holo` gradient, 2.2 times the button's width, sliding end to end and back every 9 s.
+private struct LoginHoloFill: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var slid = false
+
+    private static let peach = Color(red: 0.965, green: 0.824, blue: 0.698)
+    private static let gradient = Gradient(stops: [
+        .init(color: peach, location: 0),
+        .init(color: Color(red: 0.941, green: 0.706, blue: 0.824), location: 0.22),
+        .init(color: LoginPalette.lavender, location: 0.44),
+        .init(color: LoginPalette.sky, location: 0.66),
+        .init(color: Color(red: 0.624, green: 0.890, blue: 0.839), location: 0.86),
+        .init(color: peach, location: 1)
+    ])
+
+    var body: some View {
+        GeometryReader { geometry in
+            LinearGradient(
+                gradient: Self.gradient,
+                startPoint: UnitPoint(x: 0, y: 0.35),
+                endPoint: UnitPoint(x: 1, y: 0.65)
             )
+            .frame(width: geometry.size.width * 2.2)
+            .offset(x: slid ? -geometry.size.width * 1.2 : 0)
+            .animation(
+                .timingCurve(0.32, 0.72, 0, 1, duration: 9).repeatForever(autoreverses: true),
+                value: slid
+            )
+        }
+        .onAppear { slid = !reduceMotion }
     }
 }
 
@@ -160,7 +260,7 @@ struct SettingsPrimaryButton: View {
                 }
                 .modifier(LoginActionButtonStyle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LoginPressStyle())
             .disabled(!enabled || isBusy)
             .opacity(!enabled || isBusy ? 0.42 : 1)
             .accessibilityLabel(title)
@@ -198,7 +298,7 @@ struct SettingsSecondaryButton: View {
                 }
                 .modifier(LoginSecondaryButtonStyle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LoginPressStyle())
             .disabled(!enabled)
             .opacity(enabled ? 1 : 0.42)
             .accessibilityLabel(title)

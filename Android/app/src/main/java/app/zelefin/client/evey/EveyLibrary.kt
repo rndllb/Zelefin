@@ -65,6 +65,8 @@ class EveyLibrary(
     deviceId: String = SessionVault(context.applicationContext).deviceId,
     onTokens: (EveyTokens) -> Unit = {},
 ) {
+    val watchRoom by lazy { EveyWatchRoom(api) }
+
     /** Approves a Quick Connect code shown on another device. */
     suspend fun authorizeQuickConnect(code: String) {
         api.post("/api/v1/auth/quick-connect/authorize", buildJsonObject { put("code", code) })
@@ -164,7 +166,7 @@ class EveyLibrary(
         return parent
     }
 
-    private suspend fun mapAll(raw: List<JsonObject>, seriesId: String? = null, queue: PlaybackQueueKind = PlaybackQueueKind.Resume): List<MediaItem> {
+    internal suspend fun mapAll(raw: List<JsonObject>, seriesId: String? = null, queue: PlaybackQueueKind = PlaybackQueueKind.Resume): List<MediaItem> {
         val favorites = favoriteIds()
         return raw.mapNotNull { row ->
             val series = seriesId ?: if (row.str("type") == "MEDIA_ITEM_TYPE_EPISODE") row.str("parentId")?.let { seriesOfSeason(it) } else null
@@ -284,7 +286,9 @@ class EveyLibrary(
             }.awaitAll()
             val movies = recent.filter { it.first.kind == LibraryKind.Movies }.flatMap { it.second }
             val shows = recent.filter { it.first.kind == LibraryKind.Shows }.flatMap { it.second }
+            val collections = async { runCatching { allCollections().take(24) }.getOrDefault(emptyList()) }
             val feed = HomeFeed(
+                collections = collections.await(),
                 continueWatching = resume.await(),
                 nextUp = nextUp.await(),
                 recentMovies = movies,
@@ -313,6 +317,9 @@ class EveyLibrary(
         query: CatalogBrowseQuery = CatalogBrowseQuery(),
         onPage: (List<MediaItem>) -> Unit = {},
     ): List<MediaItem> = withContext(Dispatchers.IO) {
+        if (BaseItemKind.BOX_SET in scope.kinds) {
+            return@withContext allCollections().also(onPage)
+        }
         val streamPages = query.isDefault
         val types = scope.kinds.mapNotNull {
             when (it) {
@@ -389,6 +396,7 @@ class EveyLibrary(
     // MARK: Detail
 
     suspend fun mediaItem(id: String): MediaItem? = withContext(Dispatchers.IO) {
+        knownCollection(id)?.let { return@withContext it }
         runCatching { mapAll(listOf(api.get("/api/v1/media/$id"))).firstOrNull() }.getOrNull()
     }
 
@@ -414,6 +422,14 @@ class EveyLibrary(
     }
 
     suspend fun detail(id: String): TitleDetail = withContext(Dispatchers.IO) {
+        knownCollection(id)?.let { return@withContext TitleDetail(item = it, collectionItems = collectionMembers(id)) }
+        if (isEveyPlaylist(id)) {
+            val playlist = playlists().firstOrNull { it.id == id } ?: throw ZelefinException.server("Evey could not find that playlist.")
+            val entries = playlistItems(id)
+            // Drawn as a collection page, which already lists its titles and plays the first.
+            val folder = playlist.copy(kind = MediaKind.Collection, posterUrl = entries.firstOrNull()?.posterUrl, backdropUrl = entries.firstOrNull()?.backdropUrl)
+            return@withContext TitleDetail(item = folder, collectionItems = entries)
+        }
         val raw = api.get("/api/v1/media/$id")
         val base = mapAll(listOf(raw)).firstOrNull() ?: throw ZelefinException.server("This title could not be read.")
         val people = raw.objects("people").mapNotNull { person ->
@@ -587,6 +603,21 @@ class EveyLibrary(
         val id = plan.playSessionId ?: return
         runCatching { api.post("/api/v1/playback/stop", buildJsonObject { put("sessionId", id) }) }
         sessions.remove(plan.item.id)
+    }
+
+    /** A progress report, answered with any command Evey has waiting for this player. */
+    suspend fun heartbeat(plan: PlaybackPlan, position: Double, paused: Boolean): String? {
+        val id = plan.playSessionId ?: return null
+        return runCatching {
+            api.post(
+                "/api/v1/playback/progress",
+                buildJsonObject {
+                    put("sessionId", id)
+                    put("positionMs", (position * 1000).toLong())
+                    put("isPaused", paused)
+                },
+            ).str("remoteCommand")?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
     }
 
     private suspend fun report(plan: PlaybackPlan, position: Double, paused: Boolean) {

@@ -435,7 +435,10 @@ final class RemoteControlHub {
         }
     }
 
-    private func apply(_ action: RemotePlaybackAction) {
+    /// Where the playing title is, if anything is playing.
+    var playerTime: TimeInterval? { player?.currentTime }
+
+    func apply(_ action: RemotePlaybackAction) {
         switch action {
         case .stop:
             Task { await player?.stop() }

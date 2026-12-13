@@ -6,6 +6,7 @@ struct SyncPlayView: View {
     @State private var isLoading = true
     @State private var isWorking = false
     @State private var newName = ""
+    @State private var roomCode = ""
     @State private var errorMessage: String?
 
     var body: some View {
@@ -28,6 +29,9 @@ struct SyncPlayView: View {
                 }
                 .zelefinRowBackground()
             }
+            if session.isEveyServer {
+                WatchRoomJoinSection(code: $roomCode, errorMessage: $errorMessage) {}
+            } else {
             Section {
                 ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
                 Button(AppLanguage.string("common.create", default: "Create")) {
@@ -60,17 +64,18 @@ struct SyncPlayView: View {
                 Text(AppLanguage.string("ui.groups", default: "Groups"))
             }
             .zelefinRowBackground()
+            }
         }
         .zelefinInsetGroupedList()
         .refreshable { await load(showProgress: false) }
-        .zelefinSettingsChrome(title: AppLanguage.string("settings.syncplay", default: "SyncPlay"), systemImage: "person.3.fill")
+        .zelefinSettingsChrome(title: session.watchTogetherName, systemImage: "person.3.fill")
         .task { await load() }
     }
 
     private func load(showProgress: Bool = true) async {
         guard let library = session.library else {
             isLoading = false
-            errorMessage = "Sign in to use SyncPlay."
+            errorMessage = "Sign in to use \(session.watchTogetherName)."
             return
         }
         if showProgress, groups.isEmpty { isLoading = true }
@@ -129,18 +134,30 @@ struct SyncPlayPlaySheet: View {
     @Environment(SessionStore.self) private var session
     @State private var groups: [SyncPlayGroupInfo] = []
     @State private var newName = ""
+    @State private var roomCode = ""
     @State private var errorMessage: String?
 
     var body: some View {
-        TitleSheet(title: AppLanguage.string("settings.syncplay", default: "SyncPlay"), onClose: onClose) {
+        TitleSheet(title: session.watchTogetherName, onClose: onClose) {
             List {
                 if let errorMessage {
                     SettingsStatusText(text: errorMessage, isError: true)
                 }
+                if session.isEveyServer {
+                    Section {
+                        Button("Start a Room") {
+                            Task { await createAndPlay(named: "Watch Together") }
+                        }
+                    } footer: {
+                        Text("Others join with the room code, shown while you watch and under Watch Together in Settings.")
+                    }
+                    .zelefinRowBackground()
+                    WatchRoomJoinSection(code: $roomCode, errorMessage: $errorMessage, onJoined: onClose)
+                } else {
                 Section {
                     ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
                     Button(AppLanguage.string("ui.start", default: "Start")) {
-                        Task { await createAndPlay() }
+                        Task { await createAndPlay(named: newName) }
                     }
                     .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: {
@@ -164,6 +181,7 @@ struct SyncPlayPlaySheet: View {
                     Text(AppLanguage.string("ui.join_and_play", default: "Join and Play"))
                 }
                 .zelefinRowBackground()
+                }
             }
             .task {
                 groups = (try? await session.library?.syncPlayGroups()) ?? []
@@ -171,8 +189,8 @@ struct SyncPlayPlaySheet: View {
         }
     }
 
-    private func createAndPlay() async {
-        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func createAndPlay(named title: String) async {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         do {
             try await session.playInSyncPlay(item, createGroupNamed: name)
@@ -190,5 +208,40 @@ struct SyncPlayPlaySheet: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// Joining an Evey watch-together room is by its code.
+private struct WatchRoomJoinSection: View {
+    @Binding var code: String
+    @Binding var errorMessage: String?
+    var onJoined: () -> Void
+
+    @Environment(SessionStore.self) private var session
+    @State private var isJoining = false
+
+    var body: some View {
+        Section {
+            ZelefinSettingsTextField("Room code", text: $code)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+            Button("Join") {
+                Task {
+                    isJoining = true
+                    defer { isJoining = false }
+                    do {
+                        try await session.joinWatchRoom(code: code)
+                        errorMessage = nil
+                        onJoined()
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            }
+            .disabled(isJoining || code.trimmingCharacters(in: .whitespaces).count < 4)
+        } header: {
+            Text("Join a Room")
+        }
+        .zelefinRowBackground()
     }
 }

@@ -154,7 +154,8 @@ enum EveyPlayback {
 final class EveyPlaybackReporter: PlaybackReporting {
     private let api: EveyAPI
     private let plan: PlaybackPlan
-    private nonisolated(unsafe) var lastReport: TimeInterval = 0
+    private nonisolated(unsafe) var latest: (position: TimeInterval, isPaused: Bool) = (0, false)
+    private nonisolated(unsafe) var heartbeat: Task<Void, Never>?
 
     init(api: EveyAPI, plan: PlaybackPlan) {
         self.api = api
@@ -162,26 +163,56 @@ final class EveyPlaybackReporter: PlaybackReporting {
     }
 
     func started(at position: TimeInterval) async {
-        lastReport = position
-        await post("/api/v1/playback/progress", position: position, isPaused: false)
+        latest = (position, false)
+        await post()
+        heartbeat?.cancel()
+        // Keeps going while paused, so a remote "play" still arrives.
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled, let self else { return }
+                await self.post()
+            }
+        }
     }
 
     func progress(at position: TimeInterval, isPaused: Bool) async {
-        guard abs(position - lastReport) >= 10 || isPaused else { return }
-        lastReport = position
-        await post("/api/v1/playback/progress", position: position, isPaused: isPaused)
+        let changed = isPaused != latest.isPaused
+        latest = (position, isPaused)
+        if changed { await post() }
     }
 
     func stopped(at position: TimeInterval) async {
-        await post("/api/v1/playback/progress", position: position, isPaused: true)
+        heartbeat?.cancel()
+        heartbeat = nil
+        latest = (position, true)
+        await post()
         guard let id = plan.playSessionID else { return }
         _ = try? await api.data("POST", "/api/v1/playback/stop", body: api.json(["sessionId": id]))
     }
 
-    private func post(_ path: String, position: TimeInterval, isPaused: Bool) async {
+    private func post() async {
+        struct Reply: Decodable { var remoteCommand: String? }
         guard let id = plan.playSessionID,
-              let body = try? api.json(["sessionId": id, "positionMs": Int(position * 1000), "isPaused": isPaused])
+              let body = try? api.json(["sessionId": id, "positionMs": Int(latest.position * 1000), "isPaused": latest.isPaused]),
+              let reply = try? await api.decode(Reply.self, "/api/v1/playback/progress", method: "POST", body: body),
+              let command = reply.remoteCommand, !command.isEmpty
         else { return }
-        _ = try? await api.data("POST", path, body: body)
+        await Self.obey(command)
+    }
+
+    /// The command names Evey's own web player understands.
+    @MainActor
+    private static func obey(_ command: String) {
+        switch command {
+        case "pause": RemoteControlHub.shared.apply(.pause)
+        case "play": RemoteControlHub.shared.apply(.play)
+        case "stop": RemoteControlHub.shared.apply(.stop)
+        default:
+            guard command.hasPrefix("message:") else { return }
+            SessionMessageCenter.present(
+                SessionDisplayMessage(id: UUID().uuidString, header: "Message", text: String(command.dropFirst("message:".count)), timeoutMs: 8000)
+            )
+        }
     }
 }

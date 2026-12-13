@@ -293,14 +293,14 @@ private fun SessionDetail(
             if (session.canControl) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     if (session.canSeek) ControlButton(Icons.Outlined.Replay10, "Back 10 seconds", busy == SessionControl.Back10) { control(SessionControl.Back10) }
-                    ControlButton(Icons.Filled.SkipPrevious, "Previous", busy == SessionControl.Previous) { control(SessionControl.Previous) }
+                    if (session.canSkip) ControlButton(Icons.Filled.SkipPrevious, "Previous", busy == SessionControl.Previous) { control(SessionControl.Previous) }
                     ControlButton(
                         if (session.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                         if (session.isPaused) "Play" else "Pause",
                         busy == SessionControl.PlayPause,
                         large = true,
                     ) { control(SessionControl.PlayPause) }
-                    ControlButton(Icons.Filled.SkipNext, "Next", busy == SessionControl.Next) { control(SessionControl.Next) }
+                    if (session.canSkip) ControlButton(Icons.Filled.SkipNext, "Next", busy == SessionControl.Next) { control(SessionControl.Next) }
                     if (session.canSeek) ControlButton(Icons.Outlined.Forward10, "Forward 10 seconds", busy == SessionControl.Forward10) { control(SessionControl.Forward10) }
                 }
                 Spacer(Modifier.height(12.dp))

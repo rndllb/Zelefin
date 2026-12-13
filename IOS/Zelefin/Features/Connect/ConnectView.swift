@@ -24,10 +24,10 @@ struct ConnectView: View {
     @State private var isStartingQuickConnect = false
     @State private var quickConnectTask: Task<Void, Never>?
     @State private var quickConnectGeneration = 0
-    #if os(tvOS)
+    // Used by the two-column sign-in on Apple TV, iPad, and Mac.
     @State private var prefersPassword = false
     @State private var quickConnectAttempt = 0
-    #endif
+    @State private var isLandscape = false
     @State private var loginDisclaimer: String?
     @State private var splashscreenURL: URL?
     @State private var isPickingProfile = false
@@ -73,11 +73,24 @@ struct ConnectView: View {
                 #if os(tvOS)
                 tvSignIn
                 #else
-                signInScroll
+                if usesTwoColumns {
+                    wideSignIn
+                } else {
+                    signInScroll
+                }
                 #endif
             }
         }
         .tint(LoginPalette.periwinkle)
+        // The whole screen, keyboard included, so typing in portrait doesn't read as landscape.
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.size, initial: true) { _, size in
+                    isLandscape = size.width > size.height
+                }
+            }
+            .ignoresSafeArea()
+        }
         .onAppear {
             if address.isEmpty { address = storedAddress }
             if username.isEmpty { username = storedUsername }
@@ -201,48 +214,11 @@ struct ConnectView: View {
 
     private var credentialsCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            labeledField(label: "SERVER URL", systemImage: "link") {
-                TextField(
-                    "",
-                    text: $address,
-                    prompt: Text(verbatim: "https://media.example.com")
-                        .foregroundStyle(Color.white.opacity(0.55))
-                )
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.next)
-                .focused($focusedField, equals: .server)
-                .onSubmit { focusedField = .username }
-                .accessibilityLabel(AppLanguage.string("connect.server_url", default: "Server URL"))
-            }
+            serverField
 
             cardDivider
 
-            labeledField(
-                label: serverType == .silo ? "USERNAME OR EMAIL" : "USERNAME",
-                systemImage: "person.fill"
-            ) {
-                TextField(
-                    "",
-                    text: $username,
-                    prompt: Text(serverType == .silo ? "username or you@example.com" : "username")
-                        .foregroundStyle(Color.white.opacity(0.55))
-                )
-                .font(.body.weight(.semibold))
-                .foregroundStyle(LoginPalette.fieldValue)
-                .textContentType(.username)
-                .keyboardType(serverType == .silo ? .emailAddress : .default)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.next)
-                .focused($focusedField, equals: .username)
-                .onSubmit { focusedField = .password }
-                .accessibilityLabel(serverType == .silo ? AppLanguage.string("connect.username_or_email", default: "Username or email") : AppLanguage.string("connect.username", default: "Username"))
-            }
+            usernameField
 
             cardDivider
 
@@ -258,6 +234,51 @@ struct ConnectView: View {
         }
         .onChange(of: gatewayClientSecret) { _, value in
             AccessGateway.clientSecret = value
+        }
+    }
+
+    private var serverField: some View {
+        labeledField(label: "SERVER URL", systemImage: "link") {
+            TextField(
+                "",
+                text: $address,
+                prompt: Text(verbatim: "https://media.example.com")
+                    .foregroundStyle(Color.white.opacity(0.55))
+            )
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .keyboardType(.URL)
+            .textContentType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.next)
+            .focused($focusedField, equals: .server)
+            .onSubmit { focusedField = .username }
+            .accessibilityLabel(AppLanguage.string("connect.server_url", default: "Server URL"))
+        }
+    }
+
+    private var usernameField: some View {
+        labeledField(
+            label: serverType == .silo ? "USERNAME OR EMAIL" : "USERNAME",
+            systemImage: "person.fill"
+        ) {
+            TextField(
+                "",
+                text: $username,
+                prompt: Text(serverType == .silo ? "username or you@example.com" : "username")
+                    .foregroundStyle(Color.white.opacity(0.55))
+            )
+            .font(.body.weight(.semibold))
+            .foregroundStyle(LoginPalette.fieldValue)
+            .textContentType(.username)
+            .keyboardType(serverType == .silo ? .emailAddress : .default)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.next)
+            .focused($focusedField, equals: .username)
+            .onSubmit { focusedField = .password }
+            .accessibilityLabel(serverType == .silo ? AppLanguage.string("connect.username_or_email", default: "Username or email") : AppLanguage.string("connect.username", default: "Username"))
         }
     }
 
@@ -436,7 +457,7 @@ struct ConnectView: View {
             }
             .modifier(LoginActionButtonStyle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LoginPressStyle())
         .disabled(!canSubmit || isBusy)
         .opacity((!canSubmit || isBusy) ? 0.42 : 1)
         .accessibilityLabel(String(format: AppLanguage.string("connect.sign_in_with", default: "Sign in with %@"), serverType.title))
@@ -458,10 +479,17 @@ struct ConnectView: View {
             }
             .modifier(LoginSecondaryButtonStyle())
         }
-        .buttonStyle(.plain)
-        .disabled(trimmedAddress.isEmpty || isBusy)
-        .opacity((trimmedAddress.isEmpty || isBusy) ? 0.42 : 1)
+        .buttonStyle(LoginPressStyle())
+        .disabled(trimmedAddress.isEmpty || isTestBlocked)
+        .opacity((trimmedAddress.isEmpty || isTestBlocked) ? 0.42 : 1)
         .accessibilityLabel(AppLanguage.string("connect.test_connection", default: "Test server connection"))
+    }
+
+    private var isTestBlocked: Bool {
+        #if !os(tvOS)
+        if usesTwoColumns { return isSigningIn || isCheckingConnection }
+        #endif
+        return isBusy
     }
 
     private var quickConnectButton: some View {
@@ -480,7 +508,7 @@ struct ConnectView: View {
             }
             .modifier(LoginSecondaryButtonStyle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LoginPressStyle())
         .disabled(trimmedAddress.isEmpty || isBusy)
         .opacity((trimmedAddress.isEmpty || isBusy && !isUsingQuickConnect) ? 0.42 : 1)
         .accessibilityLabel(AppLanguage.string("connect.jellyfin_qc", default: "Jellyfin Quick Connect"))
@@ -495,9 +523,9 @@ struct ConnectView: View {
                 .tracking(0.9)
                 .modifier(LoginSecondaryButtonStyle())
         }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
-        .opacity(isBusy ? 0.42 : 1)
+        .buttonStyle(LoginPressStyle())
+        .disabled(isTestBlocked)
+        .opacity(isTestBlocked ? 0.42 : 1)
         .accessibilityLabel(AppLanguage.string("connect.try_demo", default: "Try Review Demo"))
         .accessibilityHint("Opens a sample library for App Review. No server required.")
     }
@@ -720,6 +748,20 @@ struct ConnectView: View {
         }
     }
 
+    private var quickConnectWatch: String {
+        "\(serverTypeRaw)|\(trimmedAddress)|\(prefersPassword)|\(quickConnectAttempt)"
+    }
+
+    private func maintainQuickConnect() async {
+        guard serverType != .silo, !prefersPassword else { return }
+        let serverAddress = trimmedAddress
+        guard !serverAddress.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(650))
+        guard !Task.isCancelled else { return }
+        persistCredentials()
+        await performQuickConnect(serverAddress: serverAddress, serverType: serverType)
+    }
+
     private func cancelQuickConnect() {
         quickConnectGeneration += 1
         quickConnectTask?.cancel()
@@ -728,6 +770,253 @@ struct ConnectView: View {
         quickConnectCode = nil
     }
 }
+
+#if !os(tvOS)
+/// iPad in landscape, and Mac, lay sign-in out like Apple TV: the server on the left, Quick Connect
+/// or a password on the right. Phones, iPad in portrait, and narrow windows keep the single column.
+extension ConnectView {
+    private var usesTwoColumns: Bool {
+        UIDevice.current.userInterfaceIdiom != .phone
+            && horizontalSizeClass == .regular
+            && (ProcessInfo.processInfo.isMacCatalystApp || isLandscape)
+    }
+
+    /// Silo and Emby have no Quick Connect here.
+    private var offersQuickConnect: Bool {
+        serverType == .jellyfin || serverType == .evey
+    }
+
+    private var wideSignIn: some View {
+        GeometryReader { geometry in
+            ScrollView(showsIndicators: false) {
+                HStack(alignment: .center, spacing: 36) {
+                    wideLeadingColumn
+                        .frame(maxWidth: 460)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Rectangle()
+                        .fill(LoginPalette.divider)
+                        .frame(width: 1, height: 420)
+                    wideTrailingColumn
+                        .frame(maxWidth: 500)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 40)
+                .frame(minHeight: geometry.size.height)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .task(id: quickConnectWatch) {
+            if offersQuickConnect { await maintainQuickConnect() }
+        }
+    }
+
+    private var wideLeadingColumn: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                ConnectBrandMark(size: 76)
+                Text(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(LoginPalette.primaryText)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
+
+            ConnectBackendPicker(selection: serverTypeBinding, tileSize: 72, pinsLeading: true)
+
+            VStack(alignment: .leading, spacing: 0) {
+                serverField
+                accessGatewaySection
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .modifier(LoginCardBackground())
+            .onChange(of: gatewayClientID) { _, value in AccessGateway.clientID = value }
+            .onChange(of: gatewayClientSecret) { _, value in AccessGateway.clientSecret = value }
+
+            if let disclaimer = loginDisclaimer, !disclaimer.isEmpty {
+                Text(disclaimer)
+                    .font(.footnote)
+                    .foregroundStyle(LoginPalette.secondaryText)
+            }
+
+            testConnectionButton
+
+            if let testMessage {
+                Text(testMessage)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(testDidSucceed ? LoginPalette.success : LoginPalette.failure)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if ReviewDemo.isEnabled {
+                reviewDemoButton
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var wideTrailingColumn: some View {
+        if offersQuickConnect, !prefersPassword {
+            wideQuickConnectCard
+        } else {
+            widePasswordCard
+        }
+    }
+
+    private var wideQuickConnectCard: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            cardTitle(AppLanguage.format("connect.tv_qc_title", default: "%@ Quick Connect", serverType.title))
+
+            if trimmedAddress.isEmpty {
+                Text(AppLanguage.string("connect.enter_server_for_code", default: "Enter the server address to get a Quick Connect code."))
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            } else if let message = signInError, quickConnectCode == nil, !isStartingQuickConnect {
+                Text(message)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(LoginPalette.failure)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                cardLink(AppLanguage.string("connect.try_again", default: "Try again")) {
+                    signInError = nil
+                    quickConnectAttempt += 1
+                }
+            } else {
+                wideCodeDigits
+                if quickConnectCode != nil {
+                    Text(AppLanguage.format(
+                        "connect.tv_quick_connect_help",
+                        default: "On a signed-in %@ device, open Quick Connect and enter this code.",
+                        serverType.title
+                    ))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.white)
+                        Text(AppLanguage.string("connect.waiting_approval", default: "Waiting for approval…"))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(LoginPalette.captionText)
+                    }
+                } else {
+                    Text(AppLanguage.string("connect.getting_code", default: "Getting a Quick Connect code…"))
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(LoginPalette.secondaryText)
+                }
+            }
+
+            modeButton(AppLanguage.string("connect.use_password", default: "Use username and password")) {
+                signInError = nil
+                prefersPassword = true
+                focusedField = .username
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(LoginCardBackground())
+    }
+
+    private var wideCodeDigits: some View {
+        // The code arrives grouped ("123 456"); the gap is drawn below.
+        let digits = Array((quickConnectCode ?? "").filter { $0.isNumber || $0.isLetter })
+        let shown = digits.isEmpty ? Array(repeating: Character("•"), count: 6) : digits
+        return HStack(spacing: 8) {
+            ForEach(Array(shown.enumerated()), id: \.offset) { index, digit in
+                Text(String(digit))
+                    .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(LoginPalette.primaryText.opacity(digits.isEmpty ? 0 : 1))
+                    .frame(maxWidth: 56)
+                    .frame(height: 72)
+                    .background(PosterMetrics.thumbShape.fill(Color.white.opacity(digits.isEmpty ? 0.06 : 0.12)))
+                    .padding(.trailing, index == shown.count / 2 - 1 ? 10 : 0)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            quickConnectCode.map {
+                String(format: AppLanguage.string("connect.qc_code_a11y", default: "Quick Connect code %@"), $0)
+            } ?? AppLanguage.string("connect.getting_code", default: "Getting a Quick Connect code…")
+        )
+    }
+
+    private var widePasswordCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            cardTitle(
+                serverType == .silo
+                    ? AppLanguage.string("connect.silo_account", default: "Silo account")
+                    : AppLanguage.string("connect.username_and_password", default: "Username and password")
+            )
+
+            if serverType == .silo {
+                Text(AppLanguage.string("connect.silo_help", default: "Enter Silo's address and your Silo sign-in, then pick who's watching."))
+                    .font(.footnote)
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                usernameField
+                cardDivider
+                passwordRow
+            }
+
+            if let signInError {
+                Text(signInError)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(LoginPalette.failure)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            signInButton
+
+            if offersQuickConnect {
+                modeButton(AppLanguage.string("connect.use_quick_connect", default: "Use Quick Connect")) {
+                    signInError = nil
+                    prefersPassword = false
+                }
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(LoginCardBackground())
+    }
+
+    private func cardTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.footnote.weight(.bold))
+            .tracking(1.4)
+            .foregroundStyle(LoginPalette.captionText)
+    }
+
+    private func cardLink(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(LoginPalette.periwinkle)
+            .buttonStyle(.plain)
+    }
+
+    private func modeButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .tracking(0.9)
+                .modifier(LoginSecondaryButtonStyle())
+        }
+        .buttonStyle(LoginPressStyle())
+        .disabled(isSigningIn)
+    }
+}
+#endif
 
 private enum ConnectField: Hashable {
     case server, username, password, gatewayID, gatewaySecret
@@ -785,11 +1074,7 @@ extension ConnectView {
                 focusedField = next
             }
         }
-        .task(id: tvQuickConnectWatch) { await maintainQuickConnect() }
-    }
-
-    private var tvQuickConnectWatch: String {
-        "\(serverTypeRaw)|\(trimmedAddress)|\(prefersPassword)|\(quickConnectAttempt)"
+        .task(id: quickConnectWatch) { await maintainQuickConnect() }
     }
 
     private var tvLeadingColumn: some View {
@@ -1191,28 +1476,8 @@ extension ConnectView {
                     .lineLimit(1)
             }
             .modifier(TVFocusedLabel(prominent: prominent))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background {
-                if prominent {
-                    PosterMetrics.shape
-                        .fill(
-                            LinearGradient(
-                                colors: [LoginPalette.lavender, LoginPalette.sky],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                }
-            }
-            .overlay {
-                if !prominent {
-                    PosterMetrics.shape
-                        .strokeBorder(Color.white.opacity(enabled ? 0.55 : 0.2), lineWidth: 1.5)
-                }
-            }
-            .contentShape(PosterMetrics.shape)
-            .modifier(TVLoginFocus())
+            .modifier(LoginPill(prominent: prominent))
+            .modifier(TVLoginFocus(cornerRadius: 100))
             .opacity(enabled ? 1 : 0.42)
         }
         .buttonStyle(TVPlainButtonStyle())
@@ -1225,16 +1490,6 @@ extension ConnectView {
         if serverType == .silo || prefersPassword { return .username }
         if storedAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .server }
         return .usePassword
-    }
-
-    private func maintainQuickConnect() async {
-        guard serverType != .silo, !prefersPassword else { return }
-        let serverAddress = trimmedAddress
-        guard !serverAddress.isEmpty else { return }
-        try? await Task.sleep(for: .milliseconds(650))
-        guard !Task.isCancelled else { return }
-        persistCredentials()
-        await performQuickConnect(serverAddress: serverAddress, serverType: serverType)
     }
 }
 

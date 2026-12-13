@@ -67,6 +67,9 @@ struct StatsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.zelefinSurfaces) private var surfaces
     @State private var period: WatchPeriod = .week
+    /// Evey's administrators can switch to the whole server's figures.
+    @State private var scope: StatsScope = .mine
+    @State private var isServerAdmin = false
     private let loader = WatchStatsLoader.shared
 
     private var summary: WatchStatsSummary {
@@ -84,8 +87,21 @@ struct StatsView: View {
     private var pageBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: sectionSpacing) {
-                periodPicker
-                if !loader.hasLoaded, loader.loadFailed {
+                if isServerAdmin {
+                    Picker("", selection: $scope) {
+                        ForEach(StatsScope.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                // Evey's own stats are all-time, so there's no period to pick.
+                if scope == .mine, !session.isEveyServer {
+                    periodPicker
+                }
+                if scope == .server {
+                    EveyServerStatsView()
+                } else if session.isEveyServer {
+                    EveyMyStatsView()
+                } else if !loader.hasLoaded, loader.loadFailed {
                     ContentUnavailableView {
                         Label(AppLanguage.string("stats.load_failed_title", default: "Couldn’t Load Stats"), systemImage: "exclamationmark.triangle")
                     } description: {
@@ -125,6 +141,7 @@ struct StatsView: View {
         .refreshable { await loader.load(session: session, force: true) }
         #endif
         .task { await loader.load(session: session) }
+        .task { isServerAdmin = await (session.library as? EveyLibraryClient)?.isServerAdmin() == true }
     }
 
     // MARK: Layout constants

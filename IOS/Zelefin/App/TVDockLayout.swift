@@ -168,7 +168,7 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
             }
             Spacer(minLength: 0)
             // Profile, accounts and Settings live in the dock so every page has them.
-            ProfileMenu(diameter: 48, showsGlassRing: false)
+            ProfileMenu(diameter: 48, showsGlassRing: false, vertical: true)
             // Liquid glass circle under the avatar, matched to its size.
             dockPositionToggle(chrome: .avatar)
                 .padding(.top, 18)

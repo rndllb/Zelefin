@@ -78,13 +78,17 @@ class EveyApi(
         return once(method, path, query, json)
     }
 
-    private suspend fun once(method: String, path: String, query: List<Pair<String, String?>>, json: String?): Reply =
+    /** A call made as an installed plugin, with the token Evey minted for it and this user. */
+    suspend fun plugin(method: String, path: String, token: String, query: List<Pair<String, String?>> = emptyList(), json: String? = null): Reply =
+        expect(once(method, path, query, json, token))
+
+    private suspend fun once(method: String, path: String, query: List<Pair<String, String?>>, json: String?, token: String? = null): Reply =
         withContext(Dispatchers.IO) {
             val body = json?.toRequestBody(JsonType) ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(null)
             val request = Request.Builder()
                 .url(url(path, query))
                 .header("Accept", "application/json")
-                .header("Authorization", "Bearer $accessToken")
+                .header("Authorization", "Bearer ${token ?: accessToken}")
                 .method(method, body)
                 .build()
             execute(GatewayHttp.client, request)

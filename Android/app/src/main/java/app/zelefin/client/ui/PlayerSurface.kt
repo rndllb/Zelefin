@@ -61,6 +61,8 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -957,6 +959,9 @@ data class PlayerWatchTogether(
     val syncPlayTitle: String? = null,
     val syncPlayActive: Boolean = false,
     val onSyncPlay: (() -> Unit)? = null,
+    /** Evey rooms only. */
+    val onSyncEveryone: (() -> Unit)? = null,
+    val onCatchUp: (() -> Unit)? = null,
 ) {
     val hasAnyOption: Boolean get() = showCast || onSyncPlay != null
 }
@@ -1370,6 +1375,22 @@ private fun WatchTogetherMenuButton(routes: PlayerWatchTogether) {
                         leadingIconColor = Color.White,
                     ),
                 )
+            }
+            listOf(
+                Triple("Sync Everyone", Icons.Outlined.Sync, routes.onSyncEveryone),
+                Triple("Catch Up", Icons.Outlined.FastForward, routes.onCatchUp),
+            ).forEach { (label, icon, action) ->
+                if (action != null) {
+                    DropdownMenuItem(
+                        text = { Text(label, color = Color.White, fontFamily = ZelefinFont) },
+                        onClick = {
+                            open = false
+                            action()
+                        },
+                        leadingIcon = { Icon(icon, contentDescription = null, tint = Color.White) },
+                        colors = MenuDefaults.itemColors(textColor = Color.White, leadingIconColor = Color.White),
+                    )
+                }
             }
         }
     }

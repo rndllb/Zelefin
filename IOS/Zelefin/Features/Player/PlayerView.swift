@@ -1099,18 +1099,18 @@ struct PlayerView: View {
     #endif
 
     private func watchTogetherChrome(for model: PlayerModel) -> AVKitWatchTogetherChrome {
-        let syncAvailable = !session.lacksJellyfinOnlyFeatures && !isCinemaBumper
+        let syncAvailable = session.supportsWatchTogether && !isCinemaBumper
         let syncActive = session.syncPlayGroupID != nil
         let syncTitle: String? = {
             guard syncAvailable else { return nil }
             if syncActive {
                 let name = session.syncPlayGroupName?.trimmingCharacters(in: .whitespacesAndNewlines)
                 if let name, !name.isEmpty {
-                    return "Leave SyncPlay (\(name))"
+                    return "Leave \(session.watchTogetherName) (\(name))"
                 }
-                return "Leave SyncPlay"
+                return "Leave \(session.watchTogetherName)"
             }
-            return "SyncPlay"
+            return session.watchTogetherName
         }()
         #if targetEnvironment(macCatalyst)
         let airPlay: (() -> Void)? = nil
@@ -1121,6 +1121,7 @@ struct PlayerView: View {
             ? { castRouteBridge.presentPicker() }
             : nil
         #endif
+        let watchRoom = syncActive && syncAvailable ? (session.library as? EveyLibraryClient)?.watchRoom : nil
         return AVKitWatchTogetherChrome(
             onAirPlay: airPlay,
             onCast: cast,
@@ -1147,7 +1148,9 @@ struct PlayerView: View {
                         showsSyncPlaySheet = true
                     }
                 }
-                : nil
+                : nil,
+            onSyncEveryone: watchRoom.map { room in { Task { await room.syncEveryone() } } },
+            onCatchUp: watchRoom.map { room in { room.catchUp() } }
         )
     }
 

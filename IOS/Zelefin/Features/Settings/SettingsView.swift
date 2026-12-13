@@ -5,6 +5,7 @@ import SwiftUI
 import UIKit
 
 struct SettingsView: View {
+    @State private var eveyPlugins = EveyPlugins()
     @Environment(SessionStore.self) private var session
     @State private var showsLibraryScanConfirm = false
     @State private var libraryScanMessage: String?
@@ -50,6 +51,9 @@ struct SettingsView: View {
         } message: {
             Text(AppLanguage.string("settings.scan_libraries_message", default: "Jellyfin will look for new files and refresh metadata. This can take a while on a large server."))
         }
+        .task {
+            if let library = session.library as? EveyLibraryClient { eveyPlugins = await library.installedPlugins() }
+        }
     }
 
     private var profileSection: some View {
@@ -81,9 +85,20 @@ struct SettingsView: View {
                 DeviceAccountsView()
             }
 
-            if !session.lacksJellyfinOnlyFeatures {
-                settingsRow(AppLanguage.string("settings.syncplay", default: "SyncPlay"), systemImage: "person.3", subtitle: AppLanguage.string("settings.syncplay_subtitle", default: "Watch together in a group")) {
+            if session.supportsWatchTogether {
+                settingsRow(session.watchTogetherName, systemImage: "person.3", subtitle: AppLanguage.string("settings.syncplay_subtitle", default: "Watch together in a group")) {
                     SyncPlayView()
+                }
+            }
+
+            if session.isEveyServer {
+                settingsRow("Watch Hours", systemImage: "clock", subtitle: "When kids profiles can watch") {
+                    WatchHoursView()
+                }
+                if let librarian = eveyPlugins.librarianID, eveyPlugins.isAdmin {
+                    settingsRow("Library Cleanup", systemImage: "trash", subtitle: "Missing titles, duplicates, and trash") {
+                        EveyCleanupView(pluginID: librarian)
+                    }
                 }
             }
         }

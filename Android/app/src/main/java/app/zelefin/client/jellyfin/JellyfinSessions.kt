@@ -60,6 +60,8 @@ data class RemoteSession(
     val playMethod: String,
     val transcoding: List<Pair<String, String>>,
     val supportedCommands: Set<String>,
+    /** Evey's players have no previous or next. */
+    val canSkip: Boolean = true,
 ) {
     val isPlaying: Boolean get() = nowPlaying != null || nowPlayingName != null
     val canControl: Boolean get() = supportsRemoteControl || supportsMediaControl

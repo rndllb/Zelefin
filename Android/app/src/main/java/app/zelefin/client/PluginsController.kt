@@ -236,6 +236,7 @@ class PluginsController(
         lastUser = current.accountId
         _state.update { it.copy(isSiloServer = current.isSiloServer, isEmbyServer = current.isEmbyServer, isEveyServer = current.isEveyServer, detecting = !current.isEveyServer) }
         // Evey answers its web page, not an error, on every route it doesn't have, so Jellyfin's plugin probes read as a gateway challenge.
+        _state.update { it.copy(requestService = settings.requestService, seerrName = settings.requestDisplayName) }
         if (current.isEveyServer) {
             detectJob?.cancel()
             return

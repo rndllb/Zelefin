@@ -12,6 +12,8 @@ enum ZelefinCompanionPlugin {
 
 struct CompanionConfig: Equatable, Sendable, Codable {
     var notificationsReady: Bool = false
+    /// The Seerr address an administrator saved in the plugin.
+    var seerrUrl: String? = nil
 }
 
 enum CompanionSettings {

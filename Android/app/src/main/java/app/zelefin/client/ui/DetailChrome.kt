@@ -527,6 +527,8 @@ fun DetailPage(
                         onSetMember = onSetCollectionMember,
                         onCreate = onCreateCollection,
                         onDismiss = { sheet = null },
+                        playlists = state.isEveyServer,
+                        onOpen = if (state.isEveyServer) { playlist -> sheet = null; onOpen(playlist) } else null,
                     )
                 }
                 is DetailSheet.Subtitles -> if (plugins != null) {
@@ -554,6 +556,7 @@ fun DetailPage(
                         onLoad = actions.syncPlayGroups ?: { emptyList() },
                         onStart = actions.playInSyncPlay,
                         onClose = { sheet = null },
+                        byCode = state.isEveyServer,
                     )
                 }
                 is DetailSheet.Images -> ZelefinSheetSurface(sheetMotion.progress) {
@@ -615,6 +618,7 @@ fun DetailPage(
         onToggleDislike = actions.onToggleDislike,
         isSiloServer = session?.isSiloServer == true,
         skipCinemaIntros = skipCinema,
+        playlists = state.isEveyServer,
         onCollections = detail?.item?.let { pageItem ->
             if (session?.isSiloServer == true || pageItem.kind == MediaKind.Collection) null else {
                 { sheet = DetailSheet.Collections(pageItem) }

@@ -74,6 +74,11 @@ struct HomeView: View {
                                     case let .section(section):
                                         MediaRow(section: section)
                                     }
+                                    #if targetEnvironment(macCatalyst)
+                                    if session.isEveyServer, item.id == homeFeed.first?.id {
+                                        EveyWeatherButton()
+                                    }
+                                    #endif
                                 }
                             }
                         .padding(.top, feedTopPadding)

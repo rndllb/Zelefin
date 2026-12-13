@@ -59,6 +59,9 @@ fun CollectionSheet(
     onSetMember: suspend (String, String, Boolean) -> Unit,
     onCreate: suspend (String, String) -> Unit,
     onDismiss: () -> Unit,
+    /** Evey's playlists use this sheet too; [onOpen] shows what one holds. */
+    playlists: Boolean = false,
+    onOpen: ((MediaItem) -> Unit)? = null,
 ) {
     var editor by remember(item.id) { mutableStateOf<CollectionEditor?>(null) }
     var name by remember(item.id) { mutableStateOf("") }
@@ -72,7 +75,7 @@ fun CollectionSheet(
         error = null
         runCatching { onLoad(item.id) }
             .onSuccess { editor = it }
-            .onFailure { error = it.message ?: "Couldn't load collections." }
+            .onFailure { error = it.message ?: if (playlists) "Couldn't load playlists." else "Couldn't load collections." }
         loading = false
     }
 
@@ -91,7 +94,7 @@ fun CollectionSheet(
                     if (member) ids.remove(collection.id) else ids.add(collection.id)
                     editor = current.copy(memberIds = ids)
                 }
-                .onFailure { error = it.message ?: "Couldn't update this collection." }
+                .onFailure { error = it.message ?: "Couldn't update it." }
             busy = false
         }
     }
@@ -107,7 +110,7 @@ fun CollectionSheet(
                     name = ""
                     reload()
                 }
-                .onFailure { error = it.message ?: "Couldn't create that collection." }
+                .onFailure { error = it.message ?: "Couldn't create it." }
             busy = false
         }
     }
@@ -126,7 +129,7 @@ fun CollectionSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Spacer(Modifier.size(46.dp))
-                Text(stringResource(R.string.library_collections),
+                Text(if (playlists) "Playlists" else stringResource(R.string.library_collections),
                     color = Color.White,
                     fontFamily = ZelefinFont,
                     fontWeight = FontWeight.SemiBold,
@@ -155,7 +158,7 @@ fun CollectionSheet(
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Text(stringResource(R.string.ui_new_collection), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Text(if (playlists) "New Playlist" else stringResource(R.string.ui_new_collection), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BasicTextField(
                         value = name,
@@ -188,14 +191,14 @@ fun CollectionSheet(
                         modifier = Modifier.clickable(enabled = canCreate, onClick = ::create),
                     )
                 }
-                Text(stringResource(R.string.library_collections), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Text(if (playlists) "Playlists" else stringResource(R.string.library_collections), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 error?.let {
                     Text(it, color = Color(0xFFFF453A), fontFamily = ZelefinFont, fontSize = 14.sp)
                 }
                 when {
                     loading && editor == null -> CircularProgressIndicator(color = ZelefinCyan, modifier = Modifier.size(28.dp))
                     editor?.collections.isNullOrEmpty() -> Text(
-                        stringResource(R.string.detail_no_collections),
+                        if (playlists) "No playlists yet." else stringResource(R.string.detail_no_collections),
                         color = Color.White.copy(alpha = 0.55f),
                         fontFamily = ZelefinFont,
                         fontSize = 16.sp,
@@ -220,6 +223,15 @@ fun CollectionSheet(
                                 )
                                 if (member) {
                                     Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                                if (onOpen != null) {
+                                    Text(
+                                        "Open",
+                                        color = ZelefinCyan,
+                                        fontFamily = ZelefinFont,
+                                        fontSize = 15.sp,
+                                        modifier = Modifier.clickable { onOpen(collection) }.padding(start = 16.dp),
+                                    )
                                 }
                             }
                         }

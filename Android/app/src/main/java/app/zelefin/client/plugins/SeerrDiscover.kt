@@ -19,10 +19,14 @@ import kotlinx.serialization.json.contentOrNull
 enum class RequestService(val raw: String, val title: String) {
     Seerr("seerr", "Seerr"),
     Ombi("ombi", "Ombi"),
+    /** Built into an Evey server; never picked by hand or stored. */
+    Evey("evey", "Evey"),
     ;
 
     companion object {
-        fun from(raw: String?): RequestService = entries.firstOrNull { it.raw == raw } ?: Seerr
+        val selectable = listOf(Seerr, Ombi)
+
+        fun from(raw: String?): RequestService = selectable.firstOrNull { it.raw == raw } ?: Seerr
     }
 }
 
@@ -35,6 +39,9 @@ interface RequestCatalog {
 
     /** Seerr lets a request pick its Radarr or Sonarr server, quality, and folder. Ombi uses its defaults. */
     val choosesDownloadServer: Boolean
+
+    /** True when a show is requested as a whole, with no seasons to pick. */
+    val requestsWholeShows: Boolean get() = false
 
     suspend fun search(term: String): List<SeerrTitle>
 

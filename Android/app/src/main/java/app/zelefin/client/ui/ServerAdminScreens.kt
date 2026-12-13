@@ -78,9 +78,9 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.TaskCompletionStatus
 import org.jellyfin.sdk.model.api.UnratedItem
 
-private val AdminSecondary = IOSColors.secondaryLabel
+internal val AdminSecondary = IOSColors.secondaryLabel
 private val AdminCaption = IOSColors.secondaryLabel
-private val AdminError = IOSColors.red
+internal val AdminError = IOSColors.red
 
 @Composable
 internal fun SyncPlayTopic(state: ZelefinUiState) {
@@ -91,6 +91,48 @@ internal fun SyncPlayTopic(state: ZelefinUiState) {
     var working by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    if (state.isEveyServer) {
+        var code by remember { mutableStateOf("") }
+        fun join() {
+            if (code.isBlank() || working) return
+            working = true
+            scope.launch {
+                runCatching { model.joinWatchRoom(code) }
+                    .onSuccess { code = ""; error = null }
+                    .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Couldn't join that room." }
+                working = false
+            }
+        }
+        error?.let {
+            SettingsCard { Text(it, color = AdminError, fontFamily = ZelefinFont, fontSize = 14.sp, modifier = Modifier.padding(vertical = 14.dp)) }
+            Spacer(Modifier.height(12.dp))
+        }
+        state.syncPlayGroupName?.takeIf { state.syncPlayGroupId != null }?.let { joined ->
+            SettingsHeader(stringResource(R.string.settings_this_device))
+            SettingsCard {
+                SettingsInfoRow("Joined", joined)
+                SettingsCardDivider()
+                SettingsSecondaryButton("Leave Room", enabled = !working) { scope.launch { runCatching { model.leaveSyncPlayGroup() } } }
+            }
+        }
+        SettingsHeader("Join a Room")
+        SettingsCard {
+            SettingsTextField(
+                label = "CODE",
+                value = code,
+                icon = Icons.Outlined.Groups,
+                onChange = { code = it.uppercase() },
+                placeholder = "Room code",
+                ime = ImeAction.Go,
+                onIme = { join() },
+            )
+            SettingsCardDivider()
+            SettingsPrimaryButton("Join", busy = working, enabled = code.isNotBlank() && !working) { join() }
+        }
+        SettingsFooter("Start a room from a movie or episode's menu, then share its code.")
+        return
+    }
 
     suspend fun load() {
         runCatching { model.syncPlayGroups() }

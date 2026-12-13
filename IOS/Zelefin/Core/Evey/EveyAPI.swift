@@ -137,6 +137,17 @@ final class EveyAPI: @unchecked Sendable {
         }
     }
 
+    /// A call made as an installed plugin, with the token Evey minted for it and this user.
+    func pluginData(
+        _ method: String = "GET",
+        _ path: String,
+        token: String,
+        query: [(String, String?)] = [],
+        body: Data? = nil
+    ) async throws -> Data {
+        try await send(method, path, query: query, body: body, token: token)
+    }
+
     func json(_ object: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: object)
     }
@@ -153,11 +164,11 @@ final class EveyAPI: @unchecked Sendable {
 
     // MARK: Internals
 
-    private func send(_ method: String, _ path: String, query: [(String, String?)], body: Data?) async throws -> Data {
+    private func send(_ method: String, _ path: String, query: [(String, String?)], body: Data?, token: String? = nil) async throws -> Data {
         guard let url = url(path, query: query) else { throw ZelefinError.invalidServerURL }
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.httpMethod = method
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token ?? accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = body

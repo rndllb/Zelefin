@@ -267,8 +267,8 @@ struct TitleUserActions: View {
         if let onPlayElsewhere, !session.isSiloServer {
             Button(AppLanguage.string("ui.play_on_another_device", default: "Play on Another Device…"), systemImage: "tv.badge.wifi", action: onPlayElsewhere)
         }
-        if let onSyncPlay, !session.lacksJellyfinOnlyFeatures {
-            Button(AppLanguage.string("ui.play_in_syncplay", default: "Play in SyncPlay…"), systemImage: "person.2.wave.2", action: onSyncPlay)
+        if let onSyncPlay, session.supportsWatchTogether {
+            Button(session.isEveyServer ? "Watch Together…" : AppLanguage.string("ui.play_in_syncplay", default: "Play in SyncPlay…"), systemImage: "person.2.wave.2", action: onSyncPlay)
         }
         if onRefreshMetadata != nil || onRemoteImage != nil || onDelete != nil {
             Divider()

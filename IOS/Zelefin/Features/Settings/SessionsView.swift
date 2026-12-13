@@ -500,14 +500,18 @@ private struct SessionControlBar: View {
                         await send(.playstate(.seek, seek: max(0, item.position - 10)))
                     }
                 }
-                control("backward.end.fill", "Previous") {
-                    await send(.playstate(.previousTrack))
+                if item.canSkip {
+                    control("backward.end.fill", "Previous") {
+                        await send(.playstate(.previousTrack))
+                    }
                 }
                 control(item.isPaused ? "play.fill" : "pause.fill", item.isPaused ? "Play" : "Pause") {
                     await send(.playstate(item.isPaused ? .unpause : .pause))
                 }
-                control("forward.end.fill", "Next") {
-                    await send(.playstate(.nextTrack))
+                if item.canSkip {
+                    control("forward.end.fill", "Next") {
+                        await send(.playstate(.nextTrack))
+                    }
                 }
                 if item.canSeek {
                     control("goforward.10", "Forward 10 seconds") {

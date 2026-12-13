@@ -151,6 +151,8 @@ internal fun DiscoverPane(
         ) { CircularProgressIndicator(color = ZelefinCyan) }
         discover.sections.isEmpty() && discover.message != null ->
             DiscoverEmpty("Couldn’t Load Discover", discover.message, topInset)
+        discover.sections.isEmpty() && app.zelefin.client.plugins.PluginSettings.eveyRequests != null ->
+            DiscoverEmpty("Request from Evey", "Search for a movie or show to ask for it.", topInset)
         else -> {
             val listState = rememberLazyListState()
             LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) onDrag() }
@@ -467,6 +469,7 @@ internal fun SeerrRequestSheet(
     // power users pick the quality and folder, and leaving them on Default keeps Ombi's own.
     val usesServiceDefaults = client?.service == RequestService.Ombi
     val choosesServer = (client?.choosesDownloadServer ?: true) && (!usesServiceDefaults || canManage)
+    val asksSeasons = title.kind == SeerrTitle.Kind.Tv && client?.requestsWholeShows != true
     var servers by remember { mutableStateOf<List<SeerrServiceServer>>(emptyList()) }
     var details by remember { mutableStateOf<SeerrServiceDetails?>(null) }
     var seasons by remember { mutableStateOf<List<SeerrSeason>>(emptyList()) }
@@ -494,17 +497,17 @@ internal fun SeerrRequestSheet(
     // Requested already, with nothing left to ask for: a movie on its way, or a show whose every season is.
     val alreadyRequested = current.availability != SeerrTitle.Availability.Available && when (title.kind) {
         SeerrTitle.Kind.Movie -> current.availability.isRequested && !is4k
-        SeerrTitle.Kind.Tv -> regular.isNotEmpty() && requestable.isEmpty()
+        SeerrTitle.Kind.Tv -> asksSeasons && regular.isNotEmpty() && requestable.isEmpty() || !asksSeasons && current.availability.isRequested
     }
     val canSubmit = !submitting &&
         (!choosesServer || usesServiceDefaults || requestsWithoutDownloader || (serverId != null && profileId != null && rootFolder.isNotEmpty())) &&
         !(title.kind == SeerrTitle.Kind.Movie && (current.availability == SeerrTitle.Availability.Available || current.availability.isRequested) && !is4k) &&
-        (title.kind != SeerrTitle.Kind.Tv || (selected - occupied).isNotEmpty())
+        (!asksSeasons || (selected - occupied).isNotEmpty())
 
     fun draft() = SeerrRequestDraft(
         kind = title.kind,
         tmdbId = title.tmdbId,
-        seasons = if (title.kind == SeerrTitle.Kind.Tv) SeerrSeasonSelection.Numbers((selected - occupied).sorted()) else null,
+        seasons = if (asksSeasons) SeerrSeasonSelection.Numbers((selected - occupied).sorted()) else null,
         is4k = is4k,
         serverId = serverId,
         profileId = profileId,
@@ -547,7 +550,7 @@ internal fun SeerrRequestSheet(
         }
         runCatching {
             runCatching { seerr.requestStatus(title) }.getOrNull()?.let { current = it }
-            if (title.kind == SeerrTitle.Kind.Tv) {
+            if (asksSeasons) {
                 val tv = seerr.tvDetails(title.tmdbId)
                 seasons = tv.seasons
                 mediaSeasons = tv.mediaInfo?.seasons.orEmpty()
@@ -646,16 +649,16 @@ internal fun SeerrRequestSheet(
                             onRootFolder = { rootFolder = it; openPicker = null },
                             onLanguage = { languageId = it; openPicker = null },
                         )
-                        if (title.kind == SeerrTitle.Kind.Tv) {
+                        if (asksSeasons) {
                             SeasonSection(regular, specials, occupied, requestable, selected) { selected = it }
                         }
-                    } else if (choosesServer || title.kind == SeerrTitle.Kind.Tv) {
+                    } else if (choosesServer || asksSeasons) {
                         RequestSummary(
                             choosesServer = choosesServer,
                             server = servers.firstOrNull { it.id == serverId }?.name ?: "Default",
                             quality = details?.profiles?.firstOrNull { it.id == profileId }?.name ?: "Default",
                             drive = rootFolder.ifEmpty { "Default" },
-                            seasons = if (title.kind == SeerrTitle.Kind.Tv) {
+                            seasons = if (asksSeasons) {
                                 (selected - occupied).sorted().takeIf { it.isNotEmpty() }?.joinToString(", ") { "Season $it" } ?: "None"
                             } else {
                                 null

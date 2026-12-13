@@ -38,9 +38,14 @@ struct FirstRunSetupView: View {
     #endif
 
     private var steps: [Step] {
-        var list: [Step] = [.welcome, .languages, .seerr]
+        // The plugin comes before Requests: it holds the server's Seerr address.
+        var list: [Step] = [.welcome, .languages]
         if !session.lacksJellyfinOnlyFeatures {
             list.append(.plugin)
+        }
+        // Evey takes requests itself; there is no Seerr or Ombi to set up.
+        if !session.isEveyServer {
+            list.append(.seerr)
         }
         return list
     }
@@ -49,11 +54,21 @@ struct FirstRunSetupView: View {
     private var isLastStep: Bool { stepIndex >= steps.count - 1 }
 
     var body: some View {
-        #if os(tvOS)
-        tvSetup
-        #else
-        phoneSetup
-        #endif
+        Group {
+            #if os(tvOS)
+            tvSetup
+            #else
+            phoneSetup
+            #endif
+        }
+        .task(id: step) { await importRequestServer() }
+    }
+
+    /// Fills the Requests server from the Zelefin plugin, unless one is already there.
+    private func importRequestServer() async {
+        guard step == .seerr, requestService == .seerr, seerrURL.isEmpty else { return }
+        guard let url = await session.companionSeerrURL(), seerrURL.isEmpty else { return }
+        seerrURL = url
     }
 
     private var phoneSetup: some View {
@@ -186,7 +201,7 @@ struct FirstRunSetupView: View {
                     SettingsInfoRow(label: "Signed in as", value: PluginSettings.requestDisplayName ?? requestService.name)
                 } else {
                     Picker(AppLanguage.string("connect.service", default: "Service"), selection: $requestService) {
-                        ForEach(RequestService.allCases) { service in
+                        ForEach(RequestService.selectable) { service in
                             Text(service.name).tag(service)
                         }
                     }
@@ -289,7 +304,7 @@ struct FirstRunSetupView: View {
     private var welcomeCopy: String {
         session.lacksJellyfinOnlyFeatures
             ? "A few optional choices for this \(session.isEmbyServer ? "Emby" : "Silo") server: languages and Seerr or Ombi requests."
-            : "A few optional choices for this server: languages, Seerr or Ombi requests, and the Zelefin plugin for lock-screen alerts."
+            : "A few optional choices for this server: languages, the Zelefin plugin for lock-screen alerts, and Seerr or Ombi requests."
     }
 
     private var pluginStatusLabel: String {
@@ -615,12 +630,12 @@ extension FirstRunSetupView {
 
     private var tvOutlineRows: [(symbol: String, title: String, detail: String)] {
         var rows: [(symbol: String, title: String, detail: String)] = [
-            ("waveform", AppLanguage.string("detail.languages", default: "Languages"), AppLanguage.string("player.audio", default: "Audio") + " · " + AppLanguage.string("player.subtitles", default: "Subtitles")),
-            ("plus.circle", AppLanguage.string("ui.requests", default: "Requests"), "Seerr · Ombi")
+            ("waveform", AppLanguage.string("detail.languages", default: "Languages"), AppLanguage.string("player.audio", default: "Audio") + " · " + AppLanguage.string("player.subtitles", default: "Subtitles"))
         ]
         if !session.lacksJellyfinOnlyFeatures {
             rows.append(("bell", AppLanguage.string("settings.zelefin_section", default: "Zelefin"), AppLanguage.string("connect.tv_plugin_row", default: "Notifications plugin")))
         }
+        rows.append(("plus.circle", AppLanguage.string("ui.requests", default: "Requests"), "Seerr · Ombi"))
         return rows
     }
 
@@ -714,7 +729,7 @@ extension FirstRunSetupView {
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    ForEach(RequestService.allCases) { service in
+                    ForEach(RequestService.selectable) { service in
                         let selected = requestService == service
                         Button {
                             requestService = service
@@ -945,28 +960,8 @@ extension FirstRunSetupView {
                     .lineLimit(1)
                     .foregroundStyle(prominent ? LoginPalette.actionLabel : Color.white)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background {
-                if prominent {
-                    PosterMetrics.shape
-                        .fill(
-                            LinearGradient(
-                                colors: [LoginPalette.lavender, LoginPalette.sky],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                }
-            }
-            .overlay {
-                if !prominent {
-                    PosterMetrics.shape
-                        .strokeBorder(Color.white.opacity(enabled ? 0.55 : 0.2), lineWidth: 1.5)
-                }
-            }
-            .contentShape(PosterMetrics.shape)
-            .modifier(TVLoginFocus())
+            .modifier(LoginPill(prominent: prominent, knob: focus == .back ? "arrow.left" : "arrow.up.right"))
+            .modifier(TVLoginFocus(cornerRadius: 100))
             .opacity(enabled ? 1 : 0.42)
         }
         .buttonStyle(TVPlainButtonStyle())

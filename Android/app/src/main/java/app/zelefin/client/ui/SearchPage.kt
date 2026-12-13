@@ -1,5 +1,9 @@
 package app.zelefin.client.ui
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -233,6 +237,7 @@ fun SearchTabPage(
                             onSettings = onSettings,
                             onSignOut = onSignOut,
                             discover = discover,
+                            discoverSignIn = { SeerrSignInCard(state, pluginState, plugins) },
                         )
                         is LibraryRoute.Discover -> DiscoverGridPage(
                             query = route.query,
@@ -313,6 +318,7 @@ private fun SearchHome(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     discover: SearchDiscover?,
+    discoverSignIn: @Composable () -> Unit,
 ) {
     val search = state.search
     val focus = LocalFocusManager.current
@@ -358,7 +364,7 @@ private fun SearchHome(
         Box(Modifier.fillMaxSize().zelefinHazeSource(pageGlass)) {
         when {
             scope == SearchScope.Discover && discover != null -> discover.content(discoverTerm.trim(), headerHeight, bottomInset, dismissKeyboard, onScrollOffset)
-            scope == SearchScope.Discover -> DiscoverUnavailable(topInset = headerHeight)
+            scope == SearchScope.Discover -> DiscoverSignIn(headerHeight, bottomInset, discoverSignIn)
             !active -> GenreGrid(search.genres, search.genresLoading, headerHeight, bottomInset, onScrollOffset, onGenre)
             term.isEmpty() -> RecentList(
                 recents = search.recents,
@@ -877,10 +883,15 @@ private fun SearchRow(
     }
 }
 
+/** Signed out of Seerr and Ombi: Discover offers the sign-in form in place. */
 @Composable
-private fun DiscoverUnavailable(topInset: Dp) {
+private fun DiscoverSignIn(topInset: Dp, bottomInset: Dp, card: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(top = topInset + 40.dp, start = 32.dp, end = 32.dp),
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = topInset + 24.dp, bottom = bottomInset + 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -890,13 +901,8 @@ private fun DiscoverUnavailable(topInset: Dp) {
             fontSize = 22.sp,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.search_request_setup),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center,
-        )
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.widthIn(max = 520.dp)) { card() }
     }
 }
 

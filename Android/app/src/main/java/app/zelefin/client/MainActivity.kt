@@ -641,9 +641,11 @@ private fun ZelefinScreen(
             onQualityChange = { quality, position -> model.changePlaybackQuality(screen.plan, position, quality) },
             syncPlayGroupId = state.syncPlayGroupId,
             syncPlayGroupName = state.syncPlayGroupName,
-            syncPlayGroups = if (state.hasJellyfinExtras) model::syncPlayGroups else null,
+            syncPlayGroups = if (state.hasJellyfinExtras || state.isEveyServer) model::syncPlayGroups else null,
             playInSyncPlay = model::playInSyncPlay,
             leaveSyncPlay = model::leaveSyncPlayGroup,
+            onSyncEveryone = if (state.isEveyServer) model::syncEveryone else null,
+            onCatchUp = if (state.isEveyServer) model::catchUpWithRoom else null,
         )
     }
 }
@@ -655,7 +657,7 @@ private fun detailActions(model: ZelefinModel, state: ZelefinUiState): DetailTit
         onRefreshDetail = model::refreshDetail,
         remoteTargets = if (tools) model::remotePlayTargets else null,
         playOnRemote = model::playOnRemote,
-        syncPlayGroups = if (state.hasJellyfinExtras) model::syncPlayGroups else null,
+        syncPlayGroups = if (state.hasJellyfinExtras || state.isEveyServer) model::syncPlayGroups else null,
         playInSyncPlay = model::playInSyncPlay,
         refreshMetadata = if (tools) model::refreshMetadata else null,
         remoteArtwork = if (tools) model::remoteArtwork else null,

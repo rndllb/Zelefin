@@ -1,5 +1,7 @@
 package app.zelefin.client.ui
 
+import androidx.compose.material.icons.outlined.Delete
+import app.zelefin.client.evey.installedPlugins
 import app.zelefin.client.plugins.RequestService
 import app.zelefin.client.plugins.PluginPresence
 import app.zelefin.client.plugins.SkipPluginChoice
@@ -277,11 +279,22 @@ fun SettingsScreen(
                 },
                 onClick = { onTopic(DeviceAccountsTopicId) },
             )
-            if (jellyfin) {
+            if (state.isEveyServer) {
                 SettingsGroupDivider()
-                SettingsNavRow(stringResource(R.string.account_syncplay),
+                SettingsNavRow("Watch Hours", Icons.Outlined.Schedule, summary = "When kids profiles can watch", onClick = { onTopic("watch-hours") })
+                val plugins by produceState(app.zelefin.client.evey.EveyPlugins(), session?.accountId) {
+                    model.eveyOrNull()?.let { value = it.installedPlugins() }
+                }
+                if (plugins.librarianId != null && plugins.isAdmin) {
+                    SettingsGroupDivider()
+                    SettingsNavRow("Library Cleanup", Icons.Outlined.Delete, summary = "Missing titles, duplicates, and trash", onClick = { onTopic("cleanup") })
+                }
+            }
+            if (jellyfin || state.isEveyServer) {
+                SettingsGroupDivider()
+                SettingsNavRow(if (state.isEveyServer) "Watch Together" else stringResource(R.string.account_syncplay),
                     Icons.Outlined.Groups,
-                    summary = "Watch together in a group",
+                    summary = if (state.isEveyServer) "Watch with others using a room code" else "Watch together in a group",
                     onClick = { onTopic("syncplay") },
                 )
             }
@@ -1232,7 +1245,9 @@ fun SettingsTopicScreen(
         "log" -> "Log"
         "report" -> "Report Issue"
         "about" -> "About"
-        "syncplay" -> "SyncPlay"
+        "syncplay" -> if (state.isEveyServer) "Watch Together" else "SyncPlay"
+        "watch-hours" -> "Watch Hours"
+        "cleanup" -> "Library Cleanup"
         "users" -> "Users"
         DeviceAccountsTopicId -> if (state.isSiloServer) "Accounts" else "Users"
         "scheduled-tasks" -> "Scheduled Tasks"
@@ -1308,6 +1323,8 @@ fun SettingsTopicScreen(
             "log" -> LogTopic(state, plugins)
             "report" -> ReportIssueTopic(state, plugins)
             "syncplay" -> SyncPlayTopic(state)
+            "watch-hours" -> WatchHoursTopic()
+            "cleanup" -> EveyCleanupTopic()
             "users" -> UsersTopic()
             DeviceAccountsTopicId -> DeviceAccountsTopic(state)
             "scheduled-tasks" -> ScheduledTasksTopic()
@@ -2245,6 +2262,7 @@ private fun PluginsTopic(state: ZelefinUiState, plugins: PluginsController) {
         },
     )
     if (!silo && !emby && !evey) JellyfinServerPlugins(state, jellyfin)
+    if (evey) EveyServerPlugins(state)
     if (emby) {
         SettingsHeader(stringResource(R.string.ui_open_subtitles))
         SettingsCard { PluginStatusRow("Open Subtitles", jellyfin.openSubtitles) }
@@ -2254,9 +2272,15 @@ private fun PluginsTopic(state: ZelefinUiState, plugins: PluginsController) {
     }
 
     SettingsHeader(stringResource(R.string.ui_requests))
-    SeerrSignInCard(state, pluginState, plugins)
+    if (evey) {
+        SettingsCard { InfoLine(stringResource(R.string.connect_service), "Evey") }
+    } else {
+        SeerrSignInCard(state, pluginState, plugins)
+    }
     SettingsFooter(
-        if (pluginState.requestService == RequestService.Ombi) {
+        if (evey) {
+            "Requests go to your Evey server. Search Discover for a title, then tap Request."
+        } else if (pluginState.requestService == RequestService.Ombi) {
             "Ombi lets you request movies and shows that are not on the server yet. Use your Ombi username and password, or your Jellyfin or Emby ones if Ombi imported your account. Search for a title, then tap Request."
         } else {
             "Jellyseerr or Seerr lets you request movies and shows that are not on Jellyfin yet. Use your Jellyfin username and password. Search for a title, then tap Request."
@@ -2308,6 +2332,29 @@ private fun TmdbKeyCard(pluginState: PluginsUiState, plugins: PluginsController)
     LaunchedEffect(pluginState.hasTmdbKey) { if (pluginState.hasTmdbKey) key = "" }
 }
 
+/** The Evey plugins Zelefin has screens for, installed or not. */
+@Composable
+private fun EveyServerPlugins(state: ZelefinUiState) {
+    val model: ZelefinModel = viewModel()
+    // Null until Evey has answered, so nothing reads as missing while it is still being asked.
+    val found by produceState<app.zelefin.client.evey.EveyPlugins?>(null, state.session?.accountId) {
+        value = model.eveyOrNull()?.installedPlugins()
+    }
+
+    @Composable
+    fun plugin(name: String, installed: Boolean, footer: String) {
+        SettingsHeader("$name plugin")
+        SettingsCard {
+            if (found == null) InfoLine(name, "Checking…") else PluginStatusRow(name, installed)
+        }
+        SettingsFooter(footer)
+    }
+
+    plugin("Weather", found?.weatherId != null, "When this plugin is installed, the local weather shows on Home. Tap it to choose your city and units.")
+    plugin("Marquee", found?.marqueeId != null, "When this plugin is installed, the dice on Library opens Pick Tonight, a poster wall with a roulette. Without it the dice picks one random title.")
+    plugin("Librarian", found?.librarianId != null, "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash.")
+}
+
 @Composable
 private fun JellyfinServerPlugins(state: ZelefinUiState, jellyfin: JellyfinPluginState) {
 
@@ -2351,7 +2398,7 @@ private fun JellyfinServerPlugins(state: ZelefinUiState, jellyfin: JellyfinPlugi
 }
 
 @Composable
-private fun SeerrSignInCard(state: ZelefinUiState, pluginState: PluginsUiState, plugins: PluginsController) {
+internal fun SeerrSignInCard(state: ZelefinUiState, pluginState: PluginsUiState, plugins: PluginsController) {
     var url by remember { mutableStateOf(pluginState.seerrUrl) }
     var username by remember { mutableStateOf(state.session?.userName.orEmpty()) }
     var password by remember { mutableStateOf("") }
@@ -2369,7 +2416,7 @@ private fun SeerrSignInCard(state: ZelefinUiState, pluginState: PluginsUiState, 
         } else {
             SettingsMenuPicker(
                 label = "Service",
-                choices = RequestService.entries.map { SettingsChoice(it, it.title) },
+                choices = RequestService.selectable.map { SettingsChoice(it, it.title) },
                 selected = pluginState.requestService,
                 onSelect = plugins::setRequestService,
             )
@@ -2679,7 +2726,7 @@ private fun CacheBucketRow(title: String, bucket: CacheBucket, onClear: () -> Un
 @Composable
 private fun SessionsTopic(state: ZelefinUiState) {
     val session = state.session
-    if (session != null && session.hasServerTools) {
+    if (session != null && (session.hasServerTools || session.isEveyServer)) {
         SessionsPanel(session)
         return
     }

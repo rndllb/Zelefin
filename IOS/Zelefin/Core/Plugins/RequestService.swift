@@ -4,6 +4,11 @@ import Foundation
 enum RequestService: String, CaseIterable, Identifiable, Sendable {
     case seerr
     case ombi
+    /// Evey's built-in requests. Never picked by hand: it replaces the others on an Evey server.
+    case evey
+
+    /// The services a person can choose and sign in to.
+    static let selectable: [RequestService] = [.seerr, .ombi]
 
     var id: String { rawValue }
 
@@ -11,6 +16,7 @@ enum RequestService: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .seerr: "Seerr"
         case .ombi: "Ombi"
+        case .evey: "Evey"
         }
     }
 }
@@ -21,6 +27,8 @@ protocol RequestServiceClient: Sendable {
     var service: RequestService { get }
     /// Seerr lets a request pick its Radarr or Sonarr server, quality, and folder. Ombi uses its defaults.
     var choosesDownloadServer: Bool { get }
+    /// True when a show is requested whole, with no seasons to pick.
+    var requestsWholeShows: Bool { get }
 
     func search(term: String) async throws -> [SeerrTitle]
     /// The title as it stands now: whether it's on the server, and its open request, if any.
@@ -41,6 +49,10 @@ protocol RequestServiceClient: Sendable {
     func titleDetails(for title: SeerrTitle) async throws -> RequestTitleDetails
     /// The title on the request server's own website.
     func webURL(for title: SeerrTitle) -> URL?
+}
+
+extension RequestServiceClient {
+    var requestsWholeShows: Bool { false }
 }
 
 extension SeerrClient: RequestServiceClient {

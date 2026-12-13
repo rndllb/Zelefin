@@ -288,6 +288,8 @@ fun PlayerScreen(
     syncPlayGroups: (suspend () -> List<app.zelefin.client.jellyfin.SyncPlayGroup>)? = null,
     playInSyncPlay: suspend (MediaItem, String?, String?) -> Unit = { _, _, _ -> },
     leaveSyncPlay: suspend () -> Unit = {},
+    onSyncEveryone: (() -> Unit)? = null,
+    onCatchUp: (() -> Unit)? = null,
 ) {
     val pluginState by plugins.state.collectAsState()
     var subtitleSearchAt by remember(plan.streamUrl) { mutableStateOf<Double?>(null) }
@@ -321,13 +323,14 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     androidx.activity.compose.BackHandler(enabled = showSyncPlay) { showSyncPlay = false }
     val syncActive = syncPlayGroupId != null
+    val togetherName = if (session?.isEveyServer == true) "Watch Together" else "SyncPlay"
     val syncTitle = when {
         syncPlayGroups == null -> null
         syncActive -> {
             val name = syncPlayGroupName?.trim().orEmpty()
-            if (name.isNotEmpty()) "Leave SyncPlay ($name)" else "Leave SyncPlay"
+            if (name.isNotEmpty()) "Leave $togetherName ($name)" else "Leave $togetherName"
         }
-        else -> "SyncPlay"
+        else -> togetherName
     }
     val watchTogether = PlayerWatchTogether(
         showCast = true,
@@ -342,6 +345,8 @@ fun PlayerScreen(
                 }
             }
         },
+        onSyncEveryone = onSyncEveryone.takeIf { syncActive },
+        onCatchUp = onCatchUp.takeIf { syncActive },
     )
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         PlayerSurface(
@@ -400,6 +405,7 @@ fun PlayerScreen(
                     onLoad = syncPlayGroups,
                     onStart = playInSyncPlay,
                     onClose = { showSyncPlay = false },
+                    byCode = session?.isEveyServer == true,
                 )
             }
         }

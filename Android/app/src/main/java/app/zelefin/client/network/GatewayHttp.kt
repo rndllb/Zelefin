@@ -44,7 +44,7 @@ object GatewayHttp {
             }
             throw e
         }
-        if (!response.isSuccessful && !ZelefinLog.isExpectedStatus(request.url.encodedPath, request.url.host, response.code)) {
+        if (!response.isSuccessful && response.code != 101 && !ZelefinLog.isExpectedStatus(request.url.encodedPath, request.url.host, response.code)) {
             ZelefinLog.write(
                 if (response.code >= 500) ZelefinLog.Level.Error else ZelefinLog.Level.Warning,
                 "Network",

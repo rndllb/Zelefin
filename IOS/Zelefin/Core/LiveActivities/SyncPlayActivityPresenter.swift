@@ -6,16 +6,16 @@ enum SyncPlayActivityPresenter {
     static let activityID = "syncPlay"
 
     @MainActor
-    static func start(groupName: String, statusLine: String = "Joined") {
+    static func start(groupName: String, statusLine: String = "Joined", service: String? = nil) {
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
         ZelefinLiveActivityController.shared.start(
             kind: .syncPlay,
             id: activityID,
             title: groupName,
-            subtitle: AppLanguage.string("account.syncplay", default: "SyncPlay"),
+            subtitle: service ?? AppLanguage.string("account.syncplay", default: "SyncPlay"),
             fraction: nil,
             statusLine: statusLine,
-            badgeLabel: "SYNCPLAY"
+            badgeLabel: service?.uppercased() ?? "SYNCPLAY"
         )
         #endif
     }

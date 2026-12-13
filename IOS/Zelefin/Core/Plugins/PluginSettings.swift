@@ -34,9 +34,16 @@ enum PluginSettings {
         }
     }
 
+    /// Set while an Evey account is active. Its own requests stand in for Seerr and Ombi,
+    /// whose saved sign-ins are left alone.
+    nonisolated(unsafe) static var eveyRequests: EveyRequestClient?
+
     /// Seerr or Ombi. Both use the server, username, and password fields below.
     static var requestService: RequestService {
-        get { UserDefaults.standard.string(forKey: requestServiceKey).flatMap(RequestService.init(rawValue:)) ?? .seerr }
+        get {
+            if eveyRequests != nil { return .evey }
+            return UserDefaults.standard.string(forKey: requestServiceKey).flatMap(RequestService.init(rawValue:)) ?? .seerr
+        }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: requestServiceKey) }
     }
 
@@ -65,6 +72,7 @@ enum PluginSettings {
         switch requestService {
         case .seerr: seerrSession?.displayName
         case .ombi: ombiSession?.displayName
+        case .evey: "Evey"
         }
     }
 
@@ -135,7 +143,7 @@ enum PluginSettings {
     }
 
     static var isSeerrConfigured: Bool {
-        seerrURL != nil && hasRequestSession
+        eveyRequests != nil || (seerrURL != nil && hasRequestSession)
     }
 
     static func rememberSignIn(
@@ -150,6 +158,7 @@ enum PluginSettings {
     }
 
     static var seerrClient: (any RequestServiceClient)? {
+        if let eveyRequests { return eveyRequests }
         guard let url = seerrURL else { return nil }
         switch requestService {
         case .seerr:
@@ -158,6 +167,8 @@ enum PluginSettings {
         case .ombi:
             guard let session = ombiSession else { return nil }
             return OmbiClient(baseURL: url, session: session)
+        case .evey:
+            return eveyRequests
         }
     }
 
@@ -193,6 +204,8 @@ enum PluginSettings {
             seerrCredentials = SeerrCredentials(username: username, password: password)
             seerrOwnerAccountID = ownerAccountID
             return signedIn.displayName
+        case .evey:
+            return "Evey"
         }
     }
 
@@ -201,7 +214,22 @@ enum PluginSettings {
         ServerURL.candidates(seerrURLString).first
     }
 
-    static func clearSeerrSession() {
+    /// What is saved for the request server, for the log. Never the values themselves.
+    static func savedSignInSummary(accountID: String) -> String {
+        let owner = switch seerrOwnerAccountID {
+        case nil: "none"
+        case accountID: "this account"
+        default: "another account"
+        }
+        return "\(requestService.name): address \(seerrURL == nil ? "missing" : "saved"), "
+            + "sign-in \(hasRequestSession ? "saved" : "missing"), "
+            + "password \(seerrCredentials == nil ? "missing" : "saved"), owner \(owner)"
+    }
+
+    static func clearSeerrSession(reason: String) {
+        if seerrSession != nil || ombiSession != nil || seerrCredentials != nil {
+            ZelefinLog.warning("Requests", "\(requestService.name) sign-in removed: \(reason)")
+        }
         seerrSession = nil
         ombiSession = nil
         seerrCredentials = nil
@@ -244,12 +272,16 @@ enum PluginSettings {
                 saved.displayName = name
                 ombiSession = saved
             }
+        case .evey:
+            break
         }
     }
 
     private static func reauthenticate() async -> SeerrUser? {
+        // Evey renews its own tokens; there is no saved password to fall back on.
+        if requestService == .evey { return nil }
         guard let url = seerrURL, let credentials = seerrCredentials else {
-            clearSeerrSession()
+            clearSeerrSession(reason: "it expired and no saved address or password could be read")
             return nil
         }
         if requestService == .ombi {
@@ -258,7 +290,7 @@ enum PluginSettings {
                 ombiSession = signedIn
                 return try await OmbiClient(baseURL: url, session: signedIn).currentUser()
             } catch {
-                if error.isSeerrUnauthorized { clearSeerrSession() }
+                if error.isSeerrUnauthorized { clearSeerrSession(reason: "the server rejected the saved password") }
                 return nil
             }
         }
@@ -276,7 +308,7 @@ enum PluginSettings {
             return user
         } catch {
             if error.isSeerrUnauthorized {
-                clearSeerrSession()
+                clearSeerrSession(reason: "the server rejected the saved password")
             }
             return nil
         }

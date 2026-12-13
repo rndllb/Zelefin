@@ -1,5 +1,7 @@
 package app.zelefin.client.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,7 +91,7 @@ fun AccountAvatarMenu(
     var open by remember { mutableStateOf(false) }
     val anchor = remember { mutableStateOf(Rect.Zero) }
     val haze = LocalZelefinHaze.current
-    val showSessions = session?.hasServerTools == true
+    val showSessions = session?.hasServerTools == true || session?.isEveyServer == true
     val showSyncPlay = session?.hasJellyfinExtras == true
     val others = appState.accounts.filter { it.accountId != session?.accountId }
     val currentProfileId = session?.siloLink?.profileId
@@ -99,6 +101,9 @@ fun AccountAvatarMenu(
         if (open && currentProfileId != null) model.refreshHousehold()
     }
 
+    // With Evey's Weather plugin the button is a pill carrying the weather.
+    val weather = rememberEveyWeather(session?.accountId)
+
     PresentZelefinOverlay(visible = haze != null && open) {
         val hazeState = haze ?: return@PresentZelefinOverlay
         DockGlassMenu(
@@ -107,6 +112,13 @@ fun AccountAvatarMenu(
                 showSessions = showSessions,
                 showSyncPlay = showSyncPlay,
                 silo = session?.isSiloServer == true,
+                evey = session?.isEveyServer == true,
+                onWeather = weather.pluginId?.let {
+                    {
+                        open = false
+                        weather.chooseCity()
+                    }
+                },
                 profiles = profiles,
                 onSwitchProfile = { profile ->
                     open = false
@@ -146,6 +158,23 @@ fun AccountAvatarMenu(
             )
     }
 
+    if (weather.pluginId != null) {
+        Row(
+            Modifier
+                .onGloballyPositioned { anchor.value = it.boundsInRoot() }
+                .height(diameter)
+                .zelefinGlassChrome(CircleShape)
+                .clickable { open = !open }
+                .padding(start = 14.dp, end = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(weather.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(weather.temperature ?: "Weather", color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            AvatarPhoto(session, diameter - 6.dp)
+        }
+        return
+    }
     AccountAvatar(
         session,
         onClick = { open = !open },
@@ -162,6 +191,8 @@ private fun DockGlassMenu(
     showSessions: Boolean,
     showSyncPlay: Boolean,
     silo: Boolean,
+    evey: Boolean,
+    onWeather: (() -> Unit)?,
     profiles: List<SiloProfile>,
     onSwitchProfile: (SiloProfile) -> Unit,
     others: List<SavedSession>,
@@ -183,8 +214,9 @@ private fun DockGlassMenu(
                 .padding(vertical = 4.dp),
         ) {
             GlassMenuRow(stringResource(R.string.account_profile), Icons.Outlined.AccountCircle, onProfile)
+            if (onWeather != null) GlassMenuRow("Weather Location", Icons.Outlined.LocationOn, onWeather)
             if (showSessions) GlassMenuRow(stringResource(R.string.account_sessions), Icons.Outlined.LiveTv, onSessions)
-            if (showSyncPlay) GlassMenuRow(stringResource(R.string.account_syncplay), Icons.Outlined.Groups, onSyncPlay)
+            if (showSyncPlay) GlassMenuRow(if (evey) "Watch Together" else stringResource(R.string.account_syncplay), Icons.Outlined.Groups, onSyncPlay)
             if (profiles.isNotEmpty()) {
                 GlassMenuDivider()
                 GlassMenuCaption(stringResource(R.string.account_switch_profile))

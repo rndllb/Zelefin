@@ -30,6 +30,8 @@ struct PlaybackSession: Identifiable, Equatable, Sendable {
     var lastActivity: Date?
     var lastPlaybackCheckIn: Date?
     var supportedCommands: Set<String>
+    /// Evey's players have no previous or next.
+    var canSkip = true
 
     var isPlaying: Bool { nowPlaying != nil || nowPlayingName != nil }
 

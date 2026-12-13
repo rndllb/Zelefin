@@ -5,13 +5,18 @@ final class EveyLibraryClient: @unchecked Sendable {
     let api: EveyAPI
     /// The signed-in profile's id; watch progress and what is listed follow it.
     let userID: String
+    let watchRoom: EveyWatchRoom
     private let lock = NSLock()
     private var seriesBySeason: [String: String] = [:]
     private var favoritesCache: (ids: Set<String>, at: Date)?
+    /// Collections seen so far, and the pictures they carry, which aren't on the media artwork routes.
+    private var collectionsByID: [String: MediaItem] = [:]
+    private var outsideArtwork: [String: (poster: URL?, backdrop: URL?)] = [:]
 
     init(api: EveyAPI, userID: String) {
         self.api = api
         self.userID = userID
+        watchRoom = EveyWatchRoom(api: api)
     }
 
     // MARK: Helpers
@@ -30,6 +35,18 @@ final class EveyLibraryClient: @unchecked Sendable {
         lock.withLock { seriesBySeason[seasonID] = seriesID }
     }
 
+    func rememberCollection(_ item: MediaItem) {
+        lock.withLock { collectionsByID[item.id] = item }
+    }
+
+    func rememberArtwork(id: String, poster: URL?, backdrop: URL?) {
+        lock.withLock { outsideArtwork[id] = (poster, backdrop) }
+    }
+
+    private func knownCollection(_ id: String) -> MediaItem? {
+        lock.withLock { collectionsByID[id] }
+    }
+
     private func favoriteIDs() async -> Set<String> {
         if let cached = lock.withLock({ favoritesCache }), Date().timeIntervalSince(cached.at) < 60 {
             return cached.ids
@@ -42,7 +59,7 @@ final class EveyLibraryClient: @unchecked Sendable {
         return ids
     }
 
-    private func mapped(_ raw: [EveyMedia], seriesID: String? = nil, queueKind: PlaybackQueueKind = .resume) async -> [MediaItem] {
+    func mapped(_ raw: [EveyMedia], seriesID: String? = nil, queueKind: PlaybackQueueKind = .resume) async -> [MediaItem] {
         let favorites = await favoriteIDs()
         var result: [MediaItem] = []
         for media in raw {
@@ -190,7 +207,10 @@ final class EveyLibraryClient: @unchecked Sendable {
     private func withEpisodeSeries(_ items: [MediaItem]) async -> [MediaItem] { items }
 
     private func artworkURL(_ id: String, _ type: String, width: Int?) -> URL? {
-        api.url("/api/v1/media/\(id)/artwork/\(type)", query: [("w", width.map(String.init))])
+        if let outside = lock.withLock({ outsideArtwork[id] }) {
+            return type == "backdrop" ? outside.backdrop ?? outside.poster : outside.poster
+        }
+        return api.url("/api/v1/media/\(id)/artwork/\(type)", query: [("w", width.map(String.init))])
     }
 }
 
@@ -301,7 +321,15 @@ extension EveyLibraryClient: LibraryServing {
         return (rooms, sections)
     }
 
-    func collectionsSectionIgnoringErrors() async -> HomeSection? { nil }
+    func collectionsSectionIgnoringErrors() async -> HomeSection? {
+        guard let collections = try? await allCollections(), !collections.isEmpty else { return nil }
+        return HomeSection(
+            id: "collections",
+            title: AppLanguage.string("ui.browse_by_collection", default: "Browse by Collection"),
+            style: .labeledPortrait,
+            items: Array(collections.prefix(24))
+        )
+    }
     func genresSectionIgnoringErrors() async -> HomeSection? { nil }
     func movieRecommendationsIgnoringErrors() async -> [HomeSection] { [] }
     func upcomingEpisodesIgnoringErrors() async -> [MediaItem] { [] }
@@ -330,7 +358,9 @@ extension EveyLibraryClient: LibraryServing {
         onPage: CatalogPageHandler?
     ) async -> [MediaItem] {
         switch kind {
-        case .collections, .watchlist:
+        case .collections:
+            return (try? await collectionItems(query: query, onPage: onPage)) ?? []
+        case .watchlist:
             return []
         case .favorites:
             let ids = await favoriteIDs()
@@ -425,7 +455,10 @@ extension EveyLibraryClient: LibraryServing {
     }
 
     func items(parentID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
-        let result = apply(query, to: await mapped(try await listMedia(libraryID: parentID)))
+        let members = knownCollection(parentID) != nil
+            ? try await collectionMembers(id: parentID)
+            : await mapped(try await listMedia(libraryID: parentID))
+        let result = apply(query, to: members)
         await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
         return result
     }
@@ -439,13 +472,18 @@ extension EveyLibraryClient: LibraryServing {
 
     func items(studioID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] { [] }
 
-    func collectionItems(query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] { [] }
+    func collectionItems(query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
+        let collections = try await allCollections()
+        await onPage?(CatalogPageUpdate(items: collections, totalCount: collections.count))
+        return collections
+    }
 
     func boxSets() async -> [MediaItem] { [] }
 
     // Detail
 
     func item(id: String) async throws -> MediaItem {
+        if let collection = knownCollection(id) { return collection }
         let raw = try await api.decode(EveyMedia.self, "/api/v1/media/\(id)")
         guard let item = EveyMapper.item(raw) else { throw ZelefinError.server("Zelefin can't show this kind of item yet.") }
         var result = item
@@ -687,11 +725,6 @@ extension EveyLibraryClient: LibraryServing {
 
     // Playlists, collections, and the rest
 
-    func playlists() async throws -> [MediaItem] { [] }
-    func playlistEntries(playlistID: String) async throws -> [PlaylistEntry] { [] }
-    func createPlaylist(name: String, itemIDs: [String]) async throws { throw unsupported("Playlists") }
-    func addToPlaylist(playlistID: String, itemIDs: [String]) async throws { throw unsupported("Playlists") }
-    func removeFromPlaylist(playlistID: String, entryIDs: [String]) async throws { throw unsupported("Playlists") }
     func addToCollection(collectionID: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
     func removeFromCollection(collectionID: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
     func createCollection(name: String, itemIDs: [String]) async throws { throw unsupported("Collections") }
@@ -709,15 +742,35 @@ extension EveyLibraryClient: LibraryServing {
     }
 
     func playOnSession(sessionID: String, itemIDs: [String], startPosition: TimeInterval?) async throws { throw unsupported("Remote play") }
-    func syncPlayReady(isPlaying: Bool, playlistItemID: String?, position: TimeInterval) async throws { throw unsupported("SyncPlay") }
-    func syncPlaySetQueue(itemIDs: [String], startPosition: TimeInterval) async throws { throw unsupported("SyncPlay") }
-    func syncPlayCreateGroup(name: String) async throws -> SyncPlayGroupInfo { throw unsupported("SyncPlay") }
-    func syncPlayJoinGroup(id: String) async throws { throw unsupported("SyncPlay") }
-    func syncPlayLeaveGroup() async throws {}
-    func syncPlayPause() async throws { throw unsupported("SyncPlay") }
-    func syncPlayUnpause() async throws { throw unsupported("SyncPlay") }
-    func syncPlaySeek(to seconds: TimeInterval) async throws { throw unsupported("SyncPlay") }
-    func syncPlayStop() async throws { throw unsupported("SyncPlay") }
+    // Watch together. Evey has rooms in place of groups: one title each, joined by code, never listed.
+
+    func syncPlayReady(isPlaying: Bool, playlistItemID: String?, position: TimeInterval) async throws {
+        await watchRoom.playerIsReady()
+    }
+
+    func syncPlaySetQueue(itemIDs: [String], startPosition: TimeInterval) async throws {
+        guard let mediaID = itemIDs.first else { return }
+        let room = try await watchRoom.create(mediaID: mediaID)
+        await MainActor.run {
+            NotificationCenter.default.post(
+                name: .zelefinSyncPlayJoined,
+                object: room.id,
+                userInfo: ["name": EveyWatchRoom.name(code: room.code)]
+            )
+        }
+    }
+
+    /// The room itself is made once there is a title to put in it.
+    func syncPlayCreateGroup(name: String) async throws -> SyncPlayGroupInfo {
+        SyncPlayGroupInfo(id: "evey-pending", name: name, participants: [], stateLabel: "")
+    }
+
+    func syncPlayJoinGroup(id: String) async throws { _ = try await watchRoom.join(code: id) }
+    func syncPlayLeaveGroup() async throws { await watchRoom.leave() }
+    func syncPlayPause() async throws { await watchRoom.send("pause", position: await RemoteControlHub.shared.playerTime) }
+    func syncPlayUnpause() async throws { await watchRoom.send("play", position: await RemoteControlHub.shared.playerTime) }
+    func syncPlaySeek(to seconds: TimeInterval) async throws { await watchRoom.send("seek", position: seconds) }
+    func syncPlayStop() async throws {}
     func syncPlayGroups() async throws -> [SyncPlayGroupInfo] { [] }
 }
 

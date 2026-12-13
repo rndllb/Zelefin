@@ -55,9 +55,10 @@ enum EveyMapper {
     static func item(
         _ raw: EveyMedia,
         seriesID: String? = nil,
-        queueKind: PlaybackQueueKind = .resume
+        queueKind: PlaybackQueueKind = .resume,
+        as override: MediaKind? = nil
     ) -> MediaItem? {
-        guard let kind = kind(raw.type) else { return nil }
+        guard let kind = override ?? kind(raw.type) else { return nil }
         let streams = raw.streams ?? []
         let position = seconds(raw.userData?.positionMs) ?? 0
         let runtime = seconds(raw.durationMs) ?? seconds(raw.userData?.durationMs)

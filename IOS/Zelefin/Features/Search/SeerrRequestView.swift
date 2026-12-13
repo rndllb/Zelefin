@@ -48,12 +48,17 @@ struct SeerrRequestView: View {
     /// Requested already, with nothing left to ask for: a movie on its way, or a show whose every season is.
     private var isAlreadyRequested: Bool {
         guard current.availability != .available else { return false }
-        switch title.kind {
+        switch asksSeasons ? SeerrTitle.Kind.tv : .movie {
         case .movie:
             return current.availability.isRequested && !is4k
         case .tv:
             return !regularSeasons.isEmpty && requestableSeasonNumbers.isEmpty
         }
+    }
+
+    /// Seerr and Ombi ask for a show season by season; Evey takes the whole show.
+    private var asksSeasons: Bool {
+        title.kind == .tv && client?.requestsWholeShows != true
     }
 
     private var regularSeasons: [SeerrSeason] {
@@ -82,10 +87,10 @@ struct SeerrRequestView: View {
         if choosesServer, !usesServiceDefaults, !requestsWithoutDownloader {
             guard serverID != nil, profileID != nil, !rootFolder.isEmpty else { return false }
         }
-        if title.kind == .movie, current.availability == .available || current.availability.isRequested, !is4k {
+        if !asksSeasons, current.availability == .available || current.availability.isRequested, !is4k {
             return false
         }
-        if title.kind == .tv {
+        if asksSeasons {
             return !selectedSeasonNumbers.subtracting(occupiedSeasonNumbers).isEmpty
         }
         return true
@@ -106,10 +111,10 @@ struct SeerrRequestView: View {
                 } else if isAwaitingApproval {
                     if isEditingRequest {
                         destinationSection
-                        if title.kind == .tv {
+                        if asksSeasons {
                             seasonSection
                         }
-                    } else if choosesServer || title.kind == .tv {
+                    } else if choosesServer || asksSeasons {
                         requestSummary
                     }
                     reviewActions
@@ -119,7 +124,7 @@ struct SeerrRequestView: View {
                     if choosesServer {
                         destinationSection
                     }
-                    if title.kind == .tv {
+                    if asksSeasons {
                         seasonSection
                     }
                     requestButton
@@ -233,7 +238,7 @@ struct SeerrRequestView: View {
                 summaryRow("Quality", value: selectedProfileName)
                 summaryRow("Drive", value: rootFolder.isEmpty ? "Default" : rootFolder)
             }
-            if title.kind == .tv {
+            if asksSeasons {
                 summaryRow(AppLanguage.string("ui.seasons", default: "Seasons"), value: seasonSummary)
             }
         }
@@ -509,7 +514,7 @@ struct SeerrRequestView: View {
             if let refreshed = await refreshed {
                 current = refreshed
             }
-            if title.kind == .tv {
+            if asksSeasons {
                 let show = try await client.tvDetails(id: title.tmdbID)
                 seasons = show.seasons
                 mediaSeasons = show.mediaInfo?.seasons ?? []
@@ -611,7 +616,7 @@ struct SeerrRequestView: View {
         let draft = SeerrRequestDraft(
             kind: title.kind,
             tmdbID: title.tmdbID,
-            seasons: title.kind == .tv ? .numbers(selectedSeasonNumbers.subtracting(occupiedSeasonNumbers).sorted()) : nil,
+            seasons: asksSeasons ? .numbers(selectedSeasonNumbers.subtracting(occupiedSeasonNumbers).sorted()) : nil,
             is4k: is4k,
             serverID: serverID,
             profileID: profileID,
@@ -645,7 +650,7 @@ struct SeerrRequestView: View {
                 let draft = SeerrRequestDraft(
                     kind: title.kind,
                     tmdbID: title.tmdbID,
-                    seasons: title.kind == .tv ? .numbers(selectedSeasonNumbers.subtracting(occupiedSeasonNumbers).sorted()) : nil,
+                    seasons: asksSeasons ? .numbers(selectedSeasonNumbers.subtracting(occupiedSeasonNumbers).sorted()) : nil,
                     is4k: is4k,
                     serverID: serverID,
                     profileID: profileID,

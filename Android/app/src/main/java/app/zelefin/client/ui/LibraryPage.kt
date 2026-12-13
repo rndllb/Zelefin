@@ -1,5 +1,8 @@
 package app.zelefin.client.ui
 
+import androidx.compose.foundation.border
+import app.zelefin.client.evey.installedPlugins
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -245,6 +248,14 @@ private fun LibraryHome(
     onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
 ) {
     var arranging by remember { mutableStateOf(false) }
+    val model: app.zelefin.client.ZelefinModel = viewModel()
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        PickTonight(model, onClose = { picking = false }) {
+            picking = false
+            onOpen(it)
+        }
+    }
     val sheet = rememberZelefinSheet(if (arranging) Unit else null)
     val silo = state.isSiloServer
     val eligible = state.libraries.libraryTabRooms(silo)
@@ -380,7 +391,10 @@ private fun LibraryHome(
                     arrangeShown = sheet.displayed == null && state.libraryPath.isEmpty(),
                     session = state.session,
                     onArrange = { arranging = true },
-                    onRandom = onRandom,
+                    onRandom = {
+                        // With Evey's Marquee plugin the dice opens its picker; without it, it jumps to one title.
+                        if (model.eveyOrNull()?.installedPlugins()?.marqueeId != null) picking = true else onRandom()
+                    },
                     onProfile = onProfile,
                     onSessions = onSessions,
                     onSettings = onSettings,
@@ -582,7 +596,7 @@ private fun RoomBand(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val showsArtwork = showsPicture && room.kind != LibraryKind.LiveTV
+    val showsArtwork = room.kind != LibraryKind.LiveTV
     val label = caption ?: room.kind.takeIf { it != LibraryKind.Other }?.browseLabel?.takeIf { !it.equals(room.name, ignoreCase = true) }
     Box(
         modifier
@@ -592,23 +606,32 @@ private fun RoomBand(
             .clickable(onClick = onClick),
     ) {
         val lead = covers.firstOrNull()
-        if (showsArtwork && lead != null) {
-            CachedArtwork(
-                urls = washCandidates(lead, session),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+        // The setting is about the picture behind the name; the posters stay either way, as on iOS.
+        if (!showsPicture) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, ZelefinCyan.copy(alpha = 0.28f), RoundedCornerShape(ZelefinPosterCorner)),
             )
         } else {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
-        }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.12f)),
+            if (showsArtwork && lead != null) {
+                CachedArtwork(
+                    urls = washCandidates(lead, session),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.12f)),
+                    ),
                 ),
-            ),
-        )
+            )
+        }
         Row(
             Modifier.fillMaxSize().padding(start = 20.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

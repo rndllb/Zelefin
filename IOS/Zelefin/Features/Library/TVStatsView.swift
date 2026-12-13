@@ -12,6 +12,8 @@ struct TVStatsView: View {
     @AppStorage(AccentPreferences.customHexKey) private var accentHexWatch = AccentPreferences.defaultCustomHex
     @Environment(SessionStore.self) private var session
     @State private var period: WatchPeriod = .week
+    @State private var scope: StatsScope = .mine
+    @State private var isServerAdmin = false
     private let loader = WatchStatsLoader.shared
 
     private var summary: WatchStatsSummary {
@@ -22,7 +24,11 @@ struct TVStatsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 header
-                if !loader.hasLoaded, loader.loadFailed {
+                if scope == .server {
+                    EveyServerStatsView()
+                } else if session.isEveyServer {
+                    EveyMyStatsView()
+                } else if !loader.hasLoaded, loader.loadFailed {
                     ContentUnavailableView {
                         Label(AppLanguage.string("stats.load_failed_title", default: "Couldn’t Load Stats"), systemImage: "exclamationmark.triangle")
                     } description: {
@@ -53,6 +59,7 @@ struct TVStatsView: View {
         .scrollClipDisabled()
         .zelefinPageBackground()
         .task { await loader.load(session: session) }
+        .task { isServerAdmin = await (session.library as? EveyLibraryClient)?.isServerAdmin() == true }
     }
 
     private var header: some View {
@@ -62,8 +69,16 @@ struct TVStatsView: View {
                 .foregroundStyle(.white)
             Spacer(minLength: 24)
             HStack(spacing: 14) {
-                ForEach(WatchPeriod.allCases) { option in
-                    TVChip(title: option.title, isOn: option == period) { period = option }
+                if isServerAdmin {
+                    ForEach(StatsScope.allCases) { option in
+                        TVChip(title: option.title, isOn: option == scope) { scope = option }
+                    }
+                    .padding(.trailing, scope == .mine ? 8 : 0)
+                }
+                if scope == .mine, !session.isEveyServer {
+                    ForEach(WatchPeriod.allCases) { option in
+                        TVChip(title: option.title, isOn: option == period) { period = option }
+                    }
                 }
             }
             .focusSection()

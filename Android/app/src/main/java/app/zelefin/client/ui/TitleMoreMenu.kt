@@ -1,5 +1,6 @@
 package app.zelefin.client.ui
 
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -120,6 +121,7 @@ internal fun TitleMoreOverlay(
     skipCinemaIntros: Boolean = false,
     onToggleSkipCinema: () -> Unit = {},
     onCollections: (() -> Unit)? = null,
+    playlists: Boolean = false,
     note: MenuNotice? = null,
     onDismissNote: () -> Unit = {},
     onAddSubtitles: ((MediaItem) -> Unit)? = null,
@@ -282,6 +284,7 @@ internal fun TitleMoreOverlay(
                 onLaunchOptions = onLaunchOptions,
                 loadStreamTracks = loadStreamTracks,
                 onCollections = onCollections,
+                playlists = playlists,
                 onAddSubtitles = onAddSubtitles?.let { add ->
                     {
                         onDismiss()
@@ -371,6 +374,7 @@ private fun TitleMorePanel(
     onToggleDislike: (() -> Unit)? = null,
     onToggleSkipCinema: () -> Unit,
     onCollections: (() -> Unit)?,
+    playlists: Boolean = false,
     onAddSubtitles: (() -> Unit)?,
     onHideFromHome: (() -> Unit)?,
     isAdmin: Boolean = false,
@@ -489,13 +493,14 @@ private fun TitleMorePanel(
                             }
                         }
                         if (onCollections != null) {
-                            MoreRow("Add to Collection…", Icons.Outlined.Folder, onClick = onCollections)
+                            MoreRow(if (playlists) "Add to Playlist…" else "Add to Collection…", Icons.Outlined.Folder, onClick = onCollections)
                         }
                         if (showRemote && onPlayElsewhere != null) {
                             MoreRow("Play on Another Device…", Icons.Outlined.ConnectedTv, onClick = onPlayElsewhere)
                         }
                         if (showSync) {
-                            MoreRow("Play in SyncPlay…", Icons.Outlined.Groups, onClick = { onSyncPlay?.invoke() })
+                            val evey = viewModel<app.zelefin.client.ZelefinModel>().state.value.isEveyServer
+                            MoreRow(if (evey) "Watch Together…" else "Play in SyncPlay…", Icons.Outlined.Groups, onClick = { onSyncPlay?.invoke() })
                         }
                         if (showAdmin) {
                             MenuHairline()

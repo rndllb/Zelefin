@@ -57,6 +57,8 @@ internal fun SyncPlaySheet(
     onLoad: suspend () -> List<SyncPlayGroup>,
     onStart: suspend (item: MediaItem, joinGroupId: String?, newGroupName: String?) -> Unit,
     onClose: () -> Unit,
+    /** Evey rooms are started for this title or joined by their code; there is no list of them. */
+    byCode: Boolean = false,
 ) {
     var groups by remember(item.id) { mutableStateOf(emptyList<SyncPlayGroup>()) }
     var loading by remember(item.id) { mutableStateOf(true) }
@@ -67,6 +69,7 @@ internal fun SyncPlaySheet(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(item.id, reload) {
+        if (byCode) return@LaunchedEffect
         loading = true
         try {
             groups = onLoad()
@@ -87,10 +90,46 @@ internal fun SyncPlaySheet(
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Throwable) {
-                error = failure.message ?: "SyncPlay didn’t start. Try again in a moment."
+                error = failure.message ?: "${if (byCode) "Watch Together" else "SyncPlay"} didn’t start. Try again in a moment."
             }
             working = null
         }
+    }
+
+    if (byCode) {
+        var code by remember(item.id) { mutableStateOf("") }
+        Column(Modifier.fillMaxSize()) {
+            SheetBar(title = "Watch Together", onTrailing = onClose)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RoomRow(if (working == "new") "Starting…" else "Start a Room", working == null) { start(null) }
+                RoomCaption("Others join with the room's code. It starts playing here.")
+                SyncLabel("Join a Room")
+                Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    BasicTextField(
+                        value = code,
+                        onValueChange = { code = it.uppercase() },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontFamily = ZelefinFont, fontSize = 16.sp),
+                        cursorBrush = SolidColor(ZelefinCyan),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { if (code.isNotBlank()) start(code) }),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        decorationBox = { inner ->
+                            Box {
+                                if (code.isEmpty()) Text("Room code", color = Color.White.copy(alpha = 0.4f), fontFamily = ZelefinFont, fontSize = 16.sp)
+                                inner()
+                            }
+                        },
+                    )
+                }
+                RoomRow("Join", code.isNotBlank() && working == null) { start(code) }
+                error?.let { RoomCaption(it) }
+            }
+        }
+        return
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -201,4 +240,19 @@ internal fun SyncPlaySheet(
 @Composable
 private fun SyncLabel(text: String) {
     Text(text, color = SyncCaption, fontFamily = ZelefinFont, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 10.dp))
+}
+
+@Composable
+private fun RoomRow(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill).clickable(enabled = enabled, onClick = onClick).padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) ZelefinCyan else ZelefinMuted, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun RoomCaption(text: String) {
+    Text(text, color = SyncCaption, fontFamily = ZelefinFont, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
 }

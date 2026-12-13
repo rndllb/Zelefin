@@ -398,7 +398,7 @@ struct ItemDetailView: View {
                         onPlay: { playYouTube(item) },
                         onChange: { self.item = $0 },
                         onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
-                        onSyncPlay: session.lacksJellyfinOnlyFeatures || !item.kind.usesVideoPlayer
+                        onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
                             ? nil
                             : { showsSyncPlay = true },
                         onRefreshMetadata: session.isAdministrator
@@ -409,9 +409,9 @@ struct ItemDetailView: View {
                     TitleUserActions(
                         item: item,
                         onChange: { self.item = $0 },
-                        onCollections: session.isSiloServer || item.kind == .collection ? nil : { showsCollectionEditor = true },
+                        onCollections: session.isSiloServer || session.isEveyServer || item.kind == .collection ? nil : { showsCollectionEditor = true },
                         onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
-                        onSyncPlay: session.lacksJellyfinOnlyFeatures || !item.kind.usesVideoPlayer
+                        onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
                             ? nil
                             : { showsSyncPlay = true },
                         onRefreshMetadata: session.isAdministrator

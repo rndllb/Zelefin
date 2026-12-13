@@ -1,5 +1,8 @@
 package app.zelefin.client
 
+import app.zelefin.client.evey.sendSessionMessage
+import app.zelefin.client.evey.sendSessionControl
+import app.zelefin.client.evey.playbackSessions
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
@@ -32,6 +35,13 @@ import app.zelefin.client.emby.adminUsers
 import app.zelefin.client.emby.addToCollection
 import app.zelefin.client.emby.applyIdentify
 import app.zelefin.client.emby.collectionEditor
+import app.zelefin.client.evey.createPlaylist
+import app.zelefin.client.evey.kidsProfiles
+import app.zelefin.client.evey.saveSchedule
+import app.zelefin.client.evey.scheduleState
+import app.zelefin.client.evey.unlockSchedule
+import app.zelefin.client.evey.playlistEditor
+import app.zelefin.client.evey.setPlaylistMember
 import app.zelefin.client.emby.createCollection
 import app.zelefin.client.emby.currentAccount
 import app.zelefin.client.emby.signedInUser
@@ -342,6 +352,15 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     private var jellyfin: JellyfinLibrary? = null
     private var emby: EmbyLibrary? = null
     private var evey: EveyLibrary? = null
+        set(value) {
+            val old = field
+            field = value
+            if (old != null && old !== value && _state.value.syncPlayGroupId != null) {
+                old.watchRoom.leave()
+                _state.update { it.copy(syncPlayGroupId = null, syncPlayGroupName = null) }
+            }
+            app.zelefin.client.plugins.PluginSettings.eveyRequests = value?.let { app.zelefin.client.evey.EveyRequestCatalog(it.api) }
+        }
     /** An Evey sign-in waiting on the "Who's watching?" pick. */
     private var eveyPending: PendingEveySignIn? = null
     private var movieCatalogJob: Job? = null
@@ -1190,23 +1209,83 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Everyone connected to this server, for Settings → Sessions. */
-    suspend fun remoteSessions(): List<RemoteSession> = pick({ it.playbackSessions() }, { it.playbackSessions() })
+    suspend fun remoteSessions(): List<RemoteSession> =
+        if (_state.value.isEveyServer) eveyLibrary().playbackSessions() else pick({ it.playbackSessions() }, { it.playbackSessions() })
 
     fun thisDeviceId(): String? = if (_state.value.isEmbyServer) emby?.api?.deviceId else runCatching { jellyfin?.reportedDeviceId }.getOrNull()
 
     suspend fun sendSessionControl(session: RemoteSession, control: SessionControl) {
+        if (_state.value.isEveyServer) return eveyLibrary().sendSessionControl(session, control)
         val userId = _state.value.session?.userId
         pick({ it.sendSessionControl(session, control) }, { it.sendSessionControl(session, control, userId) })
     }
 
     suspend fun sendSessionMessage(sessionId: String, text: String) {
+        if (_state.value.isEveyServer) return eveyLibrary().sendSessionMessage(sessionId, text)
         pick({ it.sendSessionMessage(sessionId, text) }, { it.sendSessionMessage(sessionId, text) })
     }
 
-    suspend fun syncPlayGroups(): List<SyncPlayGroup> = jellyfinClient().syncPlayGroups()
+    /** Evey has no list of rooms; they are joined by code. */
+    suspend fun syncPlayGroups(): List<SyncPlayGroup> =
+        if (_state.value.isEveyServer) emptyList() else jellyfinClient().syncPlayGroups()
+
+    private var playerSeconds = 0.0
+
+    private fun enterWatchRoom(room: app.zelefin.client.evey.EveyWatchRoom, joined: app.zelefin.client.evey.EveyWatchRoom.Room) {
+        room.listener = app.zelefin.client.evey.EveyWatchRoom.Listener { type, seconds, playing ->
+            viewModelScope.launch { applyRoomMessage(type, seconds, playing) }
+        }
+        _state.update { it.copy(syncPlayGroupId = joined.id, syncPlayGroupName = "Room ${joined.code}") }
+    }
+
+    private fun applyRoomMessage(type: String, seconds: Double, playing: Boolean?) {
+        // Small differences are left alone, so an echo of our own command doesn't stutter playback.
+        val apart = kotlin.math.abs(playerSeconds - seconds) > 1.5
+        val directives = when (type) {
+            "play" -> listOfNotNull(PlayerDirective.Seek(seconds).takeIf { apart }, PlayerDirective.Play)
+            "pause" -> listOfNotNull(PlayerDirective.Pause, PlayerDirective.Seek(seconds).takeIf { apart })
+            "seek" -> listOfNotNull(PlayerDirective.Seek(seconds).takeIf { apart })
+            "state", "resync" -> listOfNotNull(
+                PlayerDirective.Seek(seconds).takeIf { apart },
+                if (playing == true || type == "resync") PlayerDirective.Play else PlayerDirective.Pause,
+            )
+            else -> emptyList()
+        }
+        directives.forEach { _playerDirectives.tryEmit(it) }
+    }
+
+    private fun eveyLibrary(): EveyLibrary = evey ?: throw ZelefinException.missingUser()
+
+    /** The plugin screens call Evey directly. */
+    fun eveyOrNull(): EveyLibrary? = evey
+
+    suspend fun kidsProfiles() = eveyLibrary().kidsProfiles()
+    suspend fun scheduleState(profileId: String) = eveyLibrary().scheduleState(profileId)
+    suspend fun saveSchedule(profileId: String, schedule: app.zelefin.client.evey.EveySchedule) = eveyLibrary().saveSchedule(profileId, schedule)
+    suspend fun unlockSchedule(profileId: String, pin: String) = eveyLibrary().unlockSchedule(profileId, pin)
+
+    /** Joins an Evey room by its code and opens the title it is watching. */
+    suspend fun joinWatchRoom(code: String) {
+        val library = evey ?: throw ZelefinException.missingUser()
+        val joined = library.watchRoom.join(code)
+        enterWatchRoom(library.watchRoom, joined)
+        val item = library.mediaItem(joined.mediaId) ?: throw ZelefinException.server("This profile can't open what that room is watching.")
+        play(item, fromSyncPlay = true)
+    }
 
     /** Creates or joins a group only when needed, then queues the title. Playback opens from the socket queue. */
     suspend fun playInSyncPlay(item: MediaItem, joinGroupId: String?, newGroupName: String?) {
+        if (_state.value.isEveyServer) {
+            if (joinGroupId != null) {
+                joinWatchRoom(joinGroupId)
+                return
+            }
+            val library = evey ?: throw ZelefinException.missingUser()
+            val queued = playbackTarget(item)
+            enterWatchRoom(library.watchRoom, library.watchRoom.create(queued.id))
+            play(queued, fromSyncPlay = true)
+            return
+        }
         val client = jellyfinClient()
         if (joinGroupId != null) {
             client.syncPlayJoinGroup(joinGroupId)
@@ -1233,7 +1312,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun leaveSyncPlayGroup() {
-        jellyfinClient().syncPlayLeaveGroup()
+        if (_state.value.isEveyServer) evey?.watchRoom?.leave() else jellyfinClient().syncPlayLeaveGroup()
         _state.update { it.copy(syncPlayGroupId = null, syncPlayGroupName = null, syncPlayPlaylistItemId = null) }
     }
 
@@ -1308,19 +1387,42 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closePlayer() {
-        if (_state.value.syncPlayGroupId != null) {
+        if (_state.value.syncPlayGroupId != null && !_state.value.isEveyServer) {
             viewModelScope.launch { runCatching { jellyfinClient().syncPlayStop() } }
         }
         if (_state.value.screen is Screen.Player) back()
     }
 
     fun syncPlayPlayerReady() {
+        if (_state.value.isEveyServer) {
+            if (_state.value.syncPlayGroupId != null) evey?.watchRoom?.playerIsReady()
+            return
+        }
         val screen = _state.value.screen as? Screen.Player ?: return
         notifySyncPlayReady(screen.plan.startTimeSeconds)
     }
 
+    fun syncEveryone() {
+        val room = evey?.watchRoom ?: return
+        _playerDirectives.tryEmit(PlayerDirective.Play)
+        room.syncEveryone(playerSeconds)
+    }
+
+    fun catchUpWithRoom() {
+        evey?.watchRoom?.catchUp()
+    }
+
     fun forwardSyncPlay(directive: PlayerDirective) {
         if (_state.value.syncPlayGroupId == null) return
+        if (_state.value.isEveyServer) {
+            val room = evey?.watchRoom ?: return
+            when (directive) {
+                PlayerDirective.Pause -> room.send("pause", playerSeconds)
+                PlayerDirective.Play -> room.send("play", playerSeconds)
+                is PlayerDirective.Seek -> room.send("seek", directive.seconds)
+            }
+            return
+        }
         viewModelScope.launch {
             runCatching {
                 val client = jellyfinClient()
@@ -1587,6 +1689,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun loadCollections(itemId: String): CollectionEditor {
+        if (_state.value.isEveyServer) return (evey ?: throw ZelefinException.missingUser()).playlistEditor(itemId)
         val session = _state.value.session ?: throw ZelefinException.missingUser()
         if (session.isSiloServer) throw ZelefinException.server("Collections are edited in Silo.")
         return pick({ it.collectionEditor(itemId) }, { it.collectionEditor(UUID.fromString(session.userId), itemId) })
@@ -1603,6 +1706,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun setCollectionMember(collectionId: String, itemId: String, member: Boolean) {
+        if (_state.value.isEveyServer) {
+            evey?.setPlaylistMember(collectionId, itemId, member)
+            return
+        }
         pick(
             { if (member) it.addToCollection(collectionId, itemId) else it.removeFromCollection(collectionId, itemId) },
             { if (member) it.addToCollection(collectionId, itemId) else it.removeFromCollection(collectionId, itemId) },
@@ -1610,6 +1717,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun createCollection(name: String, itemId: String) {
+        if (_state.value.isEveyServer) {
+            evey?.createPlaylist(name, itemId)
+            return
+        }
         pick({ it.createCollection(name, itemId) }, { it.createCollection(name, itemId) })
     }
 
@@ -1619,7 +1730,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         launch("Starting playback…", explain = { missingTitle(it, item) }) {
             val target = resolvePlaybackTarget(item)
             rememberNowPlaying(target)
-            if (!fromSyncPlay && _state.value.syncPlayGroupId != null && !_state.value.isSiloServer) {
+            if (!fromSyncPlay && _state.value.syncPlayGroupId != null && !_state.value.isSiloServer && !_state.value.isEveyServer) {
                 runCatching { jellyfinClient().syncPlaySetQueue(target) }
                     .onFailure { error -> _state.update { it.copy(message = error.message) } }
             }
@@ -1962,6 +2073,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     fun playbackProgress(positionSeconds: Double, paused: Boolean) {
         playerPaused = paused
+        playerSeconds = positionSeconds
         val plan = activePlan ?: return
         if (!paused && kotlin.math.abs(positionSeconds - lastReported) < 10) return
         lastReported = positionSeconds
@@ -1979,6 +2091,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
         val plan = activePlan ?: return
         activePlan = null
+        eveyHeartbeat?.cancel()
         viewModelScope.launch {
             runCatching {
                 pick({ it.reportStop(plan, positionSeconds) }, { it.reportStop(plan, positionSeconds) }, { it.reportStop(plan, positionSeconds) })
@@ -2582,7 +2695,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun notifySyncPlayReady(positionSeconds: Double, isPlaying: Boolean = true) {
-        if (_state.value.syncPlayGroupId == null) return
+        if (_state.value.syncPlayGroupId == null || _state.value.isEveyServer) return
         viewModelScope.launch {
             var playlistId = _state.value.syncPlayPlaylistItemId
             if (playlistId == null) {
@@ -3222,7 +3335,51 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     private suspend fun loadDetail(id: String): TitleDetail =
         pick({ it.detail(id) }, { it.detail(UUID.fromString(_state.value.session?.userId), id) }, { it.detail(id) })
 
+    private var eveyHeartbeat: Job? = null
+    private var eveyPosition = 0.0
+    private var eveyPaused = false
+
+    /**
+     * Evey answers a progress report with any command waiting for this player, so it reports on a
+     * timer, which keeps going while paused, and straight away when pause changes.
+     */
+    private suspend fun reportToEvey(library: EveyLibrary, plan: PlaybackPlan, position: Double, paused: Boolean, start: Boolean) {
+        val changed = start || paused != eveyPaused
+        eveyPosition = position
+        eveyPaused = paused
+        if (start) {
+            eveyHeartbeat?.cancel()
+            eveyHeartbeat = viewModelScope.launch {
+                while (true) {
+                    kotlinx.coroutines.delay(5_000)
+                    library.heartbeat(plan, eveyPosition, eveyPaused)?.let(::obeyEvey)
+                }
+            }
+        }
+        if (changed) library.heartbeat(plan, position, paused)?.let(::obeyEvey)
+    }
+
+    /** The command names Evey's own web player understands. */
+    private fun obeyEvey(command: String) {
+        when (command) {
+            "pause" -> _playerDirectives.tryEmit(PlayerDirective.Pause)
+            "play" -> _playerDirectives.tryEmit(PlayerDirective.Play)
+            "stop" -> applyRemoteStop()
+            else -> if (command.startsWith("message:")) {
+                SessionMessageCenter.present(
+                    getApplication(),
+                    SessionDisplayMessage(System.nanoTime().toString(), "Message", command.removePrefix("message:"), 8000),
+                )
+            }
+        }
+    }
+
     private suspend fun report(plan: PlaybackPlan, position: Double, paused: Boolean, start: Boolean) {
+        val eveyPlayer = evey
+        if (_state.value.isEveyServer && eveyPlayer != null) {
+            reportToEvey(eveyPlayer, plan, position, paused, start)
+            return
+        }
         pick(
             { if (start) it.reportStart(plan, position) else it.reportProgress(plan, position, paused) },
             { if (start) it.reportStart(plan, position) else it.reportProgress(plan, position, paused) },

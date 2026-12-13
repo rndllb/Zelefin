@@ -1,5 +1,111 @@
 import SwiftUI
 
+/// Signs in to Seerr or Ombi on the Discover page itself, shown there while signed out.
+struct RequestSignInCard: View {
+    var onSignedIn: () -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var service = PluginSettings.requestService
+    @State private var server = PluginSettings.seerrURLString
+    @State private var username = ""
+    @State private var password = ""
+    @State private var errorMessage: String?
+    @State private var isSigningIn = false
+
+    private var canSignIn: Bool {
+        !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !password.isEmpty
+    }
+
+    #if os(tvOS)
+    private let prominentButton = false
+    #else
+    private let prominentButton = true
+    #endif
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(AppLanguage.string("search.sign_in_request", default: "Sign In to Seerr or Ombi"))
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 14) {
+                Picker(AppLanguage.string("connect.service", default: "Service"), selection: $service) {
+                    ForEach(RequestService.selectable) { service in
+                        Text(service.name).tag(service)
+                    }
+                }
+                .pickerStyle(.segmented)
+                SettingsLabeledField(label: AppLanguage.string("settings.server", default: "Server"), systemImage: "link") {
+                    TextField(service == .ombi ? "https://ombi.example.com" : "https://seerr.example.com", text: $server)
+                        .textContentType(.URL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                SettingsLabeledField(label: "Username", systemImage: "person.fill") {
+                    TextField(AppLanguage.string("connect.username_or_email", default: "Username or email"), text: $username)
+                        .textContentType(.username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                SettingsLabeledField(label: AppLanguage.string("connect.password", default: "Password"), systemImage: "lock.fill") {
+                    SecureField(AppLanguage.string("connect.password", default: "Password"), text: $password)
+                        .textContentType(.password)
+                        .onSubmit { if canSignIn { Task { await signIn() } } }
+                }
+                SettingsPrimaryButton(
+                    title: AppLanguage.string("connect.sign_in", default: "Sign In"),
+                    isBusy: isSigningIn,
+                    enabled: canSignIn,
+                    prominent: prominentButton
+                ) {
+                    Task { await signIn() }
+                }
+                if let errorMessage {
+                    SettingsStatusText(text: errorMessage, isError: true)
+                }
+            }
+            .settingsLoginCard()
+        }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .task {
+            if username.isEmpty {
+                username = session.session?.userName ?? ""
+            }
+            // The Zelefin plugin holds the server's Seerr address.
+            if server.isEmpty, service == .seerr, let url = await session.companionSeerrURL(), server.isEmpty {
+                server = url
+            }
+        }
+    }
+
+    private func signIn() async {
+        PluginSettings.seerrURLString = server
+        PluginSettings.requestService = service
+        guard PluginSettings.seerrURL != nil else {
+            errorMessage = "Enter a valid \(service.name) URL."
+            return
+        }
+        isSigningIn = true
+        errorMessage = nil
+        defer { isSigningIn = false }
+        do {
+            _ = try await PluginSettings.signIn(
+                username: username,
+                password: password,
+                ownerAccountID: session.session?.accountID
+            )
+            password = ""
+            onSignedIn()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
 struct SeerrDiscoverHomeView: View {
     @Binding var home: SeerrDiscoverHome
     var isLoading: Bool

@@ -9,6 +9,9 @@ struct LibraryStatsSection: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.zelefinSurfaces) private var surfaces
     private let loader = WatchStatsLoader.shared
+    /// Evey keeps its own figures, shown in place of ones worked out from watch history.
+    @State private var eveyStats: EveyMyStats?
+    @State private var eveyFailed = false
 
     /// This week, or the last month when the week is still empty, so the section is rarely blank.
     private var summary: WatchStatsSummary {
@@ -20,7 +23,9 @@ struct LibraryStatsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: sectionSpacing) {
             header
-            if loader.loadFailed, !loader.hasLoaded {
+            if session.isEveyServer {
+                eveyContent
+            } else if loader.loadFailed, !loader.hasLoaded {
                 placeholder
             } else if !loader.hasLoaded {
                 // Same layout as the real section, with the numbers ticking until the history arrives.
@@ -43,7 +48,77 @@ struct LibraryStatsSection: View {
                 placeholder
             }
         }
-        .task { await loader.load(session: session) }
+        .task {
+            if session.isEveyServer {
+                await loadEvey()
+            } else {
+                await loader.load(session: session)
+            }
+        }
+    }
+
+    private func loadEvey() async {
+        guard let library = session.library as? EveyLibraryClient else { return }
+        eveyFailed = false
+        do {
+            eveyStats = try await library.myStats()
+        } catch is CancellationError {
+            return
+        } catch {
+            eveyFailed = eveyStats == nil
+        }
+    }
+
+    @ViewBuilder
+    private var eveyContent: some View {
+        if let stats = eveyStats, !stats.isEmpty {
+            #if os(tvOS)
+            NavigationLink {
+                StatsView()
+            } label: {
+                eveyPreview(stats)
+            }
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+            #else
+            eveyPreview(stats)
+            #endif
+        } else if eveyFailed {
+            Button {
+                Task { await loadEvey() }
+            } label: {
+                eveyNote(AppLanguage.string("stats.load_failed", default: "Couldn’t load your stats. Tap to try again."))
+            }
+            .buttonStyle(.plain)
+        } else {
+            eveyNote(eveyStats == nil ? "Loading…" : AppLanguage.string("stats.empty_body", default: "Watch something and your stats will show up here."))
+                #if os(tvOS)
+                .focusable()
+                #endif
+        }
+    }
+
+    private func eveyNote(_ text: String) -> some View {
+        Text(text)
+            .font(smallFont)
+            .foregroundStyle(.white.opacity(0.6))
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .padding(tilePadding)
+            .background(surfaces.raised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    private func eveyPreview(_ stats: EveyMyStats) -> some View {
+        #if os(tvOS)
+        let columns = 4
+        #else
+        let columns = 2
+        #endif
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: columns), spacing: 14) {
+            favouriteTile("Watch time", EveyMyStats.watched(stats.watchTime), "clock.fill")
+            favouriteTile("Plays", stats.plays.formatted(), "play.fill")
+            favouriteTile("Titles watched", stats.titles.formatted(), "film.fill")
+            favouriteTile(AppLanguage.string("stats.top_genre", default: "Top genre"), stats.favouriteGenre, "theatermasks.fill")
+        }
     }
 
     private var header: some View {

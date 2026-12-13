@@ -18,6 +18,8 @@ struct PluginSettingsView: View {
     @State private var savedTMDBKey = PluginSettings.tmdbAPIKey ?? ""
     @State private var tmdbStatus: String?
     @State private var isCheckingTMDBKey = false
+    /// Nil until Evey has answered, so nothing reads as missing while it is still being asked.
+    @State private var eveyPlugins: EveyPlugins?
 
     private var isSeerrSignedIn: Bool { seerrDisplayName != nil }
 
@@ -29,6 +31,7 @@ struct PluginSettingsView: View {
         Form {
             if session.isEveyServer {
                 eveySkipSection
+                eveyPluginSections
             } else if session.isSiloServer {
                 siloSkipSection
             } else if session.isEmbyServer {
@@ -48,6 +51,9 @@ struct PluginSettingsView: View {
                 seerrUsername = session.session?.userName ?? ""
             }
             await session.detectIntroSkipper()
+            if let library = session.library as? EveyLibraryClient {
+                eveyPlugins = await library.installedPlugins()
+            }
             await refreshSeerrSession()
         }
     }
@@ -84,6 +90,41 @@ struct PluginSettingsView: View {
             } else {
                 Text(AppLanguage.string("Notifications need this plugin. Open Settings → Notifications to install it on this server, or add the Zelefin catalog in Jellyfin. Restart Jellyfin after install.", default: "Notifications need this plugin. Open Settings → Notifications to install it on this server, or add the Zelefin catalog in Jellyfin. Restart Jellyfin after install."))
             }
+        }
+        .zelefinRowBackground()
+    }
+
+    /// The Evey plugins Zelefin has screens for, installed or not.
+    @ViewBuilder
+    private var eveyPluginSections: some View {
+        eveyPluginSection(
+            "Weather",
+            id: eveyPlugins?.weatherID,
+            footer: "When this plugin is installed, the local weather shows on Home. Tap it to choose your city and units."
+        )
+        eveyPluginSection(
+            "Marquee",
+            id: eveyPlugins?.marqueeID,
+            footer: "When this plugin is installed, the dice on Library opens Pick Tonight, a poster wall with a roulette. Without it the dice picks one random title."
+        )
+        eveyPluginSection(
+            "Librarian",
+            id: eveyPlugins?.librarianID,
+            footer: "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash."
+        )
+    }
+
+    private func eveyPluginSection(_ name: String, id: String?, footer: String) -> some View {
+        Section {
+            if eveyPlugins == nil {
+                LabeledContent(name) { ProgressView() }
+            } else {
+                pluginStatusRow(name, installed: id != nil)
+            }
+        } header: {
+            Text("\(name) plugin")
+        } footer: {
+            Text(footer)
         }
         .zelefinRowBackground()
     }
@@ -171,6 +212,22 @@ struct PluginSettingsView: View {
 
     @ViewBuilder
     private var seerrSignInSection: some View {
+        // Evey takes requests itself, so there is nothing to sign in to.
+        if session.isEveyServer {
+            Section {
+                LabeledContent("Service", value: "Evey")
+            } header: {
+                Text(AppLanguage.string("ui.requests", default: "Requests"))
+            } footer: {
+                Text("Evey takes requests itself. Search, open Discover, then tap Request. Seerr and Ombi aren't used with this account.")
+            }
+            .zelefinRowBackground()
+        } else {
+            otherRequestSection
+        }
+    }
+
+    private var otherRequestSection: some View {
         Section {
             if isSeerrSignedIn {
                 LabeledContent("Service", value: requestService.name)
@@ -179,7 +236,7 @@ struct PluginSettingsView: View {
                 Button(AppLanguage.string("common.sign_out", default: "Sign Out"), role: .destructive, action: signOutSeerr)
             } else {
                 Picker(AppLanguage.string("connect.service", default: "Service"), selection: $requestServiceRaw) {
-                    ForEach(RequestService.allCases) { service in
+                    ForEach(RequestService.selectable) { service in
                         Text(service.name).tag(service.rawValue)
                     }
                 }
@@ -292,6 +349,8 @@ struct PluginSettingsView: View {
         switch requestService {
         case .seerr:
             "Jellyseerr or Seerr lets you request movies and shows that are not on Jellyfin yet. Use your Jellyfin username and password. Search for a title, then tap Request."
+        case .evey:
+            ""
         case .ombi:
             "Ombi lets you request movies and shows that are not on the server yet. Use your Ombi username and password, or your Jellyfin or Emby ones if Ombi imported your account. Search for a title, then tap Request."
         }
@@ -327,7 +386,7 @@ struct PluginSettingsView: View {
     }
 
     private func signOutSeerr() {
-        PluginSettings.clearSeerrSession()
+        PluginSettings.clearSeerrSession(reason: "signed out in Settings")
         seerrDisplayName = nil
         seerrPassword = ""
         seerrStatus = nil
