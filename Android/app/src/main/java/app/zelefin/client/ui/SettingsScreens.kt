@@ -2360,7 +2360,6 @@ private fun EveyServerPlugins(state: ZelefinUiState) {
     }
 
     plugin("Weather", found?.weatherId != null, "When this plugin is installed, the local weather shows on Home. Tap it to choose your city and units.")
-    plugin("Marquee", found?.marqueeId != null, "When this plugin is installed, the dice on Library opens Pick Tonight, a poster wall with a roulette. Without it the dice picks one random title.")
     plugin("Librarian", found?.librarianId != null, "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash.")
 }
 

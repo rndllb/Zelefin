@@ -103,11 +103,6 @@ struct PluginSettingsView: View {
             footer: "When this plugin is installed, the local weather shows on Home. Tap it to choose your city and units."
         )
         eveyPluginSection(
-            "Marquee",
-            id: eveyPlugins?.marqueeID,
-            footer: "When this plugin is installed, the dice on Library opens Pick Tonight, a poster wall with a roulette. Without it the dice picks one random title."
-        )
-        eveyPluginSection(
             "Librarian",
             id: eveyPlugins?.librarianID,
             footer: "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash."

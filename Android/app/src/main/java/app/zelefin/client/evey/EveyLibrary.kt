@@ -167,6 +167,45 @@ class EveyLibrary(
         runCatching { api.get("/api/v1/favorites").objects("items").mapNotNull { it.str("mediaItemId") ?: it.str("id") }.toSet() }
             .getOrDefault(emptySet())
 
+    // Evey has no watchlist of its own, so Zelefin keeps one as a manual playlist named "Watchlist".
+    private var watchlistPlaylist: String? = null
+
+    private suspend fun watchlistPlaylistId(create: Boolean): String? {
+        watchlistPlaylist?.let { return it }
+        val found = runCatching { api.get("/api/v1/playlists").objects("playlists") }.getOrDefault(emptyList())
+            .firstOrNull { it.str("name")?.equals("watchlist", ignoreCase = true) == true }?.str("id")
+        if (found != null) return found.also { watchlistPlaylist = it }
+        if (!create) return null
+        val made = runCatching {
+            api.post("/api/v1/playlists", buildJsonObject { put("name", "Watchlist"); put("type", "PLAYLIST_TYPE_MANUAL") }).str("id")
+        }.getOrNull()
+        return made?.also { watchlistPlaylist = it }
+    }
+
+    private suspend fun watchlistOrder(): List<String> {
+        val playlist = watchlistPlaylistId(create = false) ?: return emptyList()
+        return runCatching { api.get("/api/v1/playlists/$playlist/items").objects("items").mapNotNull { it.str("mediaItemId") } }
+            .getOrDefault(emptyList())
+    }
+
+    suspend fun watchlistItems(): List<MediaItem> = withContext(Dispatchers.IO) {
+        watchlistOrder().map { id -> async { mediaItem(id) } }.awaitAll()
+            .filterNotNull()
+            .filter { it.kind == MediaKind.Movie || it.kind == MediaKind.Series }
+            .map { it.copy(isWatchlisted = true) }
+    }
+
+    suspend fun setWatchlisted(itemId: String, watchlisted: Boolean) = withContext(Dispatchers.IO) {
+        val playlist = watchlistPlaylistId(create = watchlisted)
+            ?: if (watchlisted) throw ZelefinException.server("Evey wouldn't create a Watchlist playlist.") else return@withContext
+        if (watchlisted) {
+            api.post("/api/v1/playlists/$playlist/items", buildJsonObject { put("mediaItemId", itemId) })
+        } else {
+            api.expect(api.send("DELETE", "/api/v1/playlists/$playlist/items/$itemId"))
+        }
+        Unit
+    }
+
     private suspend fun seriesOfSeason(seasonId: String): String? {
         seriesBySeason[seasonId]?.let { return it }
         val parent = runCatching { api.get("/api/v1/media/$seasonId").str("parentId") }.getOrNull() ?: return null
@@ -176,9 +215,10 @@ class EveyLibrary(
 
     internal suspend fun mapAll(raw: List<JsonObject>, seriesId: String? = null, queue: PlaybackQueueKind = PlaybackQueueKind.Resume): List<MediaItem> {
         val favorites = favoriteIds()
+        val watchlist = watchlistOrder().toSet()
         return raw.mapNotNull { row ->
             val series = seriesId ?: if (row.str("type") == "MEDIA_ITEM_TYPE_EPISODE") row.str("parentId")?.let { seriesOfSeason(it) } else null
-            item(row, series, queue, favorites)
+            item(row, series, queue, favorites)?.let { if (it.id in watchlist) it.copy(isWatchlisted = true) else it }
         }
     }
 
@@ -297,7 +337,11 @@ class EveyLibrary(
             val collections = async { runCatching { allCollections().take(24) }.getOrDefault(emptyList()) }
             // Evey ranks titles for the signed-in profile; it shows as one "Recommended for You" row.
             val recommended = async { runCatching { feed("recommended", PlaybackQueueKind.Resume, limit = 20) }.getOrDefault(emptyList()) }
+            val genres = async { runCatching { genres(limit = 48).take(24).map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) } }.getOrDefault(emptyList()) }
+            val watched = async { runCatching { recentlyWatched() }.getOrDefault(emptyList()) }
             val feed = HomeFeed(
+                genres = genres.await(),
+                recentlyWatched = watched.await(),
                 recommendations = recommended.await().takeIf { it.isNotEmpty() }?.let {
                     listOf(HomeSection(id = "recommend-evey", title = "Recommended for You", style = HomeRowStyle.Portrait, items = it))
                 }.orEmpty(),
@@ -309,6 +353,14 @@ class EveyLibrary(
             )
             feed.copy(featured = JellyfinLibrary.heroItems(feed, hero, emptyList()))
         }
+    }
+
+    /** What this profile finished or played lately, newest first, one card per title. */
+    private suspend fun recentlyWatched(): List<MediaItem> = coroutineScope {
+        val ids = api.get("/api/v1/playback/history", listOf("pagination.pageSize" to "40")).objects("items")
+            .mapNotNull { it.str("mediaItemId") }.distinct()
+        val raw = ids.map { id -> async { runCatching { api.get("/api/v1/media/$id") }.getOrNull() } }.awaitAll().filterNotNull()
+        mapAll(raw).filter { it.kind == MediaKind.Movie || it.kind == MediaKind.Episode }
     }
 
     private suspend fun resume(): List<MediaItem> {
@@ -507,8 +559,10 @@ class EveyLibrary(
     }
 
     suspend fun randomTitle(): MediaItem? = withContext(Dispatchers.IO) {
-        val room = libraries().filter { it.kind == LibraryKind.Movies }.randomOrNull() ?: return@withContext null
-        mapAll(list(libraryId = room.id, type = "MEDIA_ITEM_TYPE_MOVIE").shuffled().take(1)).firstOrNull()
+        // Like the other servers: any movie or series, from any of the libraries.
+        val room = libraries().filter { it.kind == LibraryKind.Movies || it.kind == LibraryKind.Shows }.randomOrNull() ?: return@withContext null
+        val type = if (room.kind == LibraryKind.Movies) "MEDIA_ITEM_TYPE_MOVIE" else "MEDIA_ITEM_TYPE_SERIES"
+        mapAll(list(libraryId = room.id, type = type).shuffled().take(1)).firstOrNull()
     }
 
     // MARK: User data

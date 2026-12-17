@@ -45,6 +45,7 @@ import app.zelefin.core.VideoResolution
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import app.zelefin.client.downloads.ZelefinDownloads
 import app.zelefin.client.session.ArtworkKindIndex
 import app.zelefin.core.ArtworkDiskKey
 import app.zelefin.core.ArtworkUrls
@@ -106,6 +107,8 @@ fun artworkCandidates(item: MediaItem, session: SavedSession?, landscape: Boolea
     val base = session?.serverUrl
     val token = session?.accessToken
     val urls = LinkedHashSet<String>()
+    // A downloaded episode keeps its own thumbnail on every card, even without a connection.
+    if (item.kind == MediaKind.Episode) ZelefinDownloads.localArtwork(item)?.let { urls += it }
     if (landscape) {
         if (base != null) {
             ArtworkUrls.thumb(base, item, token, 640)?.let { urls += it }

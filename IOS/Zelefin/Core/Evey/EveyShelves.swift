@@ -66,7 +66,7 @@ extension EveyLibraryClient {
     }
 
     /// Full items for a list of ids, in the same order. A few at a time, so a long list stays polite.
-    private func items(ids: [String]) async -> [MediaItem] {
+    func items(ids: [String]) async -> [MediaItem] {
         var found: [String: EveyMedia] = [:]
         for start in stride(from: 0, to: ids.count, by: 8) {
             await withTaskGroup(of: EveyMedia?.self) { group in

@@ -1412,14 +1412,36 @@ private final class ProfileMenuHitButton: UIButton {
 
     #if os(tvOS)
     /// The button is a transparent overlay on the avatar, so tvOS draws no focus of its own.
-    /// A white ring matches the dock's focused pill.
+    /// A white ring matches the dock's focused pill. It sits just outside the pill, so the photo at the end of the
+    /// capsule isn't touched by the line, and it follows the capsule's own rounded ends.
+    private let focusRing = CALayer()
+    private static let ringGap: CGFloat = 7
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        focusRing.borderColor = UIColor.white.cgColor
+        focusRing.borderWidth = 0
+        layer.masksToBounds = false
+        layer.addSublayer(focusRing)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        layer.addSublayer(focusRing)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let outset = Self.ringGap
+        focusRing.frame = bounds.insetBy(dx: -outset, dy: -outset)
+        focusRing.cornerRadius = min(focusRing.bounds.width, focusRing.bounds.height) / 2
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         let isFocused = context.nextFocusedView === self
         coordinator.addCoordinatedAnimations {
-            self.layer.cornerRadius = min(self.bounds.width, self.bounds.height) / 2
-            self.layer.borderColor = UIColor.white.cgColor
-            self.layer.borderWidth = isFocused ? 5 : 0
+            self.focusRing.borderWidth = isFocused ? 5 : 0
             self.transform = isFocused ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
         }
     }

@@ -206,10 +206,16 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
 
     SettingsHeader(stringResource(R.string.settings_home))
     ReorderableCards(
-        items = HomeLayoutPreferences.slots,
+        // Evey has no upcoming-episodes data, so that row isn't offered there.
+        items = HomeLayoutPreferences.slots.filterNot { state.isEveyServer && it is HomeRowSlot.BuiltIn && it.kind == HomeRowKind.Upcoming },
         key = { it.raw },
         enabled = editing,
-        onCommit = { next ->
+        onCommit = { visible ->
+            val all = HomeLayoutPreferences.slots
+            val hidden = all.firstOrNull { state.isEveyServer && it is HomeRowSlot.BuiltIn && it.kind == HomeRowKind.Upcoming }
+            val next = if (hidden == null) visible else visible.toMutableList().also {
+                it.add(minOf(all.indexOf(hidden), it.size), hidden)
+            }
             HomeLayoutPreferences.setSlots(context, next)
             model.pushDisplayPreferences()
         },

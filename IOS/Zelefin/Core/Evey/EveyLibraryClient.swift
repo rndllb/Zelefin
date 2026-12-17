@@ -9,6 +9,8 @@ final class EveyLibraryClient: @unchecked Sendable {
     private let lock = NSLock()
     private var seriesBySeason: [String: String] = [:]
     private var favoritesCache: (ids: Set<String>, at: Date)?
+    private var watchlistCache: (ids: Set<String>, at: Date)?
+    private var watchlistPlaylist: String?
     /// Collections seen so far, and the pictures they carry, which aren't on the media artwork routes.
     private var collectionsByID: [String: MediaItem] = [:]
     private var outsideArtwork: [String: (poster: URL?, backdrop: URL?)] = [:]
@@ -59,8 +61,48 @@ final class EveyLibraryClient: @unchecked Sendable {
         return ids
     }
 
+    // MARK: Watchlist
+    // Evey has no watchlist of its own, so Zelefin keeps one as a manual playlist named "Watchlist".
+
+    private func watchlistPlaylistID(create: Bool) async -> String? {
+        if let known = lock.withLock({ watchlistPlaylist }) { return known }
+        if let data = try? await api.data("GET", "/api/v1/playlists"),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let rows = object["playlists"] as? [[String: Any]],
+           let match = rows.first(where: { ($0["name"] as? String)?.lowercased() == "watchlist" }),
+           let id = match["id"] as? String {
+            lock.withLock { watchlistPlaylist = id }
+            return id
+        }
+        guard create,
+              let body = try? JSONSerialization.data(withJSONObject: ["name": "Watchlist", "type": "PLAYLIST_TYPE_MANUAL"]),
+              let data = try? await api.data("POST", "/api/v1/playlists", body: body),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = object["id"] as? String else { return nil }
+        lock.withLock { watchlistPlaylist = id }
+        return id
+    }
+
+    private func watchlistOrder() async -> [String] {
+        guard let playlist = await watchlistPlaylistID(create: false),
+              let data = try? await api.data("GET", "/api/v1/playlists/\(playlist)/items"),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = object["items"] as? [[String: Any]] else { return [] }
+        return rows.compactMap { $0["mediaItemId"] as? String }
+    }
+
+    private func watchlistIDs() async -> Set<String> {
+        if let cached = lock.withLock({ watchlistCache }), Date().timeIntervalSince(cached.at) < 60 {
+            return cached.ids
+        }
+        let ids = Set(await watchlistOrder())
+        lock.withLock { watchlistCache = (ids, Date()) }
+        return ids
+    }
+
     func mapped(_ raw: [EveyMedia], seriesID: String? = nil, queueKind: PlaybackQueueKind = .resume) async -> [MediaItem] {
         let favorites = await favoriteIDs()
+        let watchlist = await watchlistIDs()
         var result: [MediaItem] = []
         for media in raw {
             var series = seriesID
@@ -69,6 +111,7 @@ final class EveyLibraryClient: @unchecked Sendable {
             }
             guard var item = EveyMapper.item(media, seriesID: series, queueKind: queueKind) else { continue }
             if favorites.contains(item.id) { item.isFavorite = true }
+            if watchlist.contains(item.id) { item.isWatchlisted = true }
             result.append(item)
         }
         return result
@@ -337,7 +380,27 @@ extension EveyLibraryClient: LibraryServing {
             items: Array(collections.prefix(24))
         )
     }
-    func genresSectionIgnoringErrors() async -> HomeSection? { nil }
+    func genresSectionIgnoringErrors() async -> HomeSection? {
+        var names = Set<String>()
+        for library in (try? await libraries()) ?? [] where library.libraryKind == .movies || library.libraryKind == .shows {
+            let list = try? await api.decode(EveyGenreList.self, "/api/v1/libraries/\(library.id)/genres")
+            names.formUnion(list?.genres ?? [])
+        }
+        let genres: [MediaItem] = names.sorted().compactMap {
+            EveyMapper.item(EveyMedia(id: $0, title: $0), as: .genre)
+        }
+        guard !genres.isEmpty else { return nil }
+        var covers: [MediaItem] = []
+        for type in ["MEDIA_ITEM_TYPE_MOVIE", "MEDIA_ITEM_TYPE_SERIES"] {
+            covers += await mapped(((try? await listMedia(type: type, limit: 100)) ?? []))
+        }
+        return HomeSection(
+            id: "genres",
+            title: AppLanguage.string("ui.browse_by_genre", default: "Browse by Genre"),
+            style: .labeledPortrait,
+            items: HomeLayoutPreferences.applyGenreCovers(HomeLayoutPreferences.collapsedGenres(genres).prefix(24).map { $0 }, covers: covers.shuffled())
+        )
+    }
     /// Evey ranks titles for the signed-in profile; it comes back as one "Recommended for You" row.
     func movieRecommendationsIgnoringErrors() async -> [HomeSection] {
         let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/recommended", query: [("limit", "20")])
@@ -379,7 +442,11 @@ extension EveyLibraryClient: LibraryServing {
         case .collections:
             return (try? await collectionItems(query: query, onPage: onPage)) ?? []
         case .watchlist:
-            return []
+            var found = await watchlistItems()
+            for index in found.indices { found[index].isWatchlisted = true }
+            let result = apply(query, to: found)
+            await onPage?(CatalogPageUpdate(items: result, totalCount: result.count))
+            return result
         case .favorites:
             let ids = await favoriteIDs()
             var found: [MediaItem] = []
@@ -769,14 +836,31 @@ extension EveyLibraryClient: LibraryServing {
     func additionalParts(for itemID: String) async -> [MediaItem] { [] }
 
     func randomTitle() async -> MediaItem? {
-        let rooms = ((try? await libraries()) ?? []).filter { $0.libraryKind == .movies }
+        // Like the other servers: any movie or series, from any of the libraries.
+        let rooms = ((try? await libraries()) ?? []).filter { $0.libraryKind == .movies || $0.libraryKind == .shows }
         guard let room = rooms.randomElement() else { return nil }
-        let raw = (try? await listMedia(libraryID: room.id, type: "MEDIA_ITEM_TYPE_MOVIE")) ?? []
+        let type = room.libraryKind == .movies ? "MEDIA_ITEM_TYPE_MOVIE" : "MEDIA_ITEM_TYPE_SERIES"
+        let raw = (try? await listMedia(libraryID: room.id, type: type)) ?? []
         return await mapped(raw.shuffled().prefix(1).map { $0 }).first
     }
 
-    func watchlistItems() async -> [MediaItem] { [] }
-    func setWatchlisted(itemID: String, watchlisted: Bool) async throws { throw unsupported("Watchlist") }
+    func watchlistItems() async -> [MediaItem] {
+        await items(ids: await watchlistOrder()).filter { $0.kind == .movie || $0.kind == .series }
+    }
+
+    func setWatchlisted(itemID: String, watchlisted: Bool) async throws {
+        guard let playlist = await watchlistPlaylistID(create: watchlisted) else {
+            if watchlisted { throw unsupported("Watchlist") }
+            return
+        }
+        if watchlisted {
+            let body = try JSONSerialization.data(withJSONObject: ["mediaItemId": itemID])
+            _ = try await api.data("POST", "/api/v1/playlists/\(playlist)/items", body: body)
+        } else {
+            _ = try await api.data("DELETE", "/api/v1/playlists/\(playlist)/items/\(itemID)")
+        }
+        lock.withLock { watchlistCache = nil }
+    }
     func identifyHits(for item: MediaItem) async -> [RemoteIdentifyHit] { [] }
     func applyIdentify(itemID: String, hit: RemoteIdentifyHit) async throws { throw unsupported("Identify") }
     func updateItemMetadata(itemID: String, draft: ItemMetadataDraft) async throws { throw unsupported("Editing metadata") }

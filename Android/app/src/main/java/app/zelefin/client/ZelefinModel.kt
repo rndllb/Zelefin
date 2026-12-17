@@ -1631,7 +1631,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.isSiloServer) return
         val watchlisted = !item.isWatchlisted
         viewModelScope.launch {
-            runCatching { pick({ it.setWatchlisted(item.id, watchlisted) }, { it.setWatchlisted(userUuid(), item.id, watchlisted) }) }
+            runCatching { pick({ it.setWatchlisted(item.id, watchlisted) }, { it.setWatchlisted(userUuid(), item.id, watchlisted) }, { it.setWatchlisted(item.id, watchlisted) }) }
                 .onSuccess {
                     _state.update { state -> state.withItem(item.id) { copy(isWatchlisted = watchlisted) } }
                     if (_state.value.libraryPath.lastOrNull() == LibraryRoute.Watchlist ||
@@ -2913,6 +2913,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         return pick(
             { it.browse(scope, query) },
             { it.browse(userUuid(), scope, query) },
+            { it.browse(scope, query) },
         )
     }
 
@@ -3174,7 +3175,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                     if (gridJob.isActive) updateGrid(route) { copy(items = page, loading = false) }
                 }
                 when (route) {
-                    LibraryRoute.Watchlist -> if (_state.value.isSiloServer) emptyList() else pick({ it.watchlistItems() }, { it.watchlistItems(userUuid()) })
+                    LibraryRoute.Watchlist -> if (_state.value.isSiloServer) emptyList() else pick({ it.watchlistItems() }, { it.watchlistItems(userUuid()) }, { it.watchlistItems() })
                     else -> pick(
                         { it.browse(jellyfinScope(route), effective, onPage) },
                         { it.browse(userUuid(), jellyfinScope(route), effective, onPage) },
@@ -3194,7 +3195,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.libraryOverview.genres.isNotEmpty()) return
         _state.update { it.copy(libraryOverview = it.libraryOverview.copy(genresLoading = true)) }
         viewModelScope.launch {
-            val genres = runCatching { pick({ it.genres() }, { it.genres(userUuid()) }) }.getOrDefault(emptyList())
+            val genres = runCatching { pick({ it.genres() }, { it.genres(userUuid()) }, { it.genres() }) }.getOrDefault(emptyList())
             _state.update { it.copy(libraryOverview = it.libraryOverview.copy(genres = genres, genresLoading = false)) }
         }
     }

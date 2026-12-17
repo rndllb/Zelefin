@@ -4,7 +4,6 @@ import Foundation
 /// Each screen appears only while its plugin is installed.
 struct EveyPlugins: Sendable {
     var weatherID: String?
-    var marqueeID: String?
     var librarianID: String?
     var isAdmin = false
 }
@@ -28,7 +27,6 @@ extension EveyLibraryClient {
         for plugin in list.plugins ?? [] {
             switch plugin.name?.lowercased() {
             case "weather": found.weatherID = plugin.id
-            case "marquee": found.marqueeID = plugin.id
             case "librarian": found.librarianID = plugin.id
             default: break
             }

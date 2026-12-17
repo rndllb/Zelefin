@@ -119,6 +119,8 @@ struct TVCatalogPill: View {
     var badge: Int = 0
     var isActive = false
     var compact = false
+    /// Just the icon; the title still names the button for VoiceOver.
+    var iconOnly = false
     var action: () -> Void
 
     var body: some View {
@@ -128,9 +130,11 @@ struct TVCatalogPill: View {
                     Image(systemName: systemImage)
                         .font(.system(size: compact ? 22 : 26, weight: .semibold))
                 }
-                Text(title)
-                    .font(.system(size: compact ? 23 : 28, weight: .semibold))
-                    .lineLimit(1)
+                if !(iconOnly && systemImage != nil) {
+                    Text(title)
+                        .font(.system(size: compact ? 23 : 28, weight: .semibold))
+                        .lineLimit(1)
+                }
                 if badge > 0 {
                     Text("\(badge)")
                         .font(.system(size: 22, weight: .bold))
@@ -141,7 +145,7 @@ struct TVCatalogPill: View {
                 }
             }
             .foregroundStyle(isActive ? Color.black : Color.white)
-            .padding(.horizontal, compact ? 20 : 32)
+            .padding(.horizontal, iconOnly ? (compact ? 18 : 26) : (compact ? 20 : 32))
             .frame(height: compact ? 62 : TVCatalogMetrics.pillHeight)
             .background {
                 if isActive {
@@ -172,6 +176,7 @@ struct TVFilterSortBar: View {
                 badge: filterCount,
                 isActive: filterCount > 0,
                 compact: compact,
+                iconOnly: true,
                 action: onFilter
             )
             .accessibilityValue(sortTitle)

@@ -249,13 +249,6 @@ private fun LibraryHome(
 ) {
     var arranging by remember { mutableStateOf(false) }
     val model: app.zelefin.client.ZelefinModel = viewModel()
-    var picking by remember { mutableStateOf(false) }
-    if (picking) {
-        PickTonight(model, onClose = { picking = false }) {
-            picking = false
-            onOpen(it)
-        }
-    }
     val sheet = rememberZelefinSheet(if (arranging) Unit else null)
     val silo = state.isSiloServer
     val eligible = state.libraries.libraryTabRooms(silo)
@@ -391,10 +384,7 @@ private fun LibraryHome(
                     arrangeShown = sheet.displayed == null && state.libraryPath.isEmpty(),
                     session = state.session,
                     onArrange = { arranging = true },
-                    onRandom = {
-                        // With Evey's Marquee plugin the dice opens its picker; without it, it jumps to one title.
-                        if (model.eveyOrNull()?.installedPlugins()?.marqueeId != null) picking = true else onRandom()
-                    },
+                    onRandom = onRandom,
                     onProfile = onProfile,
                     onSessions = onSessions,
                     onSettings = onSettings,

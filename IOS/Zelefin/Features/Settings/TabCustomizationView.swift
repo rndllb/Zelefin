@@ -104,7 +104,7 @@ struct TabCustomizationView: View {
             .zelefinRowBackground()
 
             Section {
-                ForEach(homeRowSlots) { slot in
+                ForEach(visibleHomeRowSlots) { slot in
                     homeRowSlotRow(slot)
                 }
                 .onMove(perform: moveHomeRowSlots)
@@ -351,7 +351,7 @@ struct TabCustomizationView: View {
     /// In the order the sidebar lists them. The Watchlist is a Jellyfin playlist, and Silo has none.
     private var sidebarBlocks: [LibraryPageBlock] {
         [LibraryPageBlock.collections, .favorites, .watchlist, .genres, .downloaded].filter { block in
-            !(block == .watchlist && (session.isSiloServer || session.isEveyServer))
+            !(block == .watchlist && session.isSiloServer)
         }
     }
 
@@ -466,6 +466,15 @@ struct TabCustomizationView: View {
         HomeRowSlot.ordered(from: homeRowOrder, customIDs: Set(CustomHomeRows.rows.map(\.id)))
     }
 
+    /// Evey has no upcoming-episodes data, so that row isn't offered there.
+    private var hiddenHomeRowSlot: HomeRowSlot? {
+        session.isEveyServer ? .builtIn(.upcoming) : nil
+    }
+
+    private var visibleHomeRowSlots: [HomeRowSlot] {
+        homeRowSlots.filter { $0 != hiddenHomeRowSlot }
+    }
+
     @ViewBuilder
     private func homeRowSlotRow(_ slot: HomeRowSlot) -> some View {
         switch slot {
@@ -544,8 +553,12 @@ struct TabCustomizationView: View {
     }
 
     private func moveHomeRowSlots(from offsets: IndexSet, to destination: Int) {
-        var slots = homeRowSlots
+        let all = homeRowSlots
+        var slots = visibleHomeRowSlots
         slots.move(fromOffsets: offsets, toOffset: destination)
+        if let hidden = hiddenHomeRowSlot, let original = all.firstIndex(of: hidden) {
+            slots.insert(hidden, at: min(original, slots.count))
+        }
         homeRowOrder = HomeRowSlot.rawOrder(slots)
     }
 

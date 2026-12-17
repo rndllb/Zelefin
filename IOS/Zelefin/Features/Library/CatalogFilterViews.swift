@@ -44,6 +44,7 @@ struct CatalogFilterButton: View {
             systemImage: "line.3.horizontal.decrease",
             badge: filterCount,
             isActive: filterCount > 0,
+            iconOnly: true,
             action: onFilter
         )
         #else

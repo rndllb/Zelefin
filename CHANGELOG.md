@@ -2,6 +2,41 @@
 
 All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, and Android uses the same version number and build number.
 
+## Unreleased · after 1.0.2 (24)
+
+Work on the `TV` branch since the 1.0.2 (24) release.
+
+### Features
+
+- **Evey servers.** Sign in to and play from Evey on iPhone, iPad, Mac, Apple TV, and Android, with its own API client. Includes requests, Watch Together (reconnect, Sync Everyone, Catch Up), sessions and remote control, per-profile My Stats and server stats for administrators, recommendations, collections with their own artwork, title logos, trailers, original-file downloads, profile pictures and avatar upload, and a Video Type filter. Evey's Weather and Librarian plugins have screens in the app.
+- **Evey Watchlist.** Watchlist on Evey is a playlist named "Watchlist" that Zelefin creates and keeps. (iPhone, iPad, Mac, Apple TV, Android)
+- **Apple TV.** Focus-first player chrome with scrub and hold seeking, MPV on tvOS, a top dock that floats over detail heroes, one shared catalog page with Sort & Filter in the dock row, and icon-only Sort & Filter buttons. The accent background is softer on a TV.
+- **Android Theme page.** Switch between Liquid Glass and Material 3 (dock, icons, sliders, switch, progress, buttons, alerts). New themes can be added later.
+- **New Zelefin logo** across Apple and Android, and a new default accent, **Midnight**, taken from the icon.
+- **Watch stats.** A stats engine and pages on every platform, with count-up numbers and a Library stats section.
+- **Search** is grouped into Movies, Series, Episodes, Collections, Live TV, Directors, Actors, Genres, and Studios.
+- **Accent-matched backgrounds.** Picture backgrounds with a frosted look, and an accent background that now draws identically on iOS and Android.
+- **Arrange and Home.** A native Arrange page with a draggable Stats block and a card-picture option. Language has its own Settings page.
+- **Sort and Filter** pages match Settings on iOS and Android.
+- **Download Live Activity** redesign. The device name reports Apple TV and Mac models.
+- **Mac.** Move the mouse to reveal player controls.
+
+### Bug fixes
+
+- **Evey Genres were empty** on iPhone, iPad, Mac, Apple TV, and Android. They now list your libraries' genres and open each genre's titles.
+- **Evey Home rows.** Android now fills Genres, Recently Watched, and custom rows. On iPhone, iPad, and Mac, rows follow the order set in Settings. Upcoming Episodes isn't offered on Evey, which has no data for it.
+- **Evey library pages on Android** no longer fall through to Collections, and the Movies and Shows tabs load.
+- **Evey pictures.** Collection art loads and opens, episode cards show their own picture, and logos and trailers appear on title pages.
+- **Downloaded episodes** show their own thumbnail on cards, not the show poster, and keep it offline. (iPhone, iPad, Mac, Apple TV, Android)
+- **Pick Tonight removed.** The Library dice picks one random movie or series on every server, including Evey, instead of opening Evey's Marquee picker.
+- **Apple TV focus ring** on the weather and profile pill sits outside the pill instead of cutting through the photo.
+- **Mac.** Back and menu buttons work on pushed pages, MPV no longer shows black video or crashes the shader compiler with a third-party GPU driver, and the season menu fits its names.
+- **Sheets** close with an X instead of Close or Done.
+- **Sign-in screens** name the problem with a server URL, and the forgot-password button is gone.
+- **Android.** Posters stay when card pictures are off, and stat tiles and Library cards match iOS.
+- **Stats** no longer disappear after a failed load.
+- **Apple episode cards** use a neutral surface instead of the accent.
+
 ## 1.0.2 (24) · 2026-11-29
 
 ### Features

@@ -138,33 +138,26 @@ final class DownloadStore {
 
     func localArtworkURL(for item: MediaItem, account: SavedSession?) -> URL? {
         let matches = DownloadCoverLogic.matchingRecords(for: item, in: scoped(account))
-        // Prefer the show poster for series rows and for downloaded episodes on Home — episode
-        // stills made every card look like a random frame from the middle of the season.
-        if item.kind == .series || item.kind == .episode {
+        // Series rows use the show poster. Episodes keep their own thumbnail, like they do online.
+        if item.kind == .series {
             if let show = matches.compactMap(\.relativeShowArtworkPath).first,
                let url = existingFile(storedFile(show)) {
                 return url
             }
-            if item.kind == .series { return nil }
+            return nil
         }
         guard let path = matches.compactMap(\.relativeArtworkPath).first else { return nil }
         return existingFile(storedFile(path))
     }
 
-    /// Remote poster to use when local show art is missing. Downloaded episodes fall back to the
-    /// series Primary so Home / grids don't keep the episode still.
+    /// Remote picture to use when nothing is saved locally: the item's own, so an episode keeps its thumbnail.
     func preferredRemotePoster(
         for item: MediaItem,
         account: SavedSession?,
         library: (any LibraryServing)?,
         fallback: URL?
     ) -> URL? {
-        if item.kind == .episode,
-           !DownloadCoverLogic.matchingRecords(for: item, in: scoped(account)).isEmpty,
-           let seriesURL = library?.primaryURL(for: item.seriesShowcasePreview()) {
-            return seriesURL
-        }
-        return fallback
+        fallback
     }
 
     func playableItem(

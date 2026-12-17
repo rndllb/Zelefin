@@ -23,7 +23,7 @@ struct PageBackdropPageKey: PreferenceKey {
     static func reduce(value: inout String?, nextValue: () -> String?) { value = nextValue() ?? value }
 }
 
-/// The page's backdrop: randomly placed pools of the accent color, blurred, frosted and dimmed so text stays readable.
+/// The page's backdrop (kept in step with Android's `PageBackdropLayer`): randomly placed pools of the accent color, blurred, frosted and dimmed so text stays readable.
 struct PageBackdropBackground: View {
     let page: String
     @AppStorage(PageBackdropPreferences.enabledKey) private var enabled = true
@@ -54,6 +54,15 @@ private struct AccentGlow: View {
         let strength: Double
     }
 
+    /// A TV fills a whole wall with this, so the pools are softer and the page dimmer there.
+    #if os(tvOS)
+    private static let strengthScale = 0.5
+    private static let pageDimming = 0.5
+    #else
+    private static let strengthScale = 1.0
+    private static let pageDimming = 0.3
+    #endif
+
     /// Rolled once per launch, so the background is different each time but holds still between pages. One pool per
     /// quadrant keeps them from all landing in the same place.
     private static let pools: [Pool] = {
@@ -78,7 +87,7 @@ private struct AccentGlow: View {
                     ZStack {
                         ForEach(Array(Self.pools.enumerated()), id: \.offset) { _, pool in
                             RadialGradient(
-                                colors: [color.opacity(pool.strength), color.opacity(0)],
+                                colors: [color.opacity(pool.strength * Self.strengthScale), color.opacity(0)],
                                 center: pool.center,
                                 startRadius: 0,
                                 endRadius: side * pool.radius
@@ -86,10 +95,10 @@ private struct AccentGlow: View {
                         }
                     }
                     .blur(radius: 46)
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .opacity(0.7)
-                    Color.zelefinPage.opacity(0.3)
+                    // The same dark gray veil Android draws (`PageBackdropLayer`), instead of the system material, so the
+                    // two apps frost the glow identically.
+                    Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255).opacity(0.18)
+                    Color.zelefinPage.opacity(Self.pageDimming)
                 }
             }
         }
