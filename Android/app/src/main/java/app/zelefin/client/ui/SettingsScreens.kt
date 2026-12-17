@@ -374,6 +374,11 @@ fun SettingsScreen(
                     Icons.Outlined.Dashboard,
                 ) { onTopic("interface") },
                 SettingsHubItem(
+                    stringResource(R.string.settings_language_header),
+                    AppLanguage.current.let { if (it == AppLanguage.SYSTEM) stringResource(R.string.settings_language_system) else it.nativeName },
+                    Icons.Outlined.Language,
+                ) { onTopic("language") },
+                SettingsHubItem(
                     stringResource(R.string.settings_log),
                     stringResource(R.string.settings_log_subtitle),
                     Icons.Outlined.Description,
@@ -1241,6 +1246,8 @@ fun SettingsTopicScreen(
         "network" -> "Network"
         "cache" -> "Cache"
         "interface" -> "Interface"
+        "theme" -> "Theme"
+        "language" -> stringResource(R.string.settings_language_header)
         "server" -> "Server Info"
         "log" -> "Log"
         "report" -> "Report Issue"
@@ -1319,6 +1326,8 @@ fun SettingsTopicScreen(
             "plugins" -> PluginsTopic(state, plugins)
             "network" -> NetworkTopic(state)
             "interface" -> InterfaceTopic(state, editingInterface)
+            "theme" -> ThemeSettings(state)
+            "language" -> LanguageSettings()
             "server" -> ServerInfoTopic(state)
             "log" -> LogTopic(state, plugins)
             "report" -> ReportIssueTopic(state, plugins)

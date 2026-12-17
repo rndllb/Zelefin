@@ -3,11 +3,11 @@ import XCTest
 @testable import Zelefin
 
 final class AccentPreferencesTests: XCTestCase {
-    func testDefaultPresetIsTheSignInPeriwinkle() {
-        XCTAssertEqual(AccentPreferences.defaultId, "periwinkle")
-        XCTAssertEqual(AccentPreferences.periwinkle.hex, "#9996D1")
+    func testDefaultPresetIsMidnight() {
+        XCTAssertEqual(AccentPreferences.defaultId, "midnight")
+        XCTAssertEqual(AccentPreferences.midnight.hex, "#4C7DD9")
         XCTAssertEqual(AccentPreferences.hex(from: LoginPalette.periwinkle), AccentPreferences.periwinkle.hex)
-        XCTAssertEqual(AccentPreferences.preset(id: "missing").id, "periwinkle")
+        XCTAssertEqual(AccentPreferences.preset(id: "missing").id, "midnight")
         XCTAssertEqual(AccentPreferences.preset(id: "cyan").hex, "#2AD4FC")
     }
 

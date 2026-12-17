@@ -23,13 +23,14 @@ data class AccentPreset(val id: String, val name: String, val hex: String) {
 
 /** Mirrors iOS `AccentPreferences`. [ZelefinCyan] reads [color], so Compose redraws when it changes. */
 object AccentPreferences {
-    /** The sign-in screen's periwinkle, between the icon's lavender and sky. */
-    const val DEFAULT_ID = "periwinkle"
+    /** The new icon's navy ground, lifted to a tone that reads on dark pages. */
+    const val DEFAULT_ID = "midnight"
     const val CUSTOM_ID = "custom"
-    const val DEFAULT_CUSTOM_HEX = "#9996D1"
-    internal val DefaultColor = Color(0xFF9996D1)
+    const val DEFAULT_CUSTOM_HEX = "#4C7DD9"
+    internal val DefaultColor = Color(0xFF4C7DD9)
 
     val presets = listOf(
+        AccentPreset("midnight", "Midnight", "#4C7DD9"),
         AccentPreset("periwinkle", "Periwinkle", "#9996D1"),
         AccentPreset("cyan", "Cyan", "#2AD4FC"),
         AccentPreset("red", "Red", "#FA2D48"),
@@ -607,6 +608,7 @@ fun loadInterfacePreferences(context: Context) {
     LibraryIcons.load(context)
     StartPagePreferences.load(context)
     GlassPreferences.load(context)
+    ZelefinThemes.load(context)
     AppLanguage.load(context)
 }
 

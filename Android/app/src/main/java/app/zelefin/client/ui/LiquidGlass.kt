@@ -5,6 +5,8 @@
  */
 package app.zelefin.client.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.compositeOver
 import android.content.Context
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
@@ -339,6 +341,11 @@ fun LiquidGlassPane(
     style: GlassStyle = GlassPreferences.style,
 ) {
     val paneShape = RoundedCornerShape(cornerRadius)
+    if (!ZelefinThemes.current.usesGlass) {
+        // Material themes: a tonal surface from the accent scheme, no refraction or rim.
+        Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh), paneShape))
+        return
+    }
     val source = LocalGlassSource.current
     val sourceLayer = source?.layer
     val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && source != null && sourceLayer != null
@@ -403,6 +410,7 @@ fun Modifier.zelefinLiquidGlassBackground(
     /** Draw the glass rim on [fallback] too, so a tinted stand-in still reads as glass. */
     rimOnFallback: Boolean = false,
 ): Modifier {
+    if (!ZelefinThemes.current.usesGlass) return this.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
     val source = LocalGlassSource.current
     val sourceLayer = source?.layer
     val live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && source != null && sourceLayer != null &&

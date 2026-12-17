@@ -644,7 +644,6 @@ struct TrailerLandscapeCard: View {
 }
 
 struct EpisodeShowcaseCard: View {
-    @Environment(\.zelefinSurfaces) private var surfaces
     let item: MediaItem
     let imageURL: URL?
     var showsOverflowIcon = true
@@ -763,7 +762,8 @@ struct EpisodeShowcaseCard: View {
             .frame(width: size.width, height: size.height - imageHeight, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        .background(surfaces.raised)
+        // Neutral, like Android, so the accent color doesn't tint episode cards.
+        .background(Color.white.opacity(0.08))
         .posterCard()
         .clipped()
         .accessibilityElement(children: .combine)

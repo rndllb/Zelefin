@@ -16,14 +16,17 @@ enum AccentPreferences {
     static let presetIdKey = "zelefin.accent-preset-id"
     static let customHexKey = "zelefin.custom-accent-hex"
     static let customId = "custom"
-    static let defaultId = periwinkle.id
-    static let defaultCustomHex = periwinkle.hex
+    static let defaultId = midnight.id
+    static let defaultCustomHex = midnight.hex
 
-    /// The sign-in screen's periwinkle, between the icon's lavender and sky. This is the default interface accent.
+    /// The new icon's navy ground, lifted to a tone that reads on dark pages. This is the default interface accent.
+    static let midnight = AccentPreset(id: "midnight", name: "Midnight", hex: "#4C7DD9")
+    /// The sign-in screen's periwinkle, the previous default. Kept so a saved choice still resolves.
     static let periwinkle = AccentPreset(id: "periwinkle", name: "Periwinkle", hex: "#9996D1")
     static let cyan = AccentPreset(id: "cyan", name: "Cyan", hex: "#2AD4FC")
 
     static let presets: [AccentPreset] = [
+        midnight,
         periwinkle,
         cyan,
         AccentPreset(id: "red", name: "Red", hex: "#FA2D48"),
@@ -56,7 +59,7 @@ enum AccentPreferences {
             let hex = normalizedHex(customHex) ?? defaultCustomHex
             return AccentPreset(id: customId, name: "Custom", hex: hex)
         }
-        return presets.first { $0.id == id } ?? periwinkle
+        return presets.first { $0.id == id } ?? midnight
     }
 
     static func color(fromHex hex: String) -> Color? {
@@ -211,7 +214,7 @@ struct ZelefinSurfaces: Equatable, Sendable {
         )
     }
 
-    static let `default` = ZelefinSurfaces(accentHex: AccentPreferences.periwinkle.hex)
+    static let `default` = ZelefinSurfaces(accentHex: AccentPreferences.midnight.hex)
 
     private static let white = (x: 95.047, y: 100.0, z: 108.883)
 

@@ -42,6 +42,7 @@
 		1FCF5574BEE825509E100F6A /* ScheduledTasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2C49FCE1C9A8BE40BEB8FA8 /* ScheduledTasksView.swift */; };
 		21EE13145E4831A498FFDEBF /* SeerrDiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 533892AF69D1B7A279174A72 /* SeerrDiscoverView.swift */; };
 		223101D636CA3512D91FE604 /* HomeNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF3B744FC3D25EFA7FBC7C2 /* HomeNetworkTests.swift */; };
+		225AA0C78485B5C8757DB934 /* LanguageSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2510D339BD8F276AE0333C3F /* LanguageSettingsView.swift */; };
 		24A542EDE832BBC84AF91CF9 /* DeviceIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 959AD1E0A6E5CA2A60595B6C /* DeviceIdentity.swift */; };
 		24FC0BA39208295A801D900D /* TitleDirectorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 591E513A88314557ED8C0ACD /* TitleDirectorsTests.swift */; };
 		253D79CA93B4D13190ED16C6 /* DeviceVolume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D661E425FF1506216E78899 /* DeviceVolume.swift */; };
@@ -357,6 +358,7 @@
 		240AC305E90CA212A9D276DC /* ItemAdminSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemAdminSheets.swift; sourceTree = "<group>"; };
 		24922459DACD88790DC64D2F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		24D87D81908990EEF26062A2 /* DirectPlayEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectPlayEngine.swift; sourceTree = "<group>"; };
+		2510D339BD8F276AE0333C3F /* LanguageSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSettingsView.swift; sourceTree = "<group>"; };
 		2532A7E400B9EC5A2653B6B5 /* DeepLinkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkStore.swift; sourceTree = "<group>"; };
 		26B3C526F91B213FA4BDF40F /* PlaybackPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPipeline.swift; sourceTree = "<group>"; };
 		27B0F5F5F9BC0E850AB5F18F /* DownloadLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadLiveActivityWidget.swift; sourceTree = "<group>"; };
@@ -723,6 +725,7 @@
 				8716D6D7DB0E6EE84349C3C8 /* CacheSettingsView.swift */,
 				96953E8691555F136071E125 /* DeviceAccountsView.swift */,
 				AFDA10635481F9A59C7C397C /* EveyCleanupView.swift */,
+				2510D339BD8F276AE0333C3F /* LanguageSettingsView.swift */,
 				A7A1A250E2BAFA7C588460E2 /* LogView.swift */,
 				CF035605DE7228E2CE3A52F1 /* MailComposeView.swift */,
 				07FE4B169BDB9A5AEE2E665B /* NetworkSettingsView.swift */,
@@ -1471,6 +1474,7 @@
 				B87F2230574F51DB7C008706 /* JellyfinTmdbCatalog.swift in Sources */,
 				DB057223116A7E84F8C91524 /* JellyfinUserAdminClient.swift in Sources */,
 				57F18A741CA151FDFD879B9D /* KeychainStore.swift in Sources */,
+				225AA0C78485B5C8757DB934 /* LanguageSettingsView.swift in Sources */,
 				6AC9E6B35730A2A513BBCC80 /* LibraryAdminModels.swift in Sources */,
 				FF1D639D93CCC0A026320507 /* LibraryAlert.swift in Sources */,
 				3382F8A6AA4090B378A2FDF2 /* LibraryAlertCenter.swift in Sources */,

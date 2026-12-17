@@ -43,7 +43,7 @@ final class EveyLibraryClient: @unchecked Sendable {
         lock.withLock { outsideArtwork[id] = (poster, backdrop) }
     }
 
-    private func knownCollection(_ id: String) -> MediaItem? {
+    func knownCollection(_ id: String) -> MediaItem? {
         lock.withLock { collectionsByID[id] }
     }
 
@@ -222,11 +222,12 @@ extension EveyLibraryClient: LibraryServing {
     // Artwork
 
     func artworkURL(for item: MediaItem, style: HomeSection.Style) -> URL? {
+        if item.kind == .collection, let own = item.posterURL { return own }
         switch style {
         case .portrait, .ranked, .labeledPortrait:
-            return artworkURL(item.id, item.kind == .episode ? "still" : "poster", width: 400)
+            return artworkURL(item.id, item.kind == .episode ? "backdrop" : "poster", width: 400)
         case .landscape, .replayLandscape:
-            if item.kind == .episode { return artworkURL(item.id, "still", width: 640) }
+            if item.kind == .episode { return artworkURL(item.id, "backdrop", width: 640) }
             return artworkURL(item.id, "backdrop", width: 640)
         }
     }
@@ -234,16 +235,20 @@ extension EveyLibraryClient: LibraryServing {
     func programStillURL(for item: MediaItem, channel: MediaItem?) -> URL? { nil }
 
     func primaryURL(for item: MediaItem, maxHeight: Int) -> URL? {
-        artworkURL(item.id, item.kind == .episode ? "still" : "poster", width: max(200, maxHeight * 2 / 3))
+        if item.kind == .collection, let own = item.posterURL { return own }
+        return artworkURL(item.id, item.kind == .episode ? "backdrop" : "poster", width: max(200, maxHeight * 2 / 3))
     }
 
     func backdropURL(for item: MediaItem, maxWidth: Int) -> URL? {
-        artworkURL(item.id, item.kind == .episode ? "still" : "backdrop", width: maxWidth)
+        artworkURL(item.id, "backdrop", width: maxWidth)
     }
 
     func bannerURL(for item: MediaItem, maxWidth: Int) -> URL? { backdropURL(for: item, maxWidth: maxWidth) }
 
-    func logoURL(for item: MediaItem, maxHeight: Int) -> URL? { nil }
+    func logoURL(for item: MediaItem, maxHeight: Int) -> URL? {
+        guard item.logoImageTag != nil, item.kind != .collection else { return nil }
+        return api.url("/api/v1/media/\(item.id)/artwork/logo", query: [("w", String(max(240, maxHeight * 3)))])
+    }
 
     func userAvatarURL(userID: String, tag: String?) -> URL? { nil }
 
@@ -252,7 +257,7 @@ extension EveyLibraryClient: LibraryServing {
     func searchHitImageURL(_ hit: LibrarySearchHit) -> URL? {
         if let url = hit.imageURL { return url }
         guard case let .title(kind) = hit.kind else { return nil }
-        return artworkURL(hit.id, kind == .episode ? "still" : "poster", width: 300)
+        return artworkURL(hit.id, kind == .episode ? "backdrop" : "poster", width: 300)
     }
 
     func cacheableArtworkURLs(for item: MediaItem) -> [URL] {
@@ -316,7 +321,9 @@ extension EveyLibraryClient: LibraryServing {
             )) ?? []
             let items = await mapped(raw)
             guard !items.isEmpty else { continue }
-            sections.append(HomeSection(id: "latest-\(room.id)", title: "Recently Added in \(room.displayName)", style: .portrait, items: items))
+            // Ids the Home order recognizes, so each row sits where the Home settings put it.
+            let rowID = room.libraryKind == .shows ? "library-shows-\(room.id)" : "library-\(room.id)"
+            sections.append(HomeSection(id: rowID, title: "Recently Added in \(room.displayName)", style: .portrait, items: items))
         }
         return (rooms, sections)
     }
@@ -466,7 +473,8 @@ extension EveyLibraryClient: LibraryServing {
     }
 
     func items(parentID: String, query: CatalogBrowseQuery, onPage: CatalogPageHandler?) async throws -> [MediaItem] {
-        let members = knownCollection(parentID) != nil
+        let isCollection = await resolveCollection(id: parentID) != nil
+        let members = isCollection
             ? try await collectionMembers(id: parentID)
             : await mapped(try await listMedia(libraryID: parentID))
         let result = apply(query, to: members)
@@ -495,7 +503,13 @@ extension EveyLibraryClient: LibraryServing {
 
     func item(id: String) async throws -> MediaItem {
         if let collection = knownCollection(id) { return collection }
-        let raw = try await api.decode(EveyMedia.self, "/api/v1/media/\(id)")
+        let raw: EveyMedia
+        do {
+            raw = try await api.decode(EveyMedia.self, "/api/v1/media/\(id)")
+        } catch {
+            if let collection = await resolveCollection(id: id) { return collection }
+            throw error
+        }
         guard let item = EveyMapper.item(raw) else { throw ZelefinError.server("Zelefin can't show this kind of item yet.") }
         var result = item
         if await favoriteIDs().contains(id) { result.isFavorite = true }
@@ -577,7 +591,30 @@ extension EveyLibraryClient: LibraryServing {
     }
 
     func titleMoreInfo(for item: MediaItem) async -> TitleMoreInfo { TitleMoreInfo() }
-    func trailers(for item: MediaItem) async -> [TitleTrailer] { [] }
+    func trailers(for item: MediaItem) async -> [TitleTrailer] {
+        guard item.kind == .movie || item.kind == .series,
+              let media = try? await api.decode(EveyMedia.self, "/api/v1/media/\(item.id)") else { return [] }
+        var seen: Set<String> = []
+        return (media.trailers ?? [])
+            .sorted { ($0.official ?? false) && !($1.official ?? false) }
+            .compactMap { entry -> TitleTrailer? in
+                let key = entry.key ?? ""
+                let link: String
+                if let url = entry.url, !url.isEmpty {
+                    link = url
+                } else if entry.site?.lowercased() == "youtube", !key.isEmpty {
+                    link = "https://www.youtube.com/watch?v=\(key)"
+                } else if entry.site?.lowercased() == "vimeo", !key.isEmpty {
+                    link = "https://vimeo.com/\(key)"
+                } else {
+                    return nil
+                }
+                let kind = (entry.type?.isEmpty == false ? entry.type : nil) ?? "Trailer"
+                let title = (entry.official ?? false) ? "Official \(kind)" : kind
+                return TitleTrailer.jellyfinRemote(url: link, title: title)
+            }
+            .filter { seen.insert($0.id).inserted }
+    }
 
     func similarItems(for item: MediaItem) async -> [MediaItem] {
         let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/similar/\(item.id)")
@@ -689,16 +726,26 @@ extension EveyLibraryClient: LibraryServing {
         return (EveyMapper.tracks(streams, kind: .audio), EveyMapper.tracks(streams, kind: .subtitle))
     }
 
-    func originalFileDownloadURL(for itemID: String) throws -> URL { throw unsupported("Downloads") }
-    func originalFileDownloadURL(for itemID: String, mediaSourceID: String?) throws -> URL { throw unsupported("Downloads") }
+    /// Evey serves a title's original file at one route, with byte ranges so a paused download resumes.
+    func originalFileDownloadURL(for itemID: String) throws -> URL {
+        guard let url = api.url("/api/v1/media/\(itemID)/download", query: []) else { throw ZelefinError.missingStreamURL }
+        return url
+    }
+
+    func originalFileDownloadURL(for itemID: String, mediaSourceID: String?) throws -> URL {
+        try originalFileDownloadURL(for: itemID)
+    }
 
     func prepareDownloadAsset(for item: MediaItem, plan: PlaybackPlan, mediaSourceID: String?) async throws -> DownloadAsset {
-        throw unsupported("Downloads")
+        let url = try originalFileDownloadURL(for: item.id)
+        var headers = PlaybackHTTPHeaders.fields(for: url)
+        headers["Authorization"] = "Bearer \(api.accessToken)"
+        return DownloadAsset(url: url, headers: headers, serverDownloadID: nil)
     }
 
     func finalizeServerDownload(id: String) async {}
     func deleteServerDownload(id: String) async {}
-    func downloadsAvailable() async -> Bool { false }
+    func downloadsAvailable() async -> Bool { true }
 
     func measureStreamingBitrate(size: Int, timeout: TimeInterval, transport: NetworkTransport) async -> BitrateProbeResult? { nil }
 

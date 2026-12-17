@@ -71,6 +71,10 @@ internal val SettingsRowText = TextStyle(color = Color.White, fontFamily = Zelef
 /** iOS 26 switch: wide track with a capsule knob. Visual only; the row owns the toggle. */
 @Composable
 internal fun IOSSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    if (!ZelefinThemes.current.usesGlass) {
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null, modifier = modifier, enabled = enabled)
+        return
+    }
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
@@ -95,6 +99,10 @@ internal fun IOSSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled:
 /** `UIActivityIndicatorView`: eight spokes fading around the circle. Defaults to 20dp. */
 @Composable
 internal fun IOSSpinner(modifier: Modifier = Modifier, color: Color = IOSColors.spinner) {
+    if (!ZelefinThemes.current.usesGlass) {
+        androidx.compose.material3.CircularProgressIndicator(modifier = modifier.size(20.dp), strokeWidth = 2.5.dp, color = ZelefinCyan)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "iosSpinner")
     val step by transition.animateFloat(
         initialValue = 0f,
@@ -126,6 +134,14 @@ internal fun IOSSpinner(modifier: Modifier = Modifier, color: Color = IOSColors.
 /** `ProgressView(value:)` bar; a null [fraction] slides an indeterminate segment. */
 @Composable
 internal fun IOSProgressBar(fraction: Float?, modifier: Modifier = Modifier) {
+    if (!ZelefinThemes.current.usesGlass) {
+        if (fraction == null) {
+            androidx.compose.material3.LinearProgressIndicator(modifier.fillMaxWidth(), color = ZelefinCyan)
+        } else {
+            androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = modifier.fillMaxWidth(), color = ZelefinCyan)
+        }
+        return
+    }
     if (fraction == null) {
         IndeterminateBar(modifier)
         return
@@ -227,6 +243,20 @@ internal fun IOSCapsuleButton(
     enabled: Boolean = true,
     height: Dp = 48.dp,
 ) {
+    if (!ZelefinThemes.current.usesGlass) {
+        val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+        val shape = RoundedCornerShape(50)
+        val buttonModifier = modifier.heightIn(min = height)
+        when {
+            destructive -> androidx.compose.material3.Button(
+                onClick, buttonModifier, enabled = enabled, shape = shape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
+            ) { Text(title, maxLines = 1) }
+            prominent -> androidx.compose.material3.Button(onClick, buttonModifier, enabled = enabled, shape = shape) { Text(title, maxLines = 1) }
+            else -> androidx.compose.material3.FilledTonalButton(onClick, buttonModifier, enabled = enabled, shape = shape) { Text(title, maxLines = 1) }
+        }
+        return
+    }
     val accent = ZelefinCyan
     val fill = if (prominent && !destructive) accent else IOSColors.fill
     val text = when {
@@ -267,6 +297,24 @@ internal fun IOSAlert(
     destructive: Boolean,
     enabled: Boolean,
 ) {
+    if (!ZelefinThemes.current.usesGlass) {
+        val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (enabled) onDismiss() },
+            title = { Text(title) },
+            text = if (message.isBlank()) null else ({ Text(message) }),
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = onConfirm,
+                    enabled = enabled,
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (destructive) scheme.error else scheme.primary),
+                ) { Text(confirmLabel) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss, enabled = enabled) { Text(cancelLabel) } },
+            containerColor = scheme.surfaceContainerHigh,
+        )
+        return
+    }
     Dialog(onDismissRequest = { if (enabled) onDismiss() }) {
         Column(
             Modifier

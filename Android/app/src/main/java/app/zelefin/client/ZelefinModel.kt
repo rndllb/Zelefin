@@ -3294,7 +3294,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 org.jellyfin.sdk.model.api.BaseItemKind.SERIES
             }
             val options = runCatching {
-                pick({ it.catalogFilters(JellyfinScope(listOf(kind))) }, { it.catalogFilters(userUuid(), kind) })
+                pick({ it.catalogFilters(JellyfinScope(listOf(kind))) }, { it.catalogFilters(userUuid(), kind) }, { it.catalogFilters(JellyfinScope(listOf(kind))) })
             }.getOrDefault(catalogOptionsFromItems(items))
                 .forServer()
             _state.update { if (tab == AppTab.Movies) it.copy(movieFilters = options) else it.copy(showFilters = options) }
@@ -3343,6 +3343,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                 pick(
                     { it.catalog(itemKind.serialName, query, onPage) },
                     { it.catalog(UUID.fromString(_state.value.session?.userId), itemKind, query, onPage) },
+                    { it.browse(JellyfinScope(listOf(itemKind)), query, onPage) },
                 )
             }.onSuccess { items ->
                 _state.update {

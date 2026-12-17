@@ -28,21 +28,36 @@ extension EveyLibraryClient {
 
     // MARK: Collections
 
+    private struct CollectionDetail: Decodable { var collection: Collection? }
+
+    private func collectionItem(_ collection: Collection) -> MediaItem? {
+        rememberArtwork(
+            id: collection.id,
+            poster: collection.posterUrl.flatMap(URL.init(string:)),
+            backdrop: collection.backdropUrl.flatMap(URL.init(string:))
+        )
+        guard var item = EveyMapper.item(
+            EveyMedia(id: collection.id, title: collection.name, overview: collection.overview),
+            as: .collection
+        ) else { return nil }
+        // A collection with a picture of its own isn't drawn as a collage of its titles' posters.
+        item.posterURL = collection.posterUrl.flatMap(URL.init(string:))
+        rememberCollection(item)
+        return item
+    }
+
     func allCollections() async throws -> [MediaItem] {
         let list = try await api.decode(Collections.self, "/api/v1/collections").collections ?? []
-        return list.compactMap { collection in
-            rememberArtwork(
-                id: collection.id,
-                poster: collection.posterUrl.flatMap(URL.init(string:)),
-                backdrop: collection.backdropUrl.flatMap(URL.init(string:))
-            )
-            let item = EveyMapper.item(
-                EveyMedia(id: collection.id, title: collection.name, overview: collection.overview),
-                as: .collection
-            )
-            if let item { rememberCollection(item) }
-            return item
-        }
+        return list.compactMap(collectionItem)
+    }
+
+    /// A collection by id. This session may not have listed collections yet (Home restored from its cache), and a
+    /// collection isn't a media item, so ask the collections route rather than the media one.
+    func resolveCollection(id: String) async -> MediaItem? {
+        if let known = knownCollection(id) { return known }
+        guard let detail = try? await api.decode(CollectionDetail.self, "/api/v1/collections/\(id)"),
+              let collection = detail.collection else { return nil }
+        return collectionItem(collection)
     }
 
     func collectionMembers(id: String) async throws -> [MediaItem] {

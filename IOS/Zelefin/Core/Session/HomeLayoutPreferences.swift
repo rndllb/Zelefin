@@ -89,6 +89,7 @@ enum HomeRowKind: String, CaseIterable, Identifiable, Hashable, Sendable {
         case "library-shows": return HomeRowKind.recentlyAddedShows
         default:
             if id.hasPrefix("recommend-") { return HomeRowKind.recommendations }
+            if id.hasPrefix("library-shows-") { return HomeRowKind.recentlyAddedShows }
             if id.hasPrefix("library-") { return HomeRowKind.recentlyAddedMovies }
             return nil
         }

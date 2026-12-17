@@ -35,6 +35,9 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,7 +103,11 @@ internal val DockIdleTint = Color.White.copy(alpha = 0.94f)
 private const val DockMinimizeTravelPx = 36f
 
 internal fun dockBarHeight(showsNames: Boolean = TabPreferences.showsNames): Dp =
-    if (showsNames) DockLabeledHeight else DockIconOnlyHeight
+    if (!ZelefinThemes.current.usesGlass) MaterialDockHeight
+    else if (showsNames) DockLabeledHeight else DockIconOnlyHeight
+
+/** Material 3 navigation bar height. */
+internal val MaterialDockHeight = 80.dp
 
 /**
  * Space under the dock. Like iOS, the bar dips into the gesture-bar inset (about 20dp up),
@@ -108,6 +115,7 @@ internal fun dockBarHeight(showsNames: Boolean = TabPreferences.showsNames): Dp 
  */
 @Composable
 internal fun dockBottomInset(): Dp {
+    if (!ZelefinThemes.current.usesGlass) return WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val buttons = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
     return if (buttons > 0.dp) buttons + DockBottomGap else (nav - 4.dp).coerceAtLeast(12.dp)
@@ -167,6 +175,10 @@ fun ZelefinGlassDock(
     onStopNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (!ZelefinThemes.current.usesGlass) {
+        MaterialDock(currentTab, currentRoomId, entries, nowPlaying, session, onSelectEntry, onOpenNowPlaying, onStopNowPlaying, modifier)
+        return
+    }
     val tabs = entries.filter { it.tab != AppTab.Search }
     val search = entries.firstOrNull { it.tab == AppTab.Search }
     val selectedIndex = tabs.indexOfFirst { currentTab == it.tab && (it.room == null || it.room.id == currentRoomId) }
@@ -541,5 +553,89 @@ private fun MiniTransportButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+    }
+}
+
+
+/** Material 3 navigation bar: edge to edge, tonal surface, a pill behind the selected icon, labels always on. */
+@Composable
+private fun MaterialDock(
+    currentTab: AppTab,
+    currentRoomId: String?,
+    entries: List<DockEntry>,
+    nowPlaying: MediaItem?,
+    session: SavedSession?,
+    onSelectEntry: (DockEntry) -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    onStopNowPlaying: () -> Unit,
+    modifier: Modifier,
+) {
+    val inset = dockBottomInset()
+    Column(modifier.fillMaxWidth()) {
+        if (nowPlaying != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(DockMiniPlayerHeight),
+            ) {
+                DockMiniPlayer(
+                    item = nowPlaying,
+                    session = session,
+                    collapse = 0f,
+                    onOpen = onOpenNowPlaying,
+                    onStop = onStopNowPlaying,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                )
+            }
+            Spacer(Modifier.height(DockGap))
+        }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().height(MaterialDockHeight + inset).padding(bottom = inset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (entry in entries) {
+                    val selected = currentTab == entry.tab && (entry.room == null || entry.room.id == currentRoomId)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClickLabel = entry.title,
+                            ) { onSelectEntry(entry) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(64.dp, 32.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DockTabIcon(
+                                entry.tab,
+                                selected = selected,
+                                description = null,
+                                tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp),
+                                room = entry.room,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            entry.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

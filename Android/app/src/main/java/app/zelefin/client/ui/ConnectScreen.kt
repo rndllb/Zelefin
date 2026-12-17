@@ -103,7 +103,9 @@ private val Divider = Color.White.copy(alpha = 0.12f)
 private val Failure = Color(1f, 0.38f, 0.38f)
 /** Sign-in colours, taken from the Zelefin icon: its navy ground and the iridescent faces of the mark. Matches iOS `LoginPalette`. */
 internal object LoginPalette {
-    val Canvas = Color(0.034f, 0.036f, 0.181f)
+    /** The icon background: navy #040E22 at the bottom rising to #0D2347. */
+    val Canvas = Color(0xFF040E22)
+    val CanvasTop = Color(0xFF0D2347)
     val Lavender = Color(0.70f, 0.55f, 0.78f)
     val Sky = Color(0.57f, 0.70f, 0.91f)
     val Periwinkle = Color(0.60f, 0.59f, 0.82f)
@@ -143,7 +145,6 @@ fun ConnectScreen(
     var advanced by rememberSaveable { mutableStateOf(state.gatewayId.isNotBlank() || state.gatewaySecret.isNotBlank()) }
     var gatewayId by rememberSaveable { mutableStateOf(state.gatewayId) }
     var gatewaySecret by rememberSaveable { mutableStateOf(state.gatewaySecret) }
-    var passwordHelp by rememberSaveable { mutableStateOf(false) }
     val serverFocus = androidx.compose.runtime.remember { FocusRequester() }
     val usernameFocus = androidx.compose.runtime.remember { FocusRequester() }
     val passwordFocus = androidx.compose.runtime.remember { FocusRequester() }
@@ -196,7 +197,6 @@ fun ConnectScreen(
             icon = Icons.Filled.Lock,
             placeholder = stringResource(R.string.connect_password),
             password = true,
-            forgot = { passwordHelp = true },
             keyboard = KeyboardType.Password,
             ime = ImeAction.Go,
             focusRequester = passwordFocus,
@@ -289,7 +289,7 @@ fun ConnectScreen(
                 }
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(LoginPalette.Lavender.copy(alpha = 0.30f), LoginPalette.Sky.copy(alpha = 0.14f), LoginPalette.Canvas),
+                        colors = listOf(LoginPalette.CanvasTop, LoginPalette.Canvas),
                         center = Offset(size.width / 2f, 0f),
                         radius = radius,
                     ),
@@ -593,16 +593,6 @@ fun ConnectScreen(
         }
     }
 
-    val haze = LocalZelefinHaze.current
-    PresentZelefinOverlay(visible = passwordHelp && haze != null) {
-        val hazeState = haze ?: return@PresentZelefinOverlay
-        ZelefinGlassAlert(
-            hazeState = hazeState,
-            title = "Password",
-            message = "Reset your password on the server, or ask the person who runs it.",
-            onDismiss = { passwordHelp = false },
-        )
-    }
 }
 
 @Composable
@@ -662,7 +652,6 @@ internal fun LoginField(
     onChange: (String) -> Unit,
     placeholder: String = "",
     password: Boolean = false,
-    forgot: (() -> Unit)? = null,
     keyboard: KeyboardType = KeyboardType.Text,
     ime: ImeAction = ImeAction.Default,
     focusRequester: FocusRequester? = null,
@@ -685,18 +674,6 @@ internal fun LoginField(
                 fontSize = 12.sp,
                 letterSpacing = 0.6.sp,
             )
-            if (forgot != null) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.connect_forgot).uppercase(),
-                    color = LoginPalette.Periwinkle,
-                    fontFamily = ZelefinFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    letterSpacing = 0.8.sp,
-                    modifier = Modifier.clickable(onClick = forgot),
-                )
-            }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

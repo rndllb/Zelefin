@@ -22,7 +22,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import app.zelefin.client.looksLikeRecordings
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
@@ -125,7 +141,8 @@ val LocalZelefinGlassHost = staticCompositionLocalOf<ZelefinGlassHost?> { null }
 val ZelefinOverlayShape = RoundedCornerShape(28.dp)
 
 /** iOS context menu and `.pickerStyle(.menu)` corner. */
-val ZelefinMenuShape = RoundedCornerShape(32.dp)
+val ZelefinMenuShape: RoundedCornerShape
+    get() = if (ZelefinThemes.current.usesGlass) RoundedCornerShape(32.dp) else RoundedCornerShape(16.dp)
 
 /** Floor for a content-sized menu so a short label still has side room. */
 val ZelefinMenuMinWidth = 250.dp
@@ -464,7 +481,7 @@ fun ZelefinGlassDiscs(hazeState: ZelefinHazeState, host: ZelefinGlassHost, page:
                 // Same live liquid glass the dock uses, drawn behind the control's icon.
                 // iOS's .regular glass on a floating control: frosted and lighter than the page behind it, not dark like the dock.
                 LiquidGlassPane(minOf(width, height) / 2, Modifier.matchParentSize(), style = regularGlassStyle())
-                val iconTint = MaterialTheme.colorScheme.onSurface
+                val iconTint = if (ZelefinThemes.current.usesGlass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer
                 val face = disc.face
                 if (face != null) {
                     face()
@@ -529,6 +546,10 @@ internal fun DockTabIcon(
     modifier: Modifier = Modifier,
     room: LibraryRoom? = null,
 ) {
+    if (!ZelefinThemes.current.usesGlass) {
+        Icon(materialDockIcon(tab, selected, room), contentDescription = description, tint = tint, modifier = modifier)
+        return
+    }
     if (tab == AppTab.Room && room != null) {
         Icon(painter = painterResource(LibraryIcons.icon(room, selected)), contentDescription = description, tint = tint, modifier = modifier)
     } else if (tab == AppTab.Favorites) {
@@ -585,4 +606,25 @@ private fun dockIcon(tab: AppTab, selected: Boolean): Int = when (tab) {
     AppTab.Library, AppTab.Room, AppTab.Favorites -> if (selected) R.drawable.iconsax_library_filled else R.drawable.iconsax_library
     AppTab.Search -> if (selected) R.drawable.iconsax_search_filled else R.drawable.iconsax_search
     AppTab.Collections -> if (selected) R.drawable.iconsax_collections_filled else R.drawable.iconsax_collections
+}
+
+
+/** The Material 3 theme's dock glyphs: stock Material icons, filled when selected. */
+internal fun materialDockIcon(tab: AppTab, selected: Boolean, room: LibraryRoom? = null): ImageVector {
+    if (room != null) {
+        return when {
+            room.looksLikeRecordings -> if (selected) Icons.Filled.Videocam else Icons.Outlined.Videocam
+            room.kind == app.zelefin.client.LibraryKind.YouTube -> if (selected) Icons.Filled.SmartDisplay else Icons.Outlined.SmartDisplay
+            else -> if (selected) Icons.Filled.VideoLibrary else Icons.Outlined.VideoLibrary
+        }
+    }
+    return when (tab) {
+        AppTab.Home -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+        AppTab.Movies -> if (selected) Icons.Filled.Movie else Icons.Outlined.Movie
+        AppTab.Shows -> if (selected) Icons.Filled.Tv else Icons.Outlined.Tv
+        AppTab.Library, AppTab.Room -> if (selected) Icons.Filled.VideoLibrary else Icons.Outlined.VideoLibrary
+        AppTab.Search -> Icons.Filled.Search
+        AppTab.Collections -> if (selected) Icons.Filled.CollectionsBookmark else Icons.Outlined.CollectionsBookmark
+        AppTab.Favorites -> if (selected) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
+    }
 }

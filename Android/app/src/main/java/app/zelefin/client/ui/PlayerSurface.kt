@@ -78,6 +78,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -1224,6 +1225,22 @@ private fun Scrubber(
         contentAlignment = Alignment.CenterStart,
     ) {
         val width = maxWidth
+        if (!ZelefinThemes.current.usesGlass) {
+            val scheme = MaterialTheme.colorScheme
+            val track = if (dragging) 14.dp else 12.dp
+            val gap = 6.dp
+            Box(Modifier.fillMaxWidth().height(track).clip(RoundedCornerShape(50)).background(scheme.secondaryContainer))
+            Box(Modifier.width((width * buffered).coerceAtLeast(4.dp)).height(track).clip(RoundedCornerShape(50)).background(scheme.primary.copy(alpha = 0.35f)))
+            Box(Modifier.width((width * fraction - gap).coerceAtLeast(4.dp)).height(track).clip(RoundedCornerShape(50)).background(scheme.primary))
+            Box(
+                Modifier
+                    .offset { IntOffset(((width * fraction) - 2.dp).roundToPx(), 0) }
+                    .size(4.dp, if (dragging) 36.dp else 32.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(scheme.primary),
+            )
+            return@BoxWithConstraints
+        }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -1832,11 +1849,11 @@ internal fun PlayerMenuPanel(
                                 },
                                 valueRange = -10f..10f,
                                 steps = 79,
-                                colors = SliderDefaults.colors(
+                                colors = if (ZelefinThemes.current.usesGlass) SliderDefaults.colors(
                                     thumbColor = Color.White,
                                     activeTrackColor = Color.White,
                                     inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-                                ),
+                                ) else SliderDefaults.colors(),
                             )
                             Text(stringResource(R.string.common_reset),
                                 color = Color.White.copy(alpha = 0.72f),

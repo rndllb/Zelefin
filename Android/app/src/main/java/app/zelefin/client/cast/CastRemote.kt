@@ -190,7 +190,7 @@ fun CastRemoteSurface(
                     position = time
                     ZelefinCast.seek(context, time)
                 },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(0.24f)),
+                colors = if (app.zelefin.client.ui.ZelefinThemes.current.usesGlass) SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(0.24f)) else SliderDefaults.colors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -201,7 +201,7 @@ fun CastRemoteSurface(
                     volume = it.toDouble()
                     ZelefinCast.setVolume(context, volume)
                 },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(0.24f)),
+                colors = if (app.zelefin.client.ui.ZelefinThemes.current.usesGlass) SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(0.24f)) else SliderDefaults.colors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))

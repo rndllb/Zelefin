@@ -228,6 +228,10 @@ fun SettingsSliderRow(
             }
         }
         val shown = value.coerceIn(range.start, range.endInclusive)
+        if (!ZelefinThemes.current.usesGlass) {
+            Slider(value = shown, onValueChange = onChange, valueRange = range, steps = steps)
+            return@Column
+        }
         Slider(
             value = shown,
             onValueChange = onChange,

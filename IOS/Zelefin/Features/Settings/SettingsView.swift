@@ -199,6 +199,9 @@ struct SettingsView: View {
             settingsRow(AppLanguage.string("settings.interface", default: "Interface"), systemImage: "rectangle.3.group", subtitle: interfaceSubtitle) {
                 TabCustomizationView()
             }
+            settingsRow(AppLanguage.string("settings.language.header", default: "Language"), systemImage: "globe", subtitle: AppLanguage.string("settings.language_subtitle", default: "Menus and labels")) {
+                LanguageSettingsView()
+            }
             settingsRow(AppLanguage.string("settings.log", default: "Log"), systemImage: "doc.text", subtitle: AppLanguage.string("settings.log_subtitle", default: "What Zelefin did, to read or send")) {
                 LogView()
             }

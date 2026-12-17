@@ -7,7 +7,7 @@ import app.zelefin.core.SavedSession
 import app.zelefin.core.ServerUrl
 import app.zelefin.core.ZelefinException
 
-/** Jellyfin serves the original file directly. */
+/** Jellyfin and Evey serve the original file directly. */
 class SessionDownloadBackend : DownloadBackend {
     /**
      * Silo names each version by its own source id and accepts it in the item position; Jellyfin's equals
@@ -16,6 +16,16 @@ class SessionDownloadBackend : DownloadBackend {
      */
     override suspend fun prepare(item: MediaItem, session: SavedSession): DownloadAsset {
         val token = session.accessToken
+        if (session.isEveyServer) {
+            // Evey serves the original file at one route, with byte ranges so a paused download resumes.
+            val url = ServerUrl.resolve(session.serverUrl, "/api/v1/media/${item.id}/download", null)
+                ?: throw ZelefinException.missingStreamUrl()
+            val headers = buildMap {
+                put("Authorization", "Bearer $token")
+                putAll(GatewayCredentials.headers())
+            }
+            return DownloadAsset(url = url, headers = headers)
+        }
         val fileId = item.mediaSourceId?.takeIf { it.isNotBlank() && !session.isEmbyServer } ?: item.id
         val embyVersion = item.mediaSourceId?.takeIf { it.isNotBlank() && session.isEmbyServer }
         val path = if (embyVersion != null) "/Items/$fileId/Download?MediaSourceId=$embyVersion" else "/Items/$fileId/Download"

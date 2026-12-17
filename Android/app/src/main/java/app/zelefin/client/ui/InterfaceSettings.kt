@@ -1,5 +1,6 @@
 package app.zelefin.client.ui
 
+import androidx.compose.material.icons.outlined.Palette
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -135,26 +136,12 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
 
     AccentSection()
 
-    SettingsHeader(stringResource(R.string.settings_language_header))
     SettingsCard {
-        SettingsMenuPicker(
-            label = stringResource(R.string.settings_language_app),
-            choices = AppLanguage.entries.map { language ->
-                val label = if (language == AppLanguage.SYSTEM) {
-                    stringResource(R.string.settings_language_system)
-                } else {
-                    language.nativeName
-                }
-                SettingsChoice(language, label)
-            },
-            selected = AppLanguage.current,
-            onSelect = { language ->
-                if (language == AppLanguage.current) return@SettingsMenuPicker
-                AppLanguage.set(context, language)
-            },
-        )
+        SettingsToggleRow(stringResource(R.string.settings_page_backdrops), PageBackdropPreferences.enabled, onChange = { on ->
+            PageBackdropPreferences.setEnabled(context, on)
+        })
     }
-    SettingsFooter(stringResource(R.string.settings_language_footer))
+    SettingsFooter(stringResource(R.string.settings_page_backdrops_footer))
 
     val merged = HomeLayoutPreferences.mergeContinueAndNextUp
     SettingsCard {
@@ -211,14 +198,11 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
     }
     SettingsFooter(stringResource(R.string.settings_poster_badges_footer))
 
-    SettingsCard {
-        SettingsToggleRow(stringResource(R.string.settings_page_backdrops), PageBackdropPreferences.enabled, onChange = { on ->
-            PageBackdropPreferences.setEnabled(context, on)
-        })
+    Spacer(Modifier.height(20.dp))
+    SettingsGroup {
+        SettingsNavRow("Theme", Icons.Outlined.Palette, summary = ZelefinThemes.current.title, onClick = { model.openSettingsTopic("theme") })
     }
-    SettingsFooter(stringResource(R.string.settings_page_backdrops_footer))
-
-    LiquidGlassSettings(state)
+    SettingsFooter("Liquid Glass or Material 3, and the glass adjuster.")
 
     SettingsHeader(stringResource(R.string.settings_home))
     ReorderableCards(
@@ -762,7 +746,7 @@ internal fun AccentSection() {
 
     SettingsHeader(stringResource(R.string.settings_accent_color))
     SettingsCard {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.padding(top = SettingsContentInset - 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -776,7 +760,13 @@ internal fun AccentSection() {
                     Box(
                         Modifier
                             .size(54.dp)
-                            .background(active.color.copy(alpha = 0.28f), CircleShape),
+                            .background(
+                                Brush.radialGradient(
+                                    0.55f to active.color.copy(alpha = 0.34f),
+                                    1f to Color.Transparent,
+                                ),
+                                CircleShape,
+                            ),
                     )
                     Box(
                         Modifier
@@ -1083,7 +1073,7 @@ private fun AccentColorPickerPanel(onDismiss: () -> Unit) {
 
 /** Liquid Glass look for the dock, mini player, and floating buttons, with a live preview. */
 @Composable
-private fun LiquidGlassSettings(state: ZelefinUiState) {
+internal fun LiquidGlassSettings(state: ZelefinUiState) {
     val context = LocalContext.current
     val mode = GlassPreferences.mode
     val style = GlassPreferences.style
@@ -1138,4 +1128,31 @@ private fun LiquidGlassSettings(state: ZelefinUiState) {
         }
     }
     SettingsFooter("Clears your slider changes and goes back to Clear.")
+}
+
+
+/** App language on its own Settings page, like iOS `LanguageSettingsView`. */
+@Composable
+fun LanguageSettings() {
+    val context = LocalContext.current
+    SettingsCard {
+        SettingsMenuPicker(
+            label = stringResource(R.string.settings_language_app),
+            choices = AppLanguage.entries.map { language ->
+                val label = if (language == AppLanguage.SYSTEM) {
+                    stringResource(R.string.settings_language_system)
+                } else {
+                    language.nativeName
+                }
+                SettingsChoice(language, label)
+            },
+            selected = AppLanguage.current,
+            onSelect = { language ->
+                if (language == AppLanguage.current) return@SettingsMenuPicker
+                AppLanguage.set(context, language)
+            },
+        )
+    }
+    SettingsFooter(stringResource(R.string.settings_language_footer))
+
 }

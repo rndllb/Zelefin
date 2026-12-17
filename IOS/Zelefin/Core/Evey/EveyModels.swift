@@ -106,6 +106,20 @@ struct EveyUserData: Decodable, Hashable, Sendable {
     var lastPlayedAt: String?
 }
 
+/// One picture the server knows for a title; only its kind matters here.
+struct EveyArtworkEntry: Decodable, Hashable, Sendable {
+    var type: String?
+}
+
+/// A trailer Evey lists for a title: a site and key (YouTube, Vimeo), or a plain link an admin added.
+struct EveyTrailerEntry: Decodable, Hashable, Sendable {
+    var site: String?
+    var key: String?
+    var type: String?
+    var official: Bool?
+    var url: String?
+}
+
 struct EveyMedia: Decodable, Hashable, Sendable {
     var id: String
     var libraryId: String?
@@ -134,6 +148,11 @@ struct EveyMedia: Decodable, Hashable, Sendable {
     var seasonTitle: String?
     var seasonIndexNumber: Int?
     var userData: EveyUserData?
+    var artwork: [EveyArtworkEntry]?
+    var trailers: [EveyTrailerEntry]?
+
+    /// Evey answers an empty 204 for a title with no logo, so only ask for the ones it lists.
+    var hasLogo: Bool { artwork?.contains { $0.type == "ARTWORK_TYPE_LOGO" } ?? false }
 }
 
 struct EveyMediaPage: Decodable, Sendable {

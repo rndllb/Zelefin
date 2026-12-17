@@ -18,7 +18,6 @@ struct ConnectView: View {
     @State private var signInError: String?
     @State private var testMessage: String?
     @State private var testDidSucceed = false
-    @State private var showsPasswordHelp = false
     @State private var showsAccessGateway = false
     @State private var quickConnectCode: String?
     @State private var isStartingQuickConnect = false
@@ -121,11 +120,6 @@ struct ConnectView: View {
             testMessage = nil
         }
         .task(id: address) { await loadBranding() }
-        .alert(AppLanguage.string("ui.password_help", default: "Password help"), isPresented: $showsPasswordHelp) {
-            Button(AppLanguage.string("common.ok", default: "OK"), role: .cancel) {}
-        } message: {
-            Text(AppLanguage.string("connect.reset_password_help", default: "Reset your password on the server, or ask the person who runs it."))
-        }
     }
 
     private var signInScroll: some View {
@@ -363,16 +357,6 @@ struct ConnectView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(LoginPalette.captionText)
                     .tracking(0.6)
-                Spacer(minLength: 8)
-                Button {
-                    showsPasswordHelp = true
-                } label: {
-                    Text(AppLanguage.string("connect.forgot", default: "FORGOT"))
-                        .font(.caption.weight(.bold))
-                        .tracking(0.8)
-                        .foregroundStyle(LoginPalette.periwinkle)
-                }
-                .buttonStyle(.plain)
             }
 
             HStack(alignment: .center, spacing: 12) {
@@ -1271,19 +1255,7 @@ extension ConnectView {
                 placeholder: AppLanguage.string("connect.password", default: "Password"),
                 secure: true,
                 field: .password,
-                trailing: {
-                    Button {
-                        showsPasswordHelp = true
-                    } label: {
-                        Text(AppLanguage.string("connect.forgot", default: "FORGOT"))
-                            .font(.system(size: 14, weight: .bold))
-                            .tracking(0.8)
-                            .foregroundStyle(LoginPalette.periwinkle)
-                            .modifier(TVLoginFocus())
-                    }
-                    .buttonStyle(TVPlainButtonStyle())
-                    .focusEffectDisabled()
-                }
+                trailing: { EmptyView() }
             ) {
                 TVLoginTextInput(
                     text: $password,

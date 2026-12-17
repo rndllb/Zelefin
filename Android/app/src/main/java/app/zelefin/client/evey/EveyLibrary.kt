@@ -34,6 +34,8 @@ import app.zelefin.core.PlaybackPlan
 import app.zelefin.core.PlaybackQueueKind
 import app.zelefin.core.PlaybackResumePolicy
 import app.zelefin.core.TitleDetail
+import app.zelefin.core.TitleTrailer
+import app.zelefin.core.TrailerLinks
 import app.zelefin.core.VideoRange
 import app.zelefin.core.VideoResolution
 import app.zelefin.core.ZelefinException
@@ -152,8 +154,11 @@ class EveyLibrary(
                 else -> VideoResolution.Unknown
             },
             isFavorite = id in favorites,
-            posterUrl = art(id, if (episode) "still" else "poster", 400),
-            backdropUrl = art(id, if (episode) "still" else "backdrop", 1280),
+            // Evey keeps an episode's picture under "backdrop"; its "still" route is always empty.
+            posterUrl = art(id, if (episode) "backdrop" else "poster", 400),
+            backdropUrl = art(id, "backdrop", 1280),
+            // Evey answers an empty 204 for a title with no logo, so only point at the ones it lists.
+            logoUrl = if (raw.objects("artwork").any { it.str("type") == "ARTWORK_TYPE_LOGO" }) art(id, "logo", 720) else null,
             premiereDate = raw.str("premiereDate"),
         )
     }
@@ -325,7 +330,8 @@ class EveyLibrary(
         query: CatalogBrowseQuery = CatalogBrowseQuery(),
         onPage: (List<MediaItem>) -> Unit = {},
     ): List<MediaItem> = withContext(Dispatchers.IO) {
-        if (BaseItemKind.BOX_SET in scope.kinds) {
+        // A Movies library asks for movies and box sets together; only a box-set-only scope is the Collections page.
+        if (scope.kinds.isNotEmpty() && scope.kinds.all { it == BaseItemKind.BOX_SET }) {
             return@withContext allCollections().also(onPage)
         }
         val streamPages = query.isDefault
@@ -470,8 +476,27 @@ class EveyLibrary(
             val seasons = async { if (item.kind == MediaKind.Series) runCatching { seasons(id) }.getOrDefault(emptyList()) else emptyList() }
             val episodes = async { if (item.kind == MediaKind.Series) runCatching { episodes(id) }.getOrDefault(emptyList()) else emptyList() }
             val related = async { runCatching { feed("similar/$id", PlaybackQueueKind.Resume, 16) }.getOrDefault(emptyList()) }
-            TitleDetail(item = item, seasons = seasons.await(), episodes = episodes.await(), related = related.await())
+            TitleDetail(item = item, seasons = seasons.await(), episodes = episodes.await(), related = related.await(), trailers = trailers(raw))
         }
+    }
+
+    /** Evey lists a title's trailers as a site and a key (YouTube or Vimeo), or a plain `url` an admin added. */
+    private fun trailers(raw: JsonObject): List<TitleTrailer> {
+        val seen = linkedSetOf<String>()
+        return raw.objects("trailers")
+            .sortedByDescending { it.str("official") == "true" }
+            .mapNotNull { entry ->
+                val key = entry.str("key").orEmpty()
+                val link = when {
+                    entry.str("url").orEmpty().isNotBlank() -> entry.str("url")
+                    entry.str("site").equals("YouTube", true) && key.isNotBlank() -> "https://www.youtube.com/watch?v=$key"
+                    entry.str("site").equals("Vimeo", true) && key.isNotBlank() -> "https://vimeo.com/$key"
+                    else -> null
+                }
+                val kind = entry.str("type")?.takeIf { it.isNotBlank() } ?: "Trailer"
+                val title = if (entry.str("official") == "true") "Official $kind" else kind
+                TrailerLinks.remote(link, title)?.takeIf { seen.add(it.id) }
+            }
     }
 
     suspend fun person(id: String): CreditPerson? = withContext(Dispatchers.IO) {

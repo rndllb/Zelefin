@@ -4286,6 +4286,7 @@
       }
     },
     "connect.forgot" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -5126,6 +5127,7 @@
       }
     },
     "connect.reset_password_help" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -42634,6 +42636,7 @@
       }
     },
     "ui.password_help" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {

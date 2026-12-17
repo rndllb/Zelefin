@@ -65,8 +65,9 @@ fun PageBackdropLayer() {
                 }
             },
         )
-        // The frosting: a milky veil over the blur, then an even dim.
-        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.05f)))
+        // The frosting: iOS lays .ultraThinMaterial at 70% over the blur, a dark gray veil that lifts the black and mutes
+        // the glow, then an even dim.
+        Box(Modifier.fillMaxSize().background(Color(0xFF3A3A3C).copy(alpha = 0.18f)))
         Box(Modifier.fillMaxSize().background(ZelefinBlack.copy(alpha = 0.3f)))
     }
 }

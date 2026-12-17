@@ -86,7 +86,7 @@ enum EveyMapper {
             thumbImageTag: artTag,
             backdropImageTag: artTag,
             backdropImageTags: [artTag],
-            logoImageTag: nil,
+            logoImageTag: raw.hasLogo ? artTag : nil,
             parentBackdropItemID: nil,
             parentThumbItemID: nil,
             parentThumbImageTag: nil,

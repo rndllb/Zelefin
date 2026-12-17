@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -851,7 +852,7 @@ private fun VersionButton(versions: List<MediaVersion>, chosen: String?, onOpen:
                 val next = coords.boundsInRoot()
                 if (anchor.value != next) anchor.value = next
             }
-            .zelefinGlassDisc("detail-version", "Version, $title", ImageVector.vectorResource(R.drawable.iconsax_layer)) {
+            .zelefinGlassDisc("detail-version", "Version, $title", if (ZelefinThemes.current.usesGlass) ImageVector.vectorResource(R.drawable.iconsax_layer) else Icons.Outlined.Layers) {
                 onOpen(anchor.value)
             },
     )

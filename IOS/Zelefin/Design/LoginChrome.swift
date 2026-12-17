@@ -4,7 +4,9 @@ import UIKit
 /// Shared sign-in canvas colors.
 /// Sign-in colours, taken from the Zelefin icon: its navy ground and the iridescent faces of the mark.
 enum LoginPalette {
-    static let canvas = Color(red: 0.034, green: 0.036, blue: 0.181)
+    /// The icon background: navy #040E22 at the bottom rising to #0D2347.
+    static let canvas = Color(red: 0.016, green: 0.055, blue: 0.133)
+    static let canvasTop = Color(red: 0.051, green: 0.137, blue: 0.278)
     static let lavender = Color(red: 0.70, green: 0.55, blue: 0.78)
     static let sky = Color(red: 0.57, green: 0.70, blue: 0.91)
     static let periwinkle = Color(red: 0.60, green: 0.59, blue: 0.82)
@@ -30,8 +32,7 @@ struct LoginCanvasGlow: View, Equatable {
 
             RadialGradient(
                 colors: [
-                    LoginPalette.lavender.opacity(0.30),
-                    LoginPalette.sky.opacity(0.14),
+                    LoginPalette.canvasTop,
                     LoginPalette.canvas
                 ],
                 center: .top,

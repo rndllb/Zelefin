@@ -27,20 +27,8 @@ struct TabCustomizationView: View {
     @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
     @AppStorage(PageBackdropPreferences.enabledKey) private var pageBackdrops = true
-    @AppStorage(AppLanguage.storageKey) private var appLanguageRaw = AppLanguage.system.rawValue
 
     @Environment(\.editMode) private var editMode
-
-    private var appLanguage: Binding<AppLanguage> {
-        Binding(
-            get: { AppLanguage.stored(from: appLanguageRaw) },
-            set: { next in
-                // Write through AppStorage only — do not rebuild the root view identity
-                // (that was popping this Settings stack and crashing the picker).
-                appLanguageRaw = next.rawValue
-            }
-        )
-    }
 
     private var isEditing: Bool {
         editMode?.wrappedValue.isEditing == true
@@ -76,19 +64,6 @@ struct TabCustomizationView: View {
                 Toggle(AppLanguage.string("settings.accent_background", default: "Accent Background"), isOn: $pageBackdrops)
             } footer: {
                 Text(AppLanguage.string("settings.accent_background_footer", default: "Puts a soft, blurred gradient of your accent color behind your main pages. Turn off for plain backgrounds."))
-            }
-            .zelefinRowBackground()
-
-            Section {
-                Picker(AppLanguage.string("settings.language.app", default: "App Language"), selection: appLanguage) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.nativeName).tag(language)
-                    }
-                }
-            } header: {
-                Text(AppLanguage.string("settings.language.header", default: "Language"))
-            } footer: {
-                Text(AppLanguage.string("settings.language.footer", default: "Controls Zelefin’s menus and labels. Audio and subtitle language stay under Playback. System follows the device language."))
             }
             .zelefinRowBackground()
 
@@ -377,7 +352,6 @@ struct TabCustomizationView: View {
     private var sidebarBlocks: [LibraryPageBlock] {
         [LibraryPageBlock.collections, .favorites, .watchlist, .genres, .downloaded].filter { block in
             !(block == .watchlist && (session.isSiloServer || session.isEveyServer))
-                && !(session.isEveyServer && (block == .collections || block == .downloaded))
         }
     }
 

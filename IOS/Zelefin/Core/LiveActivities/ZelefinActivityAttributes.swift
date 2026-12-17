@@ -23,7 +23,7 @@ struct ZelefinActivityAttributes: ActivityAttributes {
         var isPaused: Bool
         var isFinished: Bool
         var isFailed: Bool
-        /// Interface accent hex (`#RRGGBB`). Defaults to periwinkle when omitted.
+        /// Interface accent hex (`#RRGGBB`). Defaults to midnight when omitted.
         var accentHex: String
         /// Short capsule label (e.g. DOWNLOADING, SYNCPLAY, PENDING).
         var badgeLabel: String?
@@ -57,7 +57,7 @@ struct ZelefinActivityAttributes: ActivityAttributes {
             badgeLabel = try container.decodeIfPresent(String.self, forKey: .badgeLabel)
         }
 
-        static let defaultAccentHex = "#9996D1"
+        static let defaultAccentHex = "#4C7DD9"
 
         var percentText: String? {
             guard let fraction else { return nil }
