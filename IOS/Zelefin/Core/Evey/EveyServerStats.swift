@@ -139,7 +139,11 @@ extension EveyLibraryClient {
         stats.plays = Int(raw.totalPlays?.value ?? 0)
         stats.titles = Int(raw.uniqueItemsWatched?.value ?? 0)
         stats.genres = (raw.genres ?? [])
-            .sorted { seconds($0.totalTimeMs) > seconds($1.totalTimeMs) }
+            // Evey lists tied genres in a different order each time, so ties go alphabetically.
+            .sorted {
+                let (a, b) = (seconds($0.totalTimeMs), seconds($1.totalTimeMs))
+                return a != b ? a > b : ($0.genre ?? "") < ($1.genre ?? "")
+            }
             .prefix(8)
             .compactMap { genre in
                 genre.genre.map { .init(id: $0, watchTime: seconds(genre.totalTimeMs), percent: Int((genre.percent?.value ?? 0).rounded())) }

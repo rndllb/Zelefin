@@ -262,7 +262,9 @@ final class SessionStore {
         }
         if account.isEveyServer {
             guard account.accountID == session?.accountID else { return nil }
-            return siloProfiles.first(where: { $0.id == account.userID })?.avatarURL
+            guard let url = siloProfiles.first(where: { $0.id == account.userID })?.avatarURL else { return nil }
+            // A new picture keeps the same address, so the revision keeps the old one from being reused.
+            return avatarRevision == 0 ? url : ServerURL.appending([("r", "\(avatarRevision)")], to: url)
         }
         let builder: ArtworkURLBuilder
         if account.isEmbyServer {
@@ -582,8 +584,10 @@ final class SessionStore {
     /// Evey's profiles in the shape the household picker already draws.
     private static func householdProfiles(_ profiles: [EveyProfile], serverURL: URL) -> [SiloProfile] {
         profiles.map { profile in
-            let path = profile.avatarPath ?? ""
-            let avatar: URL? = path.isEmpty ? nil : URL(string: path, relativeTo: serverURL)?.absoluteURL
+            // The picture is served by the profile, not at the stored file path (that address is Evey's web app).
+            let avatar: URL? = (profile.avatarPath ?? "").isEmpty
+                ? nil
+                : ServerURL.resolve(base: serverURL, path: "/api/v1/profiles/\(profile.id)/avatar")
             return SiloProfile(
                 id: profile.id,
                 name: profile.name,
@@ -592,7 +596,7 @@ final class SessionStore {
                 hasPin: profile.hasPin == true,
                 isChild: profile.isKids == true,
                 isPrimary: profile.isDefault == true,
-                avatarSource: nil
+                avatarSource: (profile.avatarPath ?? "").isEmpty ? nil : "upload"
             )
         }
     }
@@ -1190,6 +1194,18 @@ final class SessionStore {
                 jpeg: jpeg
             )
             replaceSiloProfile(updated)
+            avatarRevision += 1
+            return
+        }
+        if session?.isEveyServer == true, let link = session?.eveyLink, let api = eveyLibrary?.api {
+            guard !jpeg.isEmpty else { throw ZelefinError.server("Zelefin could not read that photo.") }
+            guard jpeg.count <= 10 * 1_024 * 1_024 else {
+                throw ZelefinError.server("Choose a photo smaller than 10 MB.")
+            }
+            try await api.uploadAvatar(profileID: link.profileID, jpeg: jpeg)
+            if let list = try? await api.decode(EveyProfileList.self, "/api/v1/users/\(link.accountUserID)/profiles") {
+                siloProfiles = Self.householdProfiles(list.profiles ?? [], serverURL: api.serverURL)
+            }
             avatarRevision += 1
             return
         }

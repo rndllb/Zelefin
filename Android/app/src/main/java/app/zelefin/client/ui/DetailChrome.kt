@@ -883,11 +883,11 @@ private fun VersionMenu(
                     .heightIn(max = screenHeight - 24.dp)
                     .verticalScroll(rememberScrollState())
                     .zelefinMenuWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 Text(
                     versionMenuHeader(shown.item),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.6f),
                     fontFamily = ZelefinFont,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -1089,7 +1089,7 @@ private fun SeasonMenu(
                 .widthIn(max = 250.dp)
                 .zelefinGlassChrome(haze, ZelefinMenuShape)
                 .zelefinMenuWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 10.dp),
         ) {
             seasons.forEach { season ->
                 val selected = season.id == selectedId
@@ -1102,12 +1102,12 @@ private fun SeasonMenu(
                 ) {
                     Box(Modifier.width(22.dp)) {
                         if (selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.common_selected), tint = ZelefinCyan, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.common_selected), tint = Color.White, modifier = Modifier.size(16.dp))
                         }
                     }
                     Text(
                         season.seasonMenuTitle,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
                     )
                 }
             }

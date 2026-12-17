@@ -73,9 +73,9 @@ struct TabCustomizationView: View {
             .zelefinRowBackground()
 
             Section {
-                Toggle(AppLanguage.string("settings.page_backdrops", default: "Picture Backgrounds"), isOn: $pageBackdrops)
+                Toggle(AppLanguage.string("settings.accent_background", default: "Accent Background"), isOn: $pageBackdrops)
             } footer: {
-                Text(AppLanguage.string("settings.page_backdrops_footer", default: "Puts a soft, frosted picture from your library behind your main pages, chosen to match your accent color. Turn off for plain backgrounds."))
+                Text(AppLanguage.string("settings.accent_background_footer", default: "Puts a soft, blurred gradient of your accent color behind your main pages. Turn off for plain backgrounds."))
             }
             .zelefinRowBackground()
 

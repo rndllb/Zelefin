@@ -430,7 +430,7 @@ private fun TitleMorePanel(
                 .heightIn(max = screenHeight - 24.dp)
                 .verticalScroll(rememberScrollState())
                 .zelefinMenuWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 10.dp),
         ) {
             if (item.isYouTube) {
                 YouTubeMoreRows(
@@ -817,15 +817,15 @@ internal fun MoreRow(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val run = LocalMenuAction.current
-    val textTint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    val iconTint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val textTint = if (destructive) IOSColors.red else Color.White
+    val iconTint = textTint
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (detail == null) Modifier.height(44.dp) else Modifier.heightIn(min = 44.dp))
             .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (pressed) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null) {
                 if (dismissOnClick) run(onClick) else onClick()
             }
@@ -853,7 +853,7 @@ internal fun MoreRow(
                 Text(title, color = textTint, fontFamily = ZelefinFont, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     detail,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.6f),
                     fontFamily = ZelefinFont,
                     fontSize = 13.sp,
                     maxLines = 2,

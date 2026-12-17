@@ -222,7 +222,7 @@ internal fun DiscoverTitlePage(
                 Modifier
                     .zelefinGlassChrome(hazeState, ZelefinMenuShape)
                     .zelefinMenuWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 if (libraryItem != null && !fullyOnServer) {
                     MoreRow("View in Library", Icons.Outlined.VideoLibrary, { onOpenLibraryItem(libraryItem) })

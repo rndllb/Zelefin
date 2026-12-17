@@ -2099,32 +2099,58 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Watch history for the Stats page. Empty when the server can't list it. */
-    suspend fun loadWatchHistory(): Pair<List<WatchRecord>, WatchLibraryTotals> {
+    /**
+     * Watch history for the Stats page. Empty when the server can't list it. [onPartial] gets something to show
+     * before the full answer is in: the last saved stats, or on a first load the history without cast lists.
+     */
+    suspend fun loadWatchHistory(onPartial: (Pair<List<WatchRecord>, WatchLibraryTotals>) -> Unit): Pair<List<WatchRecord>, WatchLibraryTotals> {
         // The Library page and the Stats page both ask; reuse one load for ten minutes per user.
-        val key = _state.value.session?.userId.orEmpty()
+        val session = _state.value.session
+        val key = session?.userId.orEmpty()
         watchHistoryCache?.let { (cachedKey, at, value) ->
             if (cachedKey == key && System.currentTimeMillis() - at < 600_000L && value.first.isNotEmpty()) return value
         }
+        val name = java.security.MessageDigest.getInstance("SHA-256").digest("${session?.serverUrl}|$key".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val file = java.io.File(getApplication<Application>().cacheDir, "watch-stats-$name.json")
+        fun totals(): WatchLibraryTotals {
+            val counts = _state.value.libraryOverview.counts
+            return WatchLibraryTotals(
+                movies = counts?.movies ?: 0,
+                shows = counts?.shows ?: 0,
+                episodes = counts?.episodes ?: 0,
+                inProgress = _state.value.home.continueWatching.size,
+            )
+        }
+        suspend fun history(people: Boolean) =
+            pick({ it.watchHistory(people) }, { it.watchHistory(userUuid(), people) }, { it.watchHistory() })
         // A failed or interrupted load must never look like "no history": keep the last good answer, else let it fail.
+        var shown = watchHistoryCache?.takeIf { it.first == key }?.third ?: withContext(Dispatchers.IO) {
+            runCatching { kotlinx.serialization.json.Json.decodeFromString<SavedWatchStats>(file.readText()) }
+                .getOrNull()?.let { it.records to it.totals }
+        }
+        shown?.let(onPartial)
         val records = try {
-            pick({ it.watchHistory() }, { it.watchHistory(userUuid()) }, { it.watchHistory() })
+            if (shown == null) {
+                shown = (history(people = false) to totals()).also(onPartial)
+            }
+            history(people = true)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
-            watchHistoryCache?.takeIf { it.first == key && it.third.first.isNotEmpty() }?.let { return it.third }
+            shown?.let { return it }
             throw e
         }
-        val counts = _state.value.libraryOverview.counts
-        val result = records to WatchLibraryTotals(
-            movies = counts?.movies ?: 0,
-            shows = counts?.shows ?: 0,
-            episodes = counts?.episodes ?: 0,
-            inProgress = _state.value.home.continueWatching.size,
-        )
+        val result = records to totals()
         watchHistoryCache = Triple(key, System.currentTimeMillis(), result)
+        withContext(Dispatchers.IO) {
+            runCatching { file.writeText(kotlinx.serialization.json.Json.encodeToString(SavedWatchStats(result.first, result.second))) }
+        }
         return result
     }
+
+    @kotlinx.serialization.Serializable
+    private data class SavedWatchStats(val records: List<WatchRecord>, val totals: WatchLibraryTotals)
 
     private var watchHistoryCache: Triple<String, Long, Pair<List<WatchRecord>, WatchLibraryTotals>>? = null
 
@@ -2431,6 +2457,14 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             val jpeg = AccountPhoto.jpeg(getApplication(), uri)
             val profile = siloClientFor(session).uploadAvatar(link.profileId, link.profileToken, jpeg)
             applySiloProfile(session.accountId, profile)
+            return
+        }
+        if (session.isEveyServer) {
+            val jpeg = AccountPhoto.jpeg(getApplication(), uri)
+            val library = evey ?: throw ZelefinException.missingUser()
+            library.api.uploadAvatar(session.userId, jpeg)
+            _state.update { it.copy(avatarRevision = it.avatarRevision + 1) }
+            refreshHousehold()
             return
         }
         if (session.isSiloServer) throw ZelefinException.server("Change your profile picture in Silo.")

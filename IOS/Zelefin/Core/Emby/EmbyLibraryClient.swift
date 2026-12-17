@@ -137,7 +137,7 @@ final class EmbyLibraryClient: @unchecked Sendable {
         } ?? []
     }
 
-    func watchHistory() async -> [WatchRecord]? {
+    func watchHistory(includePeople: Bool) async -> [WatchRecord]? {
         var records: [WatchRecord] = []
         var start = 0
         let page = 500
@@ -150,7 +150,7 @@ final class EmbyLibraryClient: @unchecked Sendable {
                     ("Recursive", "true"),
                     ("SortBy", "DatePlayed"),
                     ("SortOrder", "Descending"),
-                    ("Fields", "Genres,People"),
+                    ("Fields", includePeople ? "Genres,People" : "Genres"),
                     ("IncludeItemTypes", "Movie,Episode"),
                     ("Filters", "IsPlayed"),
                     ("MediaTypes", "Video"),

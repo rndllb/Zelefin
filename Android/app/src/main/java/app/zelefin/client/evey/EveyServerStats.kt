@@ -75,7 +75,7 @@ suspend fun EveyLibrary.myStats(): EveyMyStats {
         watchMs = raw.amount("totalWatchTimeMs").toLong(),
         plays = raw.amount("totalPlays").toInt(),
         titles = raw.amount("uniqueItemsWatched").toInt(),
-        genres = raw.objects("genres").sortedByDescending { it.amount("totalTimeMs") }.take(8).mapNotNull { genre ->
+        genres = raw.objects("genres").sortedWith(compareByDescending<JsonObject> { it.amount("totalTimeMs") }.thenBy { it.str("genre").orEmpty() }).take(8).mapNotNull { genre ->
             genre.str("genre")?.let { EveyGenre(it, genre.amount("totalTimeMs").toLong(), Math.round(genre.amount("percent")).toInt()) }
         },
         months = (11 downTo 0).map { back ->

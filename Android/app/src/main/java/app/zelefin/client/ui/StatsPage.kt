@@ -89,7 +89,7 @@ private suspend fun loadOrNull(load: suspend () -> Pair<List<WatchRecord>, Watch
 internal fun StatsPage(
     bottomInset: Dp,
     onBack: () -> Unit,
-    load: suspend () -> Pair<List<WatchRecord>, WatchLibraryTotals>,
+    load: suspend ((Pair<List<WatchRecord>, WatchLibraryTotals>) -> Unit) -> Pair<List<WatchRecord>, WatchLibraryTotals>,
 ) {
     var data by remember { mutableStateOf<Pair<List<WatchRecord>, WatchLibraryTotals>?>(null) }
     var period by remember { mutableStateOf(WatchPeriod.Week) }
@@ -101,7 +101,7 @@ internal fun StatsPage(
     val isServerAdmin by produceState(false) { value = model.eveyOrNull()?.isServerAdmin() == true }
     LaunchedEffect(attempt) {
         failed = false
-        data = loadOrNull(load)
+        data = loadOrNull { load { partial -> data = partial } } ?: data
         failed = data == null
     }
 
@@ -195,7 +195,7 @@ private fun PeriodPicker(selected: WatchPeriod, onSelect: (WatchPeriod) -> Unit)
 
 /** The Library page's Stats section: recent hours and counts, the top show and genre, and an Overview link. */
 @Composable
-internal fun LibraryStatsSection(load: suspend () -> Pair<List<WatchRecord>, WatchLibraryTotals>, onOverview: () -> Unit) {
+internal fun LibraryStatsSection(load: suspend ((Pair<List<WatchRecord>, WatchLibraryTotals>) -> Unit) -> Pair<List<WatchRecord>, WatchLibraryTotals>, onOverview: () -> Unit) {
     var data by remember { mutableStateOf<Pair<List<WatchRecord>, WatchLibraryTotals>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -204,7 +204,7 @@ internal fun LibraryStatsSection(load: suspend () -> Pair<List<WatchRecord>, Wat
     LaunchedEffect(attempt) {
         if (evey) return@LaunchedEffect
         failed = false
-        data = loadOrNull(load)
+        data = loadOrNull { load { partial -> data = partial } } ?: data
         failed = data == null
     }
     val loaded = data
@@ -226,7 +226,7 @@ internal fun LibraryStatsSection(load: suspend () -> Pair<List<WatchRecord>, Wat
         if (evey) {
             EveyStatsPreview(model, onOverview)
         } else if (failed) {
-            Box(Modifier.fillMaxWidth().clip(CardShape).background(CardFill).clickable { attempt++ }.padding(18.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { attempt++ }.padding(18.dp), contentAlignment = Alignment.CenterStart) {
                 Text("Couldn't load your stats. Tap to try again.", color = ZelefinMuted, fontSize = 13.sp)
             }
         } else if (loaded == null) {
@@ -237,7 +237,7 @@ internal fun LibraryStatsSection(load: suspend () -> Pair<List<WatchRecord>, Wat
                 }
             }
         } else if (summary == null) {
-            Box(Modifier.fillMaxWidth().clip(CardShape).background(CardFill).padding(18.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp), contentAlignment = Alignment.CenterStart) {
                 Text("Watch something and your stats will show up here.", color = ZelefinMuted, fontSize = 13.sp)
             }
         } else Column(Modifier.clickable(onClick = onOverview), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -257,7 +257,7 @@ internal fun LibraryStatsSection(load: suspend () -> Pair<List<WatchRecord>, Wat
 @Composable
 internal fun FavouriteTile(label: String, value: String, icon: ImageVector, modifier: Modifier) {
     Row(
-        modifier.clip(CardShape).background(CardFill).padding(14.dp),
+        modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -282,8 +282,7 @@ private fun StatIcon(icon: ImageVector) {
     }
 }
 
-private val CardShape = RoundedCornerShape(24.dp)
-private val CardFill = Color.White.copy(alpha = 0.07f)
+private val CardShape = RoundedCornerShape(26.dp)
 
 @Composable
 private fun StatsContent(s: WatchStatsSummary) {
@@ -416,7 +415,7 @@ private fun MiniBars(bars: List<WatchBar>) {
 
 @Composable
 private fun CountTile(value: Double, label: String, icon: ImageVector, modifier: Modifier) {
-    Column(modifier.clip(CardShape).background(CardFill).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         StatIcon(icon)
         Spacer(Modifier.height(6.dp))
         CountUp(value, { java.text.NumberFormat.getIntegerInstance().format(Math.round(it)) }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
@@ -460,7 +459,7 @@ private fun CountUp(
 @Composable
 internal fun StatsCard(title: String, trailing: String? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(CardShape).background(CardFill).padding(18.dp),
+        Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

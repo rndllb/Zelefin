@@ -908,6 +908,51 @@ enum ProfilePresentation {
         }
     }
 
+    /// Quick Connect code entry as an alert, opened from the avatar menu.
+    static func quickConnect(_ session: SessionStore) async {
+        // Let the menu finish dismissing before presenting over it.
+        try? await Task.sleep(for: .milliseconds(350))
+        await waitUntilNoModal()
+        guard let presenter = topViewController() else { return }
+        let title = AppLanguage.string("connect.quick_connect", default: "Quick Connect")
+        let name = session.session?.userName ?? ""
+        let entered: String? = await withCheckedContinuation { continuation in
+            let alert = UIAlertController(
+                title: title,
+                message: String(format: AppLanguage.string("settings.quick_connect_footer", default: "Enter the code shown on another device to sign it in as %@."), name),
+                preferredStyle: .alert
+            )
+            alert.addTextField { field in
+                field.keyboardType = session.isEveyServer ? .asciiCapable : .numberPad
+                field.textContentType = .oneTimeCode
+                field.autocapitalizationType = .none
+                field.autocorrectionType = .no
+                field.placeholder = AppLanguage.string("ui.quick_connect_code", default: "Quick Connect code")
+            }
+            alert.addAction(UIAlertAction(title: AppLanguage.string("common.cancel", default: "Cancel"), style: .cancel) { _ in
+                continuation.resume(returning: nil)
+            })
+            let authorize = UIAlertAction(title: "Authorize", style: .default) { [weak alert] _ in
+                continuation.resume(returning: alert?.textFields?.first?.text ?? "")
+            }
+            alert.addAction(authorize)
+            alert.preferredAction = authorize
+            presenter.present(alert, animated: true)
+        }
+        guard let entered else { return }
+        let code = session.isEveyServer ? entered.filter { !$0.isWhitespace } : entered.filter(\.isNumber)
+        guard code.count >= 4 else {
+            await showMessage("Enter the code shown on the other device.")
+            return
+        }
+        do {
+            try await session.authorizeQuickConnect(code: code)
+            await showMessage("Authorized. The other device can finish signing in.")
+        } catch {
+            await showMessage(error.localizedDescription)
+        }
+    }
+
     static func promptPIN(named name: String) async -> String? {
         await waitUntilNoModal()
         guard let presenter = topViewController() else { return nil }
@@ -1026,6 +1071,9 @@ struct ProfileMenu: View {
                     onSyncPlay: !session.supportsWatchTogether
                         ? nil
                         : { ProfilePresentation.show(.syncplay) },
+                    onQuickConnect: session.isEmbyServer
+                        ? nil
+                        : { [session] in Task { await ProfilePresentation.quickConnect(session) } },
                     onScheduledTasks: session.isAdministrator
                         ? { ProfilePresentation.show(.scheduledTasks) }
                         : nil,
@@ -1162,6 +1210,7 @@ private struct ProfileSystemMenuButton: UIViewRepresentable {
     var onProfile: () -> Void
     var onSessions: (() -> Void)?
     var onSyncPlay: (() -> Void)?
+    var onQuickConnect: (() -> Void)?
     var onScheduledTasks: (() -> Void)?
     var onWeather: (() -> Void)?
     var onAddUser: () -> Void
@@ -1268,6 +1317,13 @@ private struct ProfileSystemMenuButton: UIViewRepresentable {
                 rows.append(
                     Self.action(parent.watchTogetherName, "person.2.wave.2") {
                         onSyncPlay()
+                    }
+                )
+            }
+            if let onQuickConnect = parent.onQuickConnect {
+                rows.append(
+                    Self.action(AppLanguage.string("connect.quick_connect", default: "Quick Connect"), "link") {
+                        onQuickConnect()
                     }
                 )
             }

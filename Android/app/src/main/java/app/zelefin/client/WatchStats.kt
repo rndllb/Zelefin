@@ -10,12 +10,14 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** A top-billed actor or a director credited on a watched title. */
+@kotlinx.serialization.Serializable
 data class WatchPerson(val id: String, val name: String, val isDirector: Boolean, val imageTag: String? = null)
 
 /**
  * One watched movie or episode. Servers keep a title's last play date and play count, not every play,
  * so a title counts in the period of its last play and rewatches only add up in All Time.
  */
+@kotlinx.serialization.Serializable
 data class WatchRecord(
     val id: String,
     val title: String,
@@ -23,6 +25,7 @@ data class WatchRecord(
     val seriesId: String?,
     val seriesName: String?,
     val runtimeSeconds: Double,
+    @kotlinx.serialization.Serializable(with = InstantSerializer::class)
     val playedAt: Instant?,
     val playCount: Int,
     val genres: List<String>,
@@ -34,6 +37,13 @@ data class WatchRecord(
     val plays: Int get() = maxOf(1, playCount)
 }
 
+object InstantSerializer : kotlinx.serialization.KSerializer<Instant> {
+    override val descriptor = kotlinx.serialization.descriptors.PrimitiveSerialDescriptor("Instant", kotlinx.serialization.descriptors.PrimitiveKind.LONG)
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: Instant) = encoder.encodeLong(value.toEpochMilli())
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Instant = Instant.ofEpochMilli(decoder.decodeLong())
+}
+
+@kotlinx.serialization.Serializable
 data class WatchLibraryTotals(val movies: Int = 0, val shows: Int = 0, val episodes: Int = 0, val inProgress: Int = 0)
 
 enum class WatchPeriod(val title: String, val sentence: String, val days: Int?) {

@@ -184,14 +184,25 @@ struct ConnectView: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    /// iPhone shows the logo alone; iPad, Mac and Apple TV keep the name beside or under it.
+    private var showsBrandName: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        UIDevice.current.userInterfaceIdiom != .phone
+        #else
+        true
+        #endif
+    }
+
     private var brandBlock: some View {
         VStack(spacing: 22) {
             VStack(spacing: 14) {
                 ConnectBrandMark(size: horizontalSizeClass == .regular ? 196 : 168)
-                Text(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(LoginPalette.primaryText)
-                    .accessibilityAddTraits(.isHeader)
+                if showsBrandName {
+                    Text(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))
+                        .font(.system(size: 34, weight: .bold))
+                        .foregroundStyle(LoginPalette.primaryText)
+                        .accessibilityAddTraits(.isHeader)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(AppLanguage.string("settings.zelefin_section", default: "Zelefin"))

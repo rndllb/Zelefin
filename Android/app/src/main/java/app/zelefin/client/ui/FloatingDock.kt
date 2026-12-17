@@ -125,10 +125,10 @@ val LocalZelefinGlassHost = staticCompositionLocalOf<ZelefinGlassHost?> { null }
 val ZelefinOverlayShape = RoundedCornerShape(28.dp)
 
 /** iOS context menu and `.pickerStyle(.menu)` corner. */
-val ZelefinMenuShape = RoundedCornerShape(14.dp)
+val ZelefinMenuShape = RoundedCornerShape(32.dp)
 
 /** Floor for a content-sized menu so a short label still has side room. */
-val ZelefinMenuMinWidth = 220.dp
+val ZelefinMenuMinWidth = 250.dp
 
 /** Hug the longest label, but never narrower than [ZelefinMenuMinWidth]. */
 fun Modifier.zelefinMenuWidth(): Modifier =
@@ -462,7 +462,8 @@ fun ZelefinGlassDiscs(hazeState: ZelefinHazeState, host: ZelefinGlassHost, page:
                 contentAlignment = Alignment.Center,
             ) {
                 // Same live liquid glass the dock uses, drawn behind the control's icon.
-                LiquidGlassPane(minOf(width, height) / 2, Modifier.matchParentSize())
+                // iOS's .regular glass on a floating control: frosted and lighter than the page behind it, not dark like the dock.
+                LiquidGlassPane(minOf(width, height) / 2, Modifier.matchParentSize(), style = regularGlassStyle())
                 val iconTint = MaterialTheme.colorScheme.onSurface
                 val face = disc.face
                 if (face != null) {
@@ -562,7 +563,19 @@ fun Modifier.zelefinGlassChrome(shape: Shape): Modifier {
             spotColor = Color.Black.copy(alpha = 0.24f),
         )
         .clip(shape)
-        .zelefinLiquidGlassBackground(shape, fallback = MaterialTheme.colorScheme.surfaceContainerHigh)
+        .then(
+            if (shape == ZelefinMenuShape) {
+                // iOS menus: neutral glass, clearer than alerts, never tinted by the accent.
+                Modifier.zelefinLiquidGlassBackground(
+                    shape,
+                    fallback = Color(0xF21C1C1E),
+                    style = GlassPreferences.style.let { it.copy(blur = maxOf(it.blur, 9.dp), tintAlpha = maxOf(it.tintAlpha, 0.42f)) },
+                    rimOnFallback = true,
+                )
+            } else {
+                Modifier.zelefinLiquidGlassBackground(shape, fallback = MaterialTheme.colorScheme.surfaceContainerHigh)
+            },
+        )
 }
 
 private fun dockIcon(tab: AppTab, selected: Boolean): Int = when (tab) {

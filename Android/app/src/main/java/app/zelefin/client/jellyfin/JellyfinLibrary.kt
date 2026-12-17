@@ -371,7 +371,7 @@ class JellyfinLibrary(
     }.getOrDefault(emptyList())
 
     /** Every played movie and episode with play count and last play date, for the Stats page. */
-    suspend fun watchHistory(userId: UUID): List<WatchRecord> = withContext(Dispatchers.IO) {
+    suspend fun watchHistory(userId: UUID, people: Boolean = true): List<WatchRecord> = withContext(Dispatchers.IO) {
         val out = mutableListOf<WatchRecord>()
         var start = 0
         val page = 500
@@ -389,7 +389,7 @@ class JellyfinLibrary(
                         sortOrder = listOf(SortOrder.DESCENDING),
                         startIndex = start,
                         limit = page,
-                        fields = listOf(ItemFields.GENRES, ItemFields.PEOPLE),
+                        fields = if (people) listOf(ItemFields.GENRES, ItemFields.PEOPLE) else listOf(ItemFields.GENRES),
                         enableUserData = true,
                         enableImages = false,
                         enableTotalRecordCount = false,

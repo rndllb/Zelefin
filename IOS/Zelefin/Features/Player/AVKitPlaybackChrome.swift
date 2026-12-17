@@ -65,6 +65,9 @@ struct AVKitPlaybackChrome: View {
     @State private var isScrubbing = false
     @State private var scrubTime: TimeInterval = 0
     @State private var hideGeneration = 0
+    #if targetEnvironment(macCatalyst)
+    @State private var lastHoverReveal = Date.distantPast
+    #endif
     @State private var settingsOpen = false
     @State private var settingsPage: AVKitPlaybackSettingsPage = .root
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -181,6 +184,16 @@ struct AVKitPlaybackChrome: View {
             keyHint = nil
         }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+        #if targetEnvironment(macCatalyst)
+        // Like any desktop player: moving the mouse brings the controls back and keeps them up.
+        .onContinuousHover { phase in
+            guard case .active = phase else { return }
+            let now = Date()
+            guard !controlsVisible || now.timeIntervalSince(lastHoverReveal) > 0.4 else { return }
+            lastHoverReveal = now
+            revealControls()
+        }
+        #endif
         .onChange(of: controlsVisible) { _, visible in
             if !visible { model.setControlsTop(nil) }
         }

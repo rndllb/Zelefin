@@ -78,6 +78,31 @@ class EveyApi(
         return once(method, path, query, json)
     }
 
+    /** Replaces a profile's picture. Evey takes it as a multipart form with the file in `avatar`. */
+    suspend fun uploadAvatar(profileId: String, jpeg: ByteArray) {
+        suspend fun attempt(): Reply = withContext(Dispatchers.IO) {
+            val form = okhttp3.MultipartBody.Builder()
+                .setType(okhttp3.MultipartBody.FORM)
+                .addFormDataPart("avatar", "avatar.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+                .build()
+            val request = Request.Builder()
+                .url(url("/api/v1/profiles/$profileId/avatar"))
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer $accessToken")
+                .post(form)
+                .build()
+            execute(GatewayHttp.client, request)
+        }
+        val first = attempt()
+        if (first.status != 401) {
+            expect(first)
+            return
+        }
+        val stale = accessToken
+        renewal.withLock { if (accessToken == stale) renew() }
+        expect(attempt())
+    }
+
     /** A call made as an installed plugin, with the token Evey minted for it and this user. */
     suspend fun plugin(method: String, path: String, token: String, query: List<Pair<String, String?>> = emptyList(), json: String? = null): Reply =
         expect(once(method, path, query, json, token))
@@ -224,7 +249,8 @@ class EveyApi(
             if (!reply.ok) throw ZelefinException.server(reply.json().str("message") ?: "Evey could not list the profiles.")
             return reply.json().objects("profiles").mapNotNull { raw ->
                 val id = raw.str("id") ?: return@mapNotNull null
-                val avatar = raw.str("avatarPath")?.let { ServerUrl.join(baseUrl, it) }
+                // Evey serves a picture from the profile, not from the stored file path (that address is its web app).
+                val avatar = raw.str("avatarPath")?.takeIf { it.isNotBlank() }?.let { ServerUrl.join(baseUrl, "/api/v1/profiles/$id/avatar") }
                 EveyProfile(
                     id = id,
                     name = raw.str("name") ?: "Profile",

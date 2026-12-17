@@ -158,6 +158,30 @@ final class EveyAPI: @unchecked Sendable {
         return ServerURL.appending(query.filter { $0.1 != nil }, to: base)
     }
 
+    /// Replaces a profile's picture. Evey takes it as a multipart form with the file in `avatar`.
+    func uploadAvatar(profileID: String, jpeg: Data) async throws {
+        let boundary = "ZelefinAvatar-\(UUID().uuidString)"
+        var body = Data()
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"avatar.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(jpeg)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        func attempt() async throws {
+            guard let url = url("/api/v1/profiles/\(profileID)/avatar") else { throw ZelefinError.invalidServerURL }
+            var request = URLRequest(url: url, timeoutInterval: 60)
+            request.httpMethod = "POST"
+            request.httpBody = body
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            _ = try await Self.perform(request)
+        }
+        do {
+            try await attempt()
+        } catch EveyError.unauthorized {
+            try await renew()
+            try await attempt()
+        }
+    }
+
     func signOut() async {
         _ = try? await send("POST", "/api/v1/auth/logout", query: [], body: Data("{}".utf8))
     }

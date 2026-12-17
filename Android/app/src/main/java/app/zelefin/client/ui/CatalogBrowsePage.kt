@@ -1,5 +1,8 @@
 package app.zelefin.client.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -199,7 +202,8 @@ fun CatalogBrowsePage(
             }
         }
         if (motion.displayed != null) {
-            ZelefinSheetSurface(motion.progress, canvas = ZelefinBlack) {
+            ZelefinSheetSurface(motion.progress) {
+              CompositionLocalProvider(LocalZelefinInSheet provides true) {
                 when (val page = motion.displayed) {
                     CatalogSheet.Sort -> SortSheet(
                         query = draft,
@@ -223,6 +227,7 @@ fun CatalogBrowsePage(
                     )
                     null -> Unit
                 }
+              }
             }
         }
     }
@@ -464,32 +469,23 @@ private fun SortSheet(
     onChange: (CatalogBrowseQuery) -> Unit,
     onDone: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        SheetBar(title = "Sort", leading = null, onDone = onDone)
-        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { SectionLabel("Sort By") }
-            item {
-                SectionGroup {
-                    sorts.forEach { field ->
-                        CheckRow(field.title, selected = query.sort == field) {
-                            onChange(
-                                query.copy(
-                                    sort = field,
-                                    sortAscending = if (field.allowsDirection) query.sortAscending else true,
-                                ),
-                            )
-                        }
-                    }
+    // The iOS sheet is the Settings page: glass X top left, centered title, inset grouped rows.
+    SettingsPage(title = "Sort", onBack = onDone, bar = SettingsBarAction.Done) {
+        SettingsSectionLabel("Sort By")
+        SettingsGroup {
+            sorts.forEachIndexed { index, field ->
+                if (index > 0) CheckDivider()
+                CheckRow(field.title, selected = query.sort == field) {
+                    onChange(query.copy(sort = field, sortAscending = if (field.allowsDirection) query.sortAscending else true))
                 }
             }
-            if (query.sort.allowsDirection) {
-                item { SectionLabel("Order") }
-                item {
-                    SectionGroup {
-                        CheckRow("Ascending", selected = query.sortAscending) { onChange(query.copy(sortAscending = true)) }
-                        CheckRow("Descending", selected = !query.sortAscending) { onChange(query.copy(sortAscending = false)) }
-                    }
-                }
+        }
+        if (query.sort.allowsDirection) {
+            SettingsSectionLabel("Order")
+            SettingsGroup {
+                CheckRow("Ascending", selected = query.sortAscending) { onChange(query.copy(sortAscending = true)) }
+                CheckDivider()
+                CheckRow("Descending", selected = !query.sortAscending) { onChange(query.copy(sortAscending = false)) }
             }
         }
     }
@@ -519,6 +515,27 @@ private fun FilterSheet(
     }
 }
 
+/** The bar's "Clear" capsule; dimmed while there is nothing to clear, like a disabled iOS button. */
+@Composable
+private fun ClearButton(enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.4f }) {
+        SettingsGlassButton("Clear", { if (enabled) onClick() }, circle = false) {
+            Text("Clear", color = Color.White, fontFamily = ZelefinFont, fontSize = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun <T> CheckSection(title: String, values: List<T>, isSelected: (T) -> Boolean, label: (T) -> String, onToggle: (T) -> Unit) {
+    SettingsSectionLabel(title)
+    SettingsGroup {
+        values.forEachIndexed { index, value ->
+            if (index > 0) CheckDivider()
+            CheckRow(label(value), selected = isSelected(value)) { onToggle(value) }
+        }
+    }
+}
+
 @Composable
 private fun FilterRoot(
     query: CatalogBrowseQuery,
@@ -527,51 +544,24 @@ private fun FilterRoot(
     onRoute: (FilterRoute) -> Unit,
     onDone: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        SheetBar(
-            title = "Filters",
-            leading = "Clear",
-            leadingEnabled = query.activeFilterCount > 0,
-            onLeading = { onChange(query.cleared()) },
-            onDone = onDone,
-        )
-        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { SectionLabel("Filters") }
-            item {
-                SectionGroup {
-                    CatalogStatusFilter.entries.forEach { value ->
-                        CheckRow(value.title, selected = value in query.statuses) {
-                            onChange(query.copy(statuses = query.statuses.toggled(value)))
-                        }
-                    }
-                }
+    SettingsPage(
+        title = "Filters",
+        onBack = onDone,
+        bar = SettingsBarAction.Done,
+        trailing = { ClearButton(query.activeFilterCount > 0) { onChange(query.cleared()) } },
+    ) {
+        CheckSection("Filters", CatalogStatusFilter.entries, { it in query.statuses }, { it.title }) {
+            onChange(query.copy(statuses = query.statuses.toggled(it)))
+        }
+        if (options.fileFilters) {
+            CheckSection("Features", CatalogFeatureFilter.entries, { it in query.features }, { it.title }) {
+                onChange(query.copy(features = query.features.toggled(it)))
             }
-            if (options.fileFilters) {
-                item { SectionLabel("Features") }
-                item {
-                    SectionGroup {
-                        CatalogFeatureFilter.entries.forEach { value ->
-                            CheckRow(value.title, selected = value in query.features) {
-                                onChange(query.copy(features = query.features.toggled(value)))
-                            }
-                        }
-                    }
-                }
-                item { SectionLabel("Video Type") }
-                item {
-                    SectionGroup {
-                        CatalogVideoKind.entries.forEach { value ->
-                            CheckRow(value.title, selected = value in query.videoKinds) {
-                                onChange(query.copy(videoKinds = query.videoKinds.toggled(value)))
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                ChoiceLinks(query, options, onRoute)
+            CheckSection("Video Type", CatalogVideoKind.entries, { it in query.videoKinds }, { it.title }) {
+                onChange(query.copy(videoKinds = query.videoKinds.toggled(it)))
             }
         }
+        ChoiceLinks(query, options, onRoute)
     }
 }
 
@@ -589,17 +579,19 @@ private fun ChoiceLinks(query: CatalogBrowseQuery, options: CatalogFilterOptions
         }
     }
     rows.forEach { (title, value) ->
-        Spacer(Modifier.height(10.dp))
-        SectionGroup {
+        Spacer(Modifier.height(20.dp))
+        SettingsGroup {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable { onRoute(FilterRoute.Choices(title)) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = SettingsContentInset, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                Text(value, color = ZelefinMuted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontFamily = ZelefinFont, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Text(value, color = IOSColors.secondaryLabel, fontFamily = ZelefinFont, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = IOSColors.tertiaryLabel, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -632,39 +624,45 @@ private fun FilterChoices(
         else -> query.subtitleLanguages
     }
     val visible = choices.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
-    Column(Modifier.fillMaxSize()) {
-        SheetBar(
-            title = title,
-            leading = "Back",
-            trailing = "Clear",
-            trailingEnabled = selected.isNotEmpty(),
-            onLeading = onBack,
-            onTrailing = { onChange(query.withSelection(title, emptySet())) },
-        )
-        BasicTextField(
-            value = search,
-            onValueChange = { search = it },
-            textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
-            cursorBrush = SolidColor(ZelefinCyan),
-            modifier = Modifier
+    SettingsPage(
+        title = title,
+        onBack = onBack,
+        bar = SettingsBarAction.Back,
+        trailing = { ClearButton(selected.isNotEmpty()) { onChange(query.withSelection(title, emptySet())) } },
+    ) {
+        // iOS's always-visible search drawer: a rounded field with a magnifier.
+        Row(
+            Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(ZelefinThumbShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            decorationBox = { inner ->
-                if (search.isEmpty()) Text(stringResource(R.string.common_search), color = ZelefinMuted, fontSize = 17.sp)
-                inner()
-            },
-        )
-        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            item {
-                SectionGroup {
-                    visible.forEach { choice ->
-                        CheckRow(choice.name, selected = choice.id in selected) {
-                            onChange(query.withSelection(title, selected.toggled(choice.id)))
-                        }
-                    }
+                .padding(horizontal = SettingsGroupMargin)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.10f))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Search, contentDescription = null, tint = IOSColors.secondaryLabel, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = search,
+                onValueChange = { search = it },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 17.sp, fontFamily = ZelefinFont),
+                cursorBrush = SolidColor(ZelefinCyan),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (search.isEmpty()) Text(stringResource(R.string.common_search), color = IOSColors.secondaryLabel, fontFamily = ZelefinFont, fontSize = 17.sp)
+                    inner()
+                },
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        // Long lists (studios, tags) are cut at 500 rows so the page opens at once; searching finds the rest.
+        val shown = visible.take(500)
+        SettingsGroup {
+            shown.forEachIndexed { index, choice ->
+                if (index > 0) CheckDivider()
+                CheckRow(choice.name, selected = choice.id in selected) {
+                    onChange(query.withSelection(title, selected.toggled(choice.id)))
                 }
             }
         }
@@ -751,15 +749,8 @@ internal fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun SectionGroup(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .padding(horizontal = SettingsGroupMargin)
-            .clip(SettingsGroupShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        content()
-    }
+private fun CheckDivider() {
+    Box(Modifier.fillMaxWidth().padding(start = SettingsContentInset).height(0.5.dp).background(IOSColors.separator))
 }
 
 @Composable
@@ -768,10 +759,10 @@ private fun CheckRow(title: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = SettingsContentInset, vertical = 16.dp),
+            .padding(horizontal = SettingsContentInset, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(title, color = Color.White, fontFamily = ZelefinFont, fontSize = 17.sp, modifier = Modifier.weight(1f))
         if (selected) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         }

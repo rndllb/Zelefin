@@ -314,7 +314,7 @@ class EmbyLibrary(
     }
 
     /** Every played movie and episode with play count and last play date, for the Stats page. */
-    suspend fun watchHistory(): List<WatchRecord> = withContext(Dispatchers.IO) {
+    suspend fun watchHistory(people: Boolean = true): List<WatchRecord> = withContext(Dispatchers.IO) {
         val out = mutableListOf<WatchRecord>()
         var start = 0
         val page = 500
@@ -330,7 +330,7 @@ class EmbyLibrary(
                     this["SortOrder"] = "Descending"
                     this["StartIndex"] = start
                     this["Limit"] = page
-                    this["Fields"] = listOf("Genres", "People")
+                    this["Fields"] = if (people) listOf("Genres", "People") else listOf("Genres")
                     this["EnableUserData"] = true
                     this["EnableImages"] = false
                 }.items

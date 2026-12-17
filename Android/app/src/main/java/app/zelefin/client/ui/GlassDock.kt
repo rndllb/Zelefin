@@ -448,7 +448,7 @@ internal fun DockMiniPlayer(
                     .zelefinGlassChrome(ZelefinMenuShape)
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
                     .zelefinMenuWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 MoreRow("Play", Icons.Filled.PlayArrow, onClick = {
                     menuOpen = false

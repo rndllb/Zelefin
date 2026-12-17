@@ -1,5 +1,10 @@
 package app.zelefin.client.ui
 
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.SwitchAccount
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.foundation.background
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
@@ -39,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +96,10 @@ fun AccountAvatarMenu(
     val model: ZelefinModel = viewModel()
     val appState by model.state.collectAsState()
     var open by remember { mutableStateOf(false) }
+    var quickConnect by remember { mutableStateOf(false) }
+    if (quickConnect && session != null) {
+        QuickConnectDialog(session.userName, text = appState.isEveyServer) { quickConnect = false }
+    }
     val anchor = remember { mutableStateOf(Rect.Zero) }
     val haze = LocalZelefinHaze.current
     val showSessions = session?.hasServerTools == true || session?.isEveyServer == true
@@ -138,6 +149,12 @@ fun AccountAvatarMenu(
                     open = false
                     model.openSettingsTopic("syncplay")
                 },
+                onQuickConnect = if (session == null || appState.isEmbyServer) null else {
+                    {
+                        open = false
+                        quickConnect = true
+                    }
+                },
                 onSwitch = { account ->
                     open = false
                     model.switchAccount(account)
@@ -159,19 +176,42 @@ fun AccountAvatarMenu(
     }
 
     if (weather.pluginId != null) {
-        Row(
-            Modifier
-                .onGloballyPositioned { anchor.value = it.boundsInRoot() }
-                .height(diameter)
-                .zelefinGlassChrome(CircleShape)
-                .clickable { open = !open }
-                .padding(start = 14.dp, end = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(weather.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(weather.temperature ?: "Weather", color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            AvatarPhoto(session, diameter - 6.dp)
+        val pill: @Composable () -> Unit = {
+            Row(
+                Modifier
+                    .height(diameter)
+                    .padding(start = 14.dp, end = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(weather.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text(weather.temperature ?: "Weather", color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                AvatarPhoto(session, diameter - 6.dp)
+            }
+        }
+        if (floating && LocalZelefinGlassHost.current != null) {
+            // Like the plain avatar: the pill's glass is drawn above the page with the dock's liquid glass, and
+            // an invisible copy here gives it its size and place.
+            val revision = appState.avatarRevision
+            Box(
+                Modifier
+                    .onGloballyPositioned { anchor.value = it.boundsInRoot() }
+                    .zelefinGlassFaceDisc(
+                        key = "account-pill-${session?.accountId.orEmpty()}-$revision",
+                        description = "Account",
+                        onClick = { open = !open },
+                        face = pill,
+                    ),
+            ) {
+                Box(Modifier.alpha(0f)) { pill() }
+            }
+        } else {
+            Box(
+                Modifier
+                    .onGloballyPositioned { anchor.value = it.boundsInRoot() }
+                    .zelefinGlassChrome(CircleShape)
+                    .clickable { open = !open },
+            ) { pill() }
         }
         return
     }
@@ -200,60 +240,68 @@ private fun DockGlassMenu(
     onProfile: () -> Unit,
     onSessions: () -> Unit,
     onSyncPlay: () -> Unit,
+    onQuickConnect: (() -> Unit)?,
     onSwitch: (SavedSession) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     AnchoredMenuFrame(anchor, alignTrailing = true, onDismiss = onDismiss) {
+        // Which submenu is open, as in the iOS menu: Switch Profile, Switch User, or neither.
+        var submenu by remember { mutableStateOf<AccountSubmenu?>(null) }
         Column(
             Modifier
                 .zelefinGlassChrome(hazeState, ZelefinMenuShape)
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
                 .zelefinMenuWidth()
-                .padding(vertical = 4.dp),
+                .animateContentSize()
+                .padding(vertical = 10.dp),
         ) {
-            GlassMenuRow(stringResource(R.string.account_profile), Icons.Outlined.AccountCircle, onProfile)
-            if (onWeather != null) GlassMenuRow("Weather Location", Icons.Outlined.LocationOn, onWeather)
-            if (showSessions) GlassMenuRow(stringResource(R.string.account_sessions), Icons.Outlined.LiveTv, onSessions)
-            if (showSyncPlay) GlassMenuRow(if (evey) "Watch Together" else stringResource(R.string.account_syncplay), Icons.Outlined.Groups, onSyncPlay)
-            if (profiles.isNotEmpty()) {
-                GlassMenuDivider()
-                GlassMenuCaption(stringResource(R.string.account_switch_profile))
-                profiles.forEach { profile -> GlassProfileRow(profile) { onSwitchProfile(profile) } }
+            val profilesTitle = stringResource(R.string.account_switch_profile)
+            val usersTitle = if (silo) stringResource(R.string.account_switch_account) else stringResource(R.string.account_switch_user)
+            when (submenu) {
+                AccountSubmenu.Profiles -> {
+                    GlassMenuRow(profilesTitle, Icons.Outlined.SwitchAccount, { submenu = null }, trailing = Icons.Outlined.KeyboardArrowDown, dismisses = false)
+                    GlassMenuDivider()
+                    profiles.forEach { profile ->
+                        GlassSubmenuRow(profile.name, siloProfileCaption(profile), locked = profile.hasPin) { onSwitchProfile(profile) }
+                    }
+                }
+                AccountSubmenu.Users -> {
+                    GlassMenuRow(usersTitle, Icons.Outlined.People, { submenu = null }, trailing = Icons.Outlined.KeyboardArrowDown, dismisses = false)
+                    GlassMenuDivider()
+                    val model: ZelefinModel = viewModel()
+                    others.forEach { account ->
+                        GlassSubmenuRow(account.userName, account.displayServer, locked = model.accountHasPin(account.accountId)) { onSwitch(account) }
+                    }
+                }
+                null -> {
+                    GlassMenuRow(stringResource(R.string.account_profile), Icons.Outlined.AccountCircle, onProfile)
+                    if (onWeather != null) GlassMenuRow("Weather Location", Icons.Outlined.LocationOn, onWeather)
+                    if (profiles.isNotEmpty()) {
+                        GlassMenuRow(profilesTitle, Icons.Outlined.SwitchAccount, { submenu = AccountSubmenu.Profiles }, trailing = Icons.AutoMirrored.Outlined.KeyboardArrowRight, dismisses = false)
+                    }
+                    if (showSessions) GlassMenuRow(stringResource(R.string.account_sessions), Icons.Outlined.LiveTv, onSessions)
+                    if (showSyncPlay) GlassMenuRow(if (evey) "Watch Together" else stringResource(R.string.account_syncplay), Icons.Outlined.Groups, onSyncPlay)
+                    if (onQuickConnect != null) GlassMenuRow(stringResource(R.string.connect_quick_connect), Icons.Outlined.Link, onQuickConnect)
+                    if (others.isNotEmpty()) {
+                        GlassMenuRow(usersTitle, Icons.Outlined.People, { submenu = AccountSubmenu.Users }, trailing = Icons.AutoMirrored.Outlined.KeyboardArrowRight, dismisses = false)
+                    }
+                    GlassMenuRow(
+                        if (silo) stringResource(R.string.account_add_account) else stringResource(R.string.account_add_user),
+                        Icons.Outlined.PersonAdd,
+                        onAdd,
+                    )
+                    GlassMenuRow(stringResource(R.string.common_settings), Icons.Outlined.Settings, onSettings)
+                    GlassMenuDivider()
+                    GlassMenuRow(stringResource(R.string.common_sign_out), Icons.AutoMirrored.Outlined.Logout, onSignOut, destructive = true)
+                }
             }
-            if (others.isNotEmpty()) {
-                GlassMenuDivider()
-                GlassMenuCaption(
-                    if (silo) stringResource(R.string.account_switch_account) else stringResource(R.string.account_switch_user),
-                )
-                others.forEach { account -> GlassAccountRow(account) { onSwitch(account) } }
-                GlassMenuDivider()
-            }
-            GlassMenuRow(
-                if (silo) stringResource(R.string.account_add_account) else stringResource(R.string.account_add_user),
-                Icons.Outlined.PersonAdd,
-                onAdd,
-            )
-            GlassMenuRow(stringResource(R.string.common_settings), Icons.Outlined.Settings, onSettings)
-            GlassMenuDivider()
-            GlassMenuRow(stringResource(R.string.common_sign_out), Icons.AutoMirrored.Outlined.Logout, onSignOut, destructive = true)
         }
     }
 }
 
-@Composable
-private fun GlassMenuCaption(title: String) {
-    Text(
-        title,
-        color = DockInactive.copy(alpha = 0.6f),
-        fontFamily = ZelefinFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        maxLines = 1,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-    )
-}
+private enum class AccountSubmenu { Profiles, Users }
 
 @Composable
 private fun GlassMenuDivider() {
@@ -267,57 +315,29 @@ private fun GlassMenuDivider() {
 }
 
 @Composable
-private fun GlassAccountRow(account: SavedSession, onClick: () -> Unit) {
+private fun GlassSubmenuRow(title: String, subtitle: String, locked: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val run = LocalMenuAction.current
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(52.dp)
             .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(if (pressed) DockSelectedFill else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null) { run(onClick) }
-            .padding(horizontal = 12.dp),
+            .padding(start = 44.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AccountAvatarImage(account, 28.dp)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(account.userName, color = DockInactive, fontFamily = ZelefinFont, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(account.displayServer, color = DockInactive.copy(alpha = 0.6f), fontFamily = ZelefinFont, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Color.White, fontFamily = ZelefinFont, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, color = Color.White.copy(alpha = 0.6f), fontFamily = ZelefinFont, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        if (viewModel<ZelefinModel>().accountHasPin(account.accountId)) {
-            Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.connect_pin), tint = DockInactive.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun GlassProfileRow(profile: SiloProfile, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val run = LocalMenuAction.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (pressed) DockSelectedFill else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null) { run(onClick) }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SiloProfileAvatar(profile, 28.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(profile.name, color = DockInactive, fontFamily = ZelefinFont, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(siloProfileCaption(profile), color = DockInactive.copy(alpha = 0.6f), fontFamily = ZelefinFont, fontSize = 12.sp, maxLines = 1)
-        }
-        if (profile.hasPin) {
-            Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.connect_pin), tint = DockInactive.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+        if (locked) {
+            Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.connect_pin), tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -365,20 +385,23 @@ private fun GlassMenuRow(
     icon: ImageVector,
     onClick: () -> Unit,
     destructive: Boolean = false,
+    trailing: ImageVector? = null,
+    /** Rows that open or close a submenu keep the menu up. */
+    dismisses: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val run = LocalMenuAction.current
-    val textTint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    val iconTint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val textTint = if (destructive) IOSColors.red else Color.White
+    val iconTint = textTint
     Row(
         Modifier
             .fillMaxWidth()
             .height(44.dp)
             .padding(horizontal = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(if (pressed) DockSelectedFill else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null) { run(onClick) }
+            .clickable(interactionSource = interaction, indication = null) { if (dismisses) run(onClick) else onClick() }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -393,6 +416,9 @@ private fun GlassMenuRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (trailing != null) {
+            Icon(trailing, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -484,7 +510,12 @@ private fun String.withAvatarRevision(revision: Int): String =
     if ('?' in this) "$this&v=$revision" else "$this?v=$revision"
 
 fun avatarImageUrl(session: SavedSession): String? =
-    session.siloLink?.profileAvatarUrl?.let(SiloAvatarUrl::displayable) ?: userAvatarUrl(session, session.userId, session.userImageTag)
+    if (session.isEveyServer) {
+        // An Evey profile's picture; a profile without one answers 404 and the initial shows instead.
+        ServerUrl.join(session.serverUrl, "/api/v1/profiles/${session.userId}/avatar")
+    } else {
+        session.siloLink?.profileAvatarUrl?.let(SiloAvatarUrl::displayable) ?: userAvatarUrl(session, session.userId, session.userImageTag)
+    }
 
 fun userAvatarUrl(session: SavedSession, userId: String, tag: String?): String? {
     val stamped = tag?.takeIf { it.isNotBlank() }?.let { "&tag=$it" }.orEmpty()

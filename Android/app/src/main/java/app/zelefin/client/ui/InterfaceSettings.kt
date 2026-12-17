@@ -218,6 +218,8 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
     }
     SettingsFooter(stringResource(R.string.settings_page_backdrops_footer))
 
+    LiquidGlassSettings(state)
+
     SettingsHeader(stringResource(R.string.settings_home))
     ReorderableCards(
         items = HomeLayoutPreferences.slots,

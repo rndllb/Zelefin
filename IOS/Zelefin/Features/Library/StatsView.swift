@@ -1,4 +1,5 @@
 import Charts
+import CryptoKit
 import SwiftUI
 
 // MARK: - Loading
@@ -34,13 +35,40 @@ final class WatchStatsLoader {
         isLoading = true
         defer { isLoading = false }
 
-        async let history = library.watchHistory()
+        // Show the last saved stats straight away; the server's answer replaces them below.
+        if !hasLoaded, let saved = await Self.readCache(key: key) {
+            records = saved.records
+            totals = saved.totals
+            loadedKey = key
+            loadedAt = .distantPast
+            hasLoaded = true
+        }
+
         async let counts = library.serverCatalogCounts()
         async let resume = library.resumeItemsIgnoringErrors()
-        let (loadedHistory, loadedCounts, loadedResume) = await (history, counts, resume)
+        // With nothing to show yet, get the history without cast lists first: it answers much sooner.
+        var quick: [WatchRecord]?
+        if !hasLoaded {
+            quick = await library.watchHistory(includePeople: false)
+        }
+        let (loadedCounts, loadedResume) = await (counts, resume)
+        let loadedTotals = WatchLibraryTotals(
+            movies: loadedCounts.movies,
+            shows: loadedCounts.shows,
+            episodes: loadedCounts.episodes,
+            inProgress: loadedResume.count
+        )
+        if let quick, !Task.isCancelled {
+            records = quick
+            totals = loadedTotals
+            loadedKey = key
+            loadedAt = .distantPast
+            loadFailed = false
+            hasLoaded = true
+        }
 
         // A failed or cancelled load is not "no history": keep what is already shown and try again next time.
-        guard let loadedRecords = loadedHistory, !Task.isCancelled else {
+        guard let loadedRecords = await library.watchHistory(includePeople: true), !Task.isCancelled else {
             loadFailed = !hasLoaded
             return
         }
@@ -48,13 +76,31 @@ final class WatchStatsLoader {
         loadedKey = key
         loadedAt = Date()
         records = loadedRecords
-        totals = WatchLibraryTotals(
-            movies: loadedCounts.movies,
-            shows: loadedCounts.shows,
-            episodes: loadedCounts.episodes,
-            inProgress: loadedResume.count
-        )
+        totals = loadedTotals
         hasLoaded = true
+        Self.writeCache(Cache(records: loadedRecords, totals: loadedTotals), key: key)
+    }
+
+    private struct Cache: Codable, Sendable {
+        let records: [WatchRecord]
+        let totals: WatchLibraryTotals
+    }
+
+    nonisolated private static func cacheURL(key: String) -> URL {
+        let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return URL.cachesDirectory.appending(path: "watch-stats-\(name).json")
+    }
+
+    nonisolated private static func readCache(key: String) async -> Cache? {
+        await Task.detached {
+            (try? Data(contentsOf: cacheURL(key: key))).flatMap { try? JSONDecoder().decode(Cache.self, from: $0) }
+        }.value
+    }
+
+    nonisolated private static func writeCache(_ cache: Cache, key: String) {
+        Task.detached(priority: .utility) {
+            try? JSONEncoder().encode(cache).write(to: cacheURL(key: key), options: .atomic)
+        }
     }
 }
 

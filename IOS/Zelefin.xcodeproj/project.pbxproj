@@ -1729,7 +1729,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.";
 				INFOPLIST_KEY_UIBackgroundModes = "audio remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_UIColorName = LaunchBackground;
-				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchMark;
+				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchLogo;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1885,7 +1885,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.";
 				INFOPLIST_KEY_UIBackgroundModes = "audio remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_UIColorName = LaunchBackground;
-				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchMark;
+				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchLogo;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

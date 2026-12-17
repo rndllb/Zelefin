@@ -52,7 +52,7 @@ targets:
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device."
         INFOPLIST_KEY_UIBackgroundModes: "audio remote-notification"
         INFOPLIST_KEY_UILaunchScreen_UIColorName: LaunchBackground
-        INFOPLIST_KEY_UILaunchScreen_UIImageName: LaunchMark
+        INFOPLIST_KEY_UILaunchScreen_UIImageName: LaunchLogo
         ENABLE_PREVIEWS: YES
         TARGETED_DEVICE_FAMILY: "1,2,3"
         SUPPORTS_MACCATALYST: YES
@@ -119,7 +119,7 @@ targets:
         NSSupportsLiveActivities: true
         UILaunchScreen:
           UIColorName: LaunchBackground
-          UIImageName: LaunchMark
+          UIImageName: LaunchLogo
         NSLocationWhenInUseUsageDescription: "Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home."
         NSFaceIDUsageDescription: "Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device."
         # Kept here so regeneration doesn't strip them from Info.plist.

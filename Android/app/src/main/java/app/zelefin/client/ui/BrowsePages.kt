@@ -100,7 +100,7 @@ fun BrowseScreen(
 ) {
     val session = state.session
     Box(Modifier.fillMaxSize().pageSurface()) {
-        PageBackdropLayer("browse:" + page.title)
+        PageBackdropLayer()
         when (page) {
             is BrowsePage.Library -> {
                 val route = page.route

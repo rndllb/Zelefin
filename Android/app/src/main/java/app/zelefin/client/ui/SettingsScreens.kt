@@ -473,7 +473,7 @@ fun ProfileScreen(state: ZelefinUiState, onBack: () -> Unit, bar: SettingsBarAct
     val siloLink = session?.siloLink
     val household = state.household
     val serverType = session?.serverTypeName ?: "Jellyfin"
-    val canChangePhoto = session != null && !state.isEveyServer && (!silo || siloLink != null)
+    val canChangePhoto = session != null && (!silo || siloLink != null)
     val canRemovePhoto = !silo && session?.userImageTag != null
     val biometricsAvailable = AccountBiometrics.canUse(context)
     val biometricsName = if (biometricsAvailable) AccountBiometrics.name(context) else null
@@ -3102,11 +3102,11 @@ private val SettingsBarHeight = 56.dp
 
 /**
  * iOS 26 navigation bar: the page scrolls under a centered title, with a liquid glass back
- * circle, or a glass Done / Cancel capsule on pages that close the sheet.
+ * circle, a glass X circle on pages that close the sheet, or a glass Cancel capsule.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsPage(
+internal fun SettingsPage(
     title: String,
     onBack: () -> Unit,
     bar: SettingsBarAction,
@@ -3131,7 +3131,8 @@ private fun SettingsPage(
                     .verticalScroll(rememberScrollState())
                     .then(topInset)
                     .navigationBarsPadding()
-                    .padding(top = SettingsBarHeight, bottom = 28.dp),
+                    // iOS inset lists leave a clear gap between the bar and the first card.
+                    .padding(top = SettingsBarHeight + 20.dp, bottom = 28.dp),
             ) {
                 content()
             }
@@ -3188,8 +3189,8 @@ private fun SettingsPage(
                     SettingsBarAction.Cancel -> SettingsGlassButton("Cancel", onBack, circle = false, modifier = Modifier.align(Alignment.CenterStart)) {
                         Text(stringResource(R.string.common_cancel), color = Color.White, fontFamily = ZelefinFont, fontSize = 17.sp)
                     }
-                    SettingsBarAction.Done -> SettingsGlassButton("Done", onBack, circle = false, modifier = Modifier.align(Alignment.CenterEnd)) {
-                        Text(stringResource(R.string.common_done), color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    SettingsBarAction.Done -> SettingsGlassButton("Close", onBack, circle = true, modifier = Modifier.align(Alignment.CenterStart)) {
+                        Icon(Icons.Outlined.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                 }
                 if (trailing != null) {
@@ -3202,7 +3203,7 @@ private fun SettingsPage(
 
 /** A 44dp liquid glass circle or capsule that swells a little while pressed, like iOS bar buttons. */
 @Composable
-private fun SettingsGlassButton(
+internal fun SettingsGlassButton(
     description: String,
     onClick: () -> Unit,
     circle: Boolean,

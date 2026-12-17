@@ -90,6 +90,15 @@ data class GlassStyle(
     val fallbackFill: Color = Color(0xEB1C1C1E),
 )
 
+/** iOS's regular glass for floating controls and tiles: frosted and lighter than the page behind it, unlike the dark dock. */
+fun regularGlassStyle(base: GlassStyle = GlassPreferences.style): GlassStyle = base.copy(
+    tint = Color(0xFFDDE0F2),
+    tintAlpha = 0.24f,
+    blur = maxOf(base.blur, 4.dp),
+    saturation = maxOf(base.saturation, 1.5f),
+    fallbackFill = Color(0xB3C9CCE0),
+)
+
 /** iOS 26.1 Settings → Display & Brightness → Liquid Glass, plus Off and the adjuster's Custom. */
 enum class GlassMode(val raw: String, val title: String, val preset: GlassStyle?) {
     Clear(

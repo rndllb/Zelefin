@@ -340,7 +340,7 @@ struct ProfileView: View {
 
     /// Silo's Jellyfin-compatible API can't change pictures; Silo's own sign-in can.
     private var canChangePhoto: Bool {
-        !session.isEveyServer && (!session.isSiloServer || session.hasSiloLink)
+        !session.isSiloServer || session.hasSiloLink
     }
 
     private func copyAccessToken() {

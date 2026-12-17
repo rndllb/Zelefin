@@ -112,7 +112,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
     }
 
     /// Nil when a page failed or the load was cancelled, so a hiccup is never mistaken for "no history".
-    func watchHistory() async -> [WatchRecord]? {
+    func watchHistory(includePeople: Bool) async -> [WatchRecord]? {
         var records: [WatchRecord] = []
         var start = 0
         let page = 500
@@ -126,7 +126,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
                         limit: page,
                         isRecursive: true,
                         sortOrder: [.descending],
-                        fields: [.genres, .people],
+                        fields: includePeople ? [.genres, .people] : [.genres],
                         includeItemTypes: [.movie, .episode],
                         filters: [.isPlayed],
                         mediaTypes: [.video],

@@ -1,5 +1,6 @@
 package app.zelefin.client.evey
 
+import app.zelefin.client.CatalogVideoKind
 import android.content.Context
 import app.zelefin.client.BuildConfig
 import app.zelefin.client.CatalogBrowseQuery
@@ -20,6 +21,8 @@ import app.zelefin.client.jellyfin.JellyfinScope
 import app.zelefin.client.network.GatewayCredentials
 import app.zelefin.client.plugins.JellyfinTmdbCatalog
 import app.zelefin.client.session.SessionVault
+import app.zelefin.core.HomeRowStyle
+import app.zelefin.core.HomeSection
 import app.zelefin.core.AudioFormat
 import app.zelefin.core.CreditPerson
 import app.zelefin.core.HomeFeed
@@ -287,7 +290,12 @@ class EveyLibrary(
             val movies = recent.filter { it.first.kind == LibraryKind.Movies }.flatMap { it.second }
             val shows = recent.filter { it.first.kind == LibraryKind.Shows }.flatMap { it.second }
             val collections = async { runCatching { allCollections().take(24) }.getOrDefault(emptyList()) }
+            // Evey ranks titles for the signed-in profile; it shows as one "Recommended for You" row.
+            val recommended = async { runCatching { feed("recommended", PlaybackQueueKind.Resume, limit = 20) }.getOrDefault(emptyList()) }
             val feed = HomeFeed(
+                recommendations = recommended.await().takeIf { it.isNotEmpty() }?.let {
+                    listOf(HomeSection(id = "recommend-evey", title = "Recommended for You", style = HomeRowStyle.Portrait, items = it))
+                }.orEmpty(),
                 collections = collections.await(),
                 continueWatching = resume.await(),
                 nextUp = nextUp.await(),
@@ -360,6 +368,19 @@ class EveyLibrary(
                 }
             }
         }
+        // Evey reports each title's resolution, so SD, HD and 4K filter here; the other file filters need data it does not send.
+        val resolutions = query.videoKinds.filter { it.isResolution }
+        if (resolutions.isNotEmpty()) {
+            result = result.filter { item ->
+                resolutions.any { kind ->
+                    when (kind) {
+                        CatalogVideoKind.Sd -> item.videoResolution == VideoResolution.Sd
+                        CatalogVideoKind.Hd -> item.videoResolution == VideoResolution.Hd
+                        else -> item.videoResolution == VideoResolution.FourK
+                    }
+                }
+            }
+        }
         if (query.sort == CatalogSortField.Random) return result.shuffled()
         val ordered = when (query.sort) {
             CatalogSortField.CommunityRating -> result.sortedBy { it.communityRating ?: -1.0 }
@@ -377,7 +398,7 @@ class EveyLibrary(
             runCatching { api.get("/api/v1/libraries/$id/genres").arr("genres")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty() }
                 .getOrDefault(emptyList())
         }.distinct().sorted()
-        CatalogFilterOptions(genres = names.map { CatalogFilterChoice(it, it) }, fileFilters = false)
+        CatalogFilterOptions(genres = names.map { CatalogFilterChoice(it, it) })
     }
 
     suspend fun searchHints(term: String): List<SearchHit> = withContext(Dispatchers.IO) {

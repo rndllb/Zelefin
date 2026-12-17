@@ -177,7 +177,7 @@ fun LibraryTabPage(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onRandom: suspend () -> Unit = {},
-    onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals> = { emptyList<app.zelefin.client.WatchRecord>() to app.zelefin.client.WatchLibraryTotals() },
+    onLoadStats: suspend ((Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>) -> Unit) -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals> = { emptyList<app.zelefin.client.WatchRecord>() to app.zelefin.client.WatchLibraryTotals() },
 ) {
     val motion = rememberZelefinPush(state.libraryPath) { from, to ->
         when {
@@ -245,7 +245,7 @@ private fun LibraryHome(
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onRandom: suspend () -> Unit,
-    onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
+    onLoadStats: suspend ((Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>) -> Unit) -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
 ) {
     var arranging by remember { mutableStateOf(false) }
     val model: app.zelefin.client.ZelefinModel = viewModel()
@@ -501,7 +501,7 @@ private fun LibraryOverviewStrip(
             if ((counts?.videos ?: 0) > 0) StatInline(counts?.videos, "Videos")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            jumps.forEach { block ->
+            val jumpTile: @Composable (LibraryPageBlock) -> Unit = { block ->
                 ShortcutTile(label = block.title, modifier = Modifier.weight(1f), onClick = {
                     onRoute(
                         when (block) {
@@ -514,7 +514,8 @@ private fun LibraryOverviewStrip(
                     Icon(blockIcon(block), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
-            // Downloaded is always offered on Android (not a LibraryPageBlock).
+            // Same order as iOS: Favorites, Watchlist, Downloaded, then Genres.
+            jumps.filter { it != LibraryPageBlock.Genres }.forEach { jumpTile(it) }
             ShortcutTile(
                 label = stringResource(R.string.downloads_title),
                 modifier = Modifier.weight(1f),
@@ -522,6 +523,7 @@ private fun LibraryOverviewStrip(
             ) {
                 Icon(Icons.Filled.ArrowCircleDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
+            jumps.filter { it == LibraryPageBlock.Genres }.forEach { jumpTile(it) }
         }
     }
 }
@@ -568,7 +570,7 @@ private fun ShortcutTile(
         modifier
             .height(76.dp)
             .clip(shape)
-            .zelefinLiquidGlassBackground(shape, fallback = MaterialTheme.colorScheme.surfaceContainerHigh, rimOnFallback = true)
+            .zelefinLiquidGlassBackground(shape, fallback = Color(0xFFDDE0F2).copy(alpha = 0.26f), style = regularGlassStyle(), rimOnFallback = true)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

@@ -331,7 +331,18 @@ extension EveyLibraryClient: LibraryServing {
         )
     }
     func genresSectionIgnoringErrors() async -> HomeSection? { nil }
-    func movieRecommendationsIgnoringErrors() async -> [HomeSection] { [] }
+    /// Evey ranks titles for the signed-in profile; it comes back as one "Recommended for You" row.
+    func movieRecommendationsIgnoringErrors() async -> [HomeSection] {
+        let feed = try? await api.decode(EveyFeed.self, "/api/v1/feeds/recommended", query: [("limit", "20")])
+        let items = await items(from: feed, limit: 20)
+        guard !items.isEmpty else { return [] }
+        return [HomeSection(
+            id: "recommend-evey",
+            title: AppLanguage.string("home.recommended_for_you", default: "Recommended for You"),
+            style: .portrait,
+            items: items
+        )]
+    }
     func upcomingEpisodesIgnoringErrors() async -> [MediaItem] { [] }
 
     // Catalog
@@ -496,7 +507,7 @@ extension EveyLibraryClient: LibraryServing {
 
     /// Evey's watch history lists what was played and when; each title's genres, year and credits come from
     /// its media record. Nil when a page failed, so a hiccup is never mistaken for "no history".
-    func watchHistory() async -> [WatchRecord]? {
+    func watchHistory(includePeople: Bool) async -> [WatchRecord]? {
         struct Row: Decodable {
             var mediaItemId: String?
             var played: Bool?

@@ -465,18 +465,26 @@ fun ConnectScreen(
                         modifier = Modifier.size(markSize),
                         contentScale = ContentScale.Fit,
                     )
-                    Text(
-                        stringResource(R.string.settings_zelefin_section),
-                        fontFamily = ZelefinFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 34.sp,
-                        color = Color.White,
-                    )
+                    // Phones show the logo alone; tablets keep the name under it.
+                    if (wide) {
+                        Text(
+                            stringResource(R.string.settings_zelefin_section),
+                            fontFamily = ZelefinFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 34.sp,
+                            color = Color.White,
+                        )
+                    }
                     Spacer(Modifier.height(22.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        SignInServerType.entries.forEachIndexed { index, type ->
-                            if (index > 0) Spacer(Modifier.width(18.dp))
-                            ServerTypeTile(type, serverType == type, tileSize) { chooseType(type) }
+                    // Every server type has to fit on one row, so the tiles shrink on narrower phones.
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val count = SignInServerType.entries.size
+                        val gap = 12.dp
+                        val fitted = minOf(tileSize, (maxWidth - gap * (count - 1)) / count)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
+                            SignInServerType.entries.forEach { type ->
+                                ServerTypeTile(type, serverType == type, fitted) { chooseType(type) }
+                            }
                         }
                     }
                     Spacer(Modifier.height(22.dp))
@@ -791,6 +799,9 @@ private fun LoginButton(
                 },
             )
             .drawBehind {
+                // Only over the opaque fill: while the page scrolls Android can draw it into a transparent layer,
+                // and Overlay against nothing paints the raw noise across the glass buttons.
+                if (!filled) return@drawBehind
                 // One noise pixel per half dp, matching the 2x asset on iOS.
                 val pixel = density / 2f
                 scale(pixel, pivot = Offset.Zero) {

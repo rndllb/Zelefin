@@ -307,7 +307,7 @@ private fun <T> SettingsMenuPanel(
                 .heightIn(max = screenHeight * 0.6f)
                 .verticalScroll(rememberScrollState())
                 .zelefinMenuWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 10.dp),
         ) {
             choices.forEach { choice ->
                 Row(

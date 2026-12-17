@@ -63,7 +63,7 @@
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 		<key>UIImageName</key>
-		<string>LaunchMark</string>
+		<string>LaunchLogo</string>
 	</dict>
 	<key>UIRequiresFullScreen</key>
 	<false/>

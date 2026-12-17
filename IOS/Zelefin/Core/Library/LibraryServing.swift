@@ -70,7 +70,8 @@ protocol LibraryServing: AnyObject, Sendable {
 
     func resumeItemsIgnoringErrors() async -> [MediaItem]
     /// Every movie and episode the user has watched, with its last play date and play count. Powers Stats.
-    func watchHistory() async -> [WatchRecord]?
+    /// `includePeople` adds cast and directors, which is by far the slowest part for a server to answer.
+    func watchHistory(includePeople: Bool) async -> [WatchRecord]?
     func nextUpItemsIgnoringErrors() async -> [MediaItem]
     func recentlyWatchedIgnoringErrors() async -> [MediaItem]
     func featuredItemsIgnoringErrors() async -> [MediaItem]
@@ -201,7 +202,7 @@ protocol LibraryServing: AnyObject, Sendable {
 
 extension LibraryServing {
     /// Servers and demo catalogs that can't list watch history show an empty Stats page.
-    func watchHistory() async -> [WatchRecord]? { [] }
+    func watchHistory(includePeople: Bool) async -> [WatchRecord]? { [] }
 
     func programStillURL(for item: MediaItem) -> URL? {
         programStillURL(for: item, channel: nil)

@@ -326,7 +326,7 @@ private fun DownloadSeasonsMenu(
                 .zelefinGlassChrome(hazeState, ZelefinMenuShape)
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
                 .zelefinMenuWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 10.dp),
         ) {
             Column(Modifier.heightIn(max = screenHeight * 0.45f).verticalScroll(rememberScrollState())) {
                 DownloadSeasonRow("Select All", selected = allOn) {
@@ -432,7 +432,7 @@ internal fun YouTubeDownloadMenu(
                     .zelefinGlassChrome(hazeState, ZelefinMenuShape)
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
                     .zelefinMenuWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 listOf(5, 10).filter { videos.size > it }.forEach { count ->
                     DownloadMenuRow("Latest $count Videos", Icons.Outlined.Download, Color.White) { download(videos.take(count)) }
@@ -778,7 +778,7 @@ private fun DownloadedRowMenu(hazeState: ZelefinHazeState, anchor: Rect, onDismi
                     .zelefinGlassChrome(hazeState, ZelefinMenuShape)
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
                     .zelefinMenuWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 MoreRow("Remove Download", Icons.Outlined.Delete, onRemove, destructive = true)
             }

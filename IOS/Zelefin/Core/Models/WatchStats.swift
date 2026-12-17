@@ -103,7 +103,7 @@ struct WatchRecord: Hashable, Sendable, Codable, Identifiable {
 }
 
 /// What the Library page already knows about the whole collection, for the "watched out of" section.
-struct WatchLibraryTotals: Equatable, Sendable {
+struct WatchLibraryTotals: Equatable, Sendable, Codable {
     var movies = 0
     var shows = 0
     var episodes = 0

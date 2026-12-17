@@ -1,14 +1,14 @@
 {
   "fill" : {
-    "automatic-gradient" : "srgb:0.03361,0.03622,0.18104,1.00000",
+    "automatic-gradient" : "srgb:0.01685,0.05732,0.13552,1.00000",
     "orientation" : {
       "start" : {
         "x" : 0.5,
-        "y" : 0
+        "y" : 1
       },
       "stop" : {
         "x" : 0.5,
-        "y" : 0.7
+        "y" : 0.3
       }
     }
   },
@@ -16,8 +16,11 @@
     {
       "layers" : [
         {
-          "image-name" : "zelefin-de2-transparent.png",
-          "name" : "zelefin-de2-transparent"
+          "blend-mode" : "normal",
+          "fill" : "automatic",
+          "glass" : true,
+          "image-name" : "Zelefin Logo 3.png",
+          "name" : "Zelefin Logo 3"
         }
       ],
       "shadow" : {

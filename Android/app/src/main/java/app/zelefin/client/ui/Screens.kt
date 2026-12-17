@@ -71,7 +71,7 @@ fun LibraryScreen(
     onToggleFavorite: (MediaItem) -> Unit,
     onToggleWatchlist: (MediaItem) -> Unit = {},
     onRandom: suspend () -> Unit,
-    onLoadStats: suspend () -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
+    onLoadStats: suspend ((Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>) -> Unit) -> Pair<List<app.zelefin.client.WatchRecord>, app.zelefin.client.WatchLibraryTotals>,
     onCatalogQuery: (AppTab, app.zelefin.client.CatalogBrowseQuery) -> Unit,
     onCatalogRefresh: (AppTab) -> Unit,
     onCatalogFilters: (AppTab) -> Unit,
@@ -89,19 +89,9 @@ fun LibraryScreen(
 ) {
     val contentBottom = dockContentReserve()
     val pluginState by plugins.state.collectAsState()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(state.session?.userId, state.home, state.movies.size, state.shows.size, PageBackdropPreferences.enabled, AccentPreferences.color) {
-        PageBackdropStore.noteAccent(AccentPreferences.color)
-        if (PageBackdropPreferences.enabled) PageBackdropStore.prepare(context, state)
-    }
-    val pageKey = state.tab.name + ":" + when (state.tab) {
-        AppTab.Library -> state.libraryPath.lastOrNull()?.title.orEmpty()
-        AppTab.Search -> state.searchPath.lastOrNull()?.title.orEmpty()
-        else -> state.dockRoomId.orEmpty()
-    }
     Box(Modifier.fillMaxSize().background(ZelefinBlack)) {
         // Home keeps its plain black background.
-        if (state.tab != AppTab.Home) PageBackdropLayer(pageKey)
+        if (state.tab != AppTab.Home) PageBackdropLayer()
         Column(Modifier.fillMaxSize()) {
             if (state.tab != AppTab.Library && state.tab != AppTab.Search) {
                 state.message?.let { Text(it, color = ZelefinMuted, modifier = Modifier.padding(horizontal = 20.dp)) }
