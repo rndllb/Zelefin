@@ -84,3 +84,24 @@ xcodebuild test -scheme Zelefin -destination 'platform=iOS Simulator,name=iPhone
 ```
 
 [License](../LICENSE)
+
+## Keyboard controls
+
+On the Mac, and on an iPad with a keyboard, the player takes keyboard controls:
+
+| Key | Does |
+| :--- | :--- |
+| Space or K | Play / pause |
+| ← → or J L | Skip back / forward |
+| ↑ ↓ | Volume |
+| M | Mute |
+| C | Subtitles on / off |
+| [ ] | Slower / faster |
+| Z | Fill or fit |
+| I | Playback info |
+| S or Return | Skip intro, recap, or credits |
+| N | Next episode |
+| 0–9 | Jump to 0–90% |
+| Esc | Close the menu, then the player |
+
+The Mac app is the iPad app built for the Mac (Mac Catalyst). It runs natively on Intel and Apple silicon Macs with macOS 15 or later. AetherEngine isn't on the Mac until its FFmpeg ships Mac Catalyst builds, so the Mac plays with MPV or Apple's player.
