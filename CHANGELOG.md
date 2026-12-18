@@ -12,7 +12,7 @@ This is a minor version because it adds whole new features. Versions follow MAJO
 - **Alerts while the app is open on Evey.** The app checks Evey's notification list every 15 seconds for new titles, request answers, and for administrators server notices and someone starting a title, and shows each as a notification. It stays quiet for anything push already sent, so you are not told twice. (iPhone, iPad, Mac, Android)
 - **Evey servers.** Sign in to and play from Evey on iPhone, iPad, Mac, Apple TV, and Android, with its own API client. Includes requests, Watch Together (reconnect, Sync Everyone, Catch Up), sessions and remote control, per-profile My Stats and server stats for administrators, recommendations, collections with their own artwork, title logos, trailers, original-file downloads, profile pictures and avatar upload, and a Video Type filter. Evey's Weather and Librarian plugins have screens in the app.
 - **Evey Watchlist.** Watchlist on Evey is a playlist named "Watchlist" that Zelefin creates and keeps. (iPhone, iPad, Mac, Apple TV, Android)
-- **Apple TV.** Focus-first player chrome with scrub and hold seeking, MPV on tvOS, a top dock that floats over detail heroes, one shared catalog page with Sort & Filter in the dock row, and icon-only Sort & Filter buttons. The accent background is softer on a TV.
+- **Apple TV.** Focus-first player chrome with scrub and hold seeking, MPV on tvOS, a top dock that floats over detail heroes, one shared catalog page with Sort & Filter in the dock row, and icon-only Sort & Filter buttons. The accent background is softer on a TV. Also a redesigned player, the new app icon, and Top Shelf with links that open the title in the app.
 - **Android Theme page.** Switch between Liquid Glass and Material 3 (dock, icons, sliders, switch, progress, buttons, alerts). New themes can be added later.
 - **New Zelefin logo** across Apple and Android, and a new default accent, **Midnight**, taken from the icon.
 - **Watch stats.** A stats engine and pages on every platform, with count-up numbers and a Library stats section.
@@ -20,12 +20,21 @@ This is a minor version because it adds whole new features. Versions follow MAJO
 - **Accent-matched backgrounds.** Picture backgrounds with a frosted look, and an accent background that now draws identically on iOS and Android.
 - **Arrange and Home.** A native Arrange page with a draggable Stats block and a card-picture option. Language has its own Settings page.
 - **Sort and Filter** pages match Settings on iOS and Android.
-- **Download Live Activity** redesign. The device name reports Apple TV and Mac models.
-- **Mac.** Move the mouse to reveal player controls.
-- **Apple TV.** A redesigned player, the new app icon and Top Shelf, and links from Top Shelf that open the title in the app.
+- **Download Live Activity** redesign.
+- **Quick Connect first.** Sign-in starts Quick Connect by default on iPhone, iPad, Mac, and Android, like Apple TV, and the avatar menu has Quick Connect for signing in another device. The sign-in screen shows just the server address until it checks out, with a spinner while it looks and a checkmark when the server is found. (iPhone, iPad, Mac, Android)
+- **Two-column sign-in on tablets.** iPad, Mac, and Android tablets in landscape use the Apple TV sign-in layout: server on the left, Quick Connect or username and password on the right. Portrait and phones keep the single-column layout.
+- **Android avatar menu** is a pop-up that matches iPhone, with Switch User in the same style.
 
 ### Bug fixes
 
+- **Library card names broke mid-word.** On iPhone, iPad, and Mac a name like Collections could split as "Collec-tions". Names now stay on one line and shrink to fit.
+- **Movies and Shows grids were slow to open** on large libraries. Zelefin worked out each title's A–Z group several times on every redraw, which now happens once. (iPhone, iPad, Mac, Apple TV)
+- **Every device reported itself as an iPhone.** Your server's device list now shows iPad, Mac, and Apple TV models correctly, such as Apple TV 4K (3rd generation). (iPad, Mac, Apple TV)
+- **Android accent color card** showed only 6 of the 13 colors and clipped the selected ring. All 13 are in a grid, and the glow behind the large color dot is a soft fade like iOS.
+- **Mac: dead Back and menu buttons.** Clicks in the top strip of the window went to the title bar instead of the buttons on pushed pages.
+- **Mac: black video, and a shader crash with a third-party GPU driver.** Audio played but the picture stayed black in MPV on some graphics drivers.
+- **Mac: season menu** was far wider than its season names and now fits them.
+- **Mac: player controls** came back only after a click. Moving the mouse now shows them.
 - **Evey Genres were empty** on iPhone, iPad, Mac, Apple TV, and Android. They now list your libraries' genres and open each genre's titles.
 - **Evey Home rows.** Android now fills Genres, Recently Watched, and custom rows. On iPhone, iPad, and Mac, rows follow the order set in Settings. Upcoming Episodes isn't offered on Evey, which has no data for it.
 - **Evey library pages on Android** no longer fall through to Collections, and the Movies and Shows tabs load.
@@ -33,7 +42,6 @@ This is a minor version because it adds whole new features. Versions follow MAJO
 - **Downloaded episodes** show their own thumbnail on cards, not the show poster, and keep it offline. (iPhone, iPad, Mac, Apple TV, Android)
 - **Pick Tonight removed.** The Library dice picks one random movie or series on every server, including Evey, instead of opening Evey's Marquee picker.
 - **Apple TV focus ring** on the weather and profile pill sits outside the pill instead of cutting through the photo.
-- **Mac.** Back and menu buttons work on pushed pages, MPV no longer shows black video or crashes the shader compiler with a third-party GPU driver, and the season menu fits its names.
 - **Sheets** close with an X instead of Close or Done.
 - **Sign-in screens** name the problem with a server URL, and the forgot-password button is gone.
 - **Android.** Posters stay when card pictures are off, and stat tiles and Library cards match iOS.

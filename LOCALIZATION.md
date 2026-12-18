@@ -15,7 +15,7 @@ Settings → **Interface** → **App Language**. Playback audio/subtitle languag
 
 | Platform | Source of truth |
 |----------|-----------------|
-| iOS | `IOS/Zelefin/Localizable.xcstrings` |
+| iOS | `Apple/Zelefin/Localizable.xcstrings` |
 | Android | `Android/app/src/main/res/values/strings.xml` + `values-*/strings.xml` |
 
 Keys stay parallel: dotted on iOS (`settings.language.app`), underscores on Android (`settings_language_app`).
@@ -28,7 +28,7 @@ Keys stay parallel: dotted on iOS (`settings.language.app`), underscores on Andr
 
 1. **English key** — add the string to `Localizable.xcstrings` (`en`) and `values/strings.xml` with the same semantic key.
 2. **Translate** — fill the new locale in the string catalog and add `values-<tag>/strings.xml` (Android resource qualifiers: `zh-rCN`, `pt-rBR`, `in` for Indonesian).
-3. **Picker** — add a case to `AppLanguage` on both platforms (`IOS/.../AppLanguage.swift`, `Android/.../AppLanguage.kt`) with `nativeName` in that language’s script and the correct BCP-47 / Android tag.
+3. **Picker** — add a case to `AppLanguage` on both platforms (`Apple/.../AppLanguage.swift`, `Android/.../AppLanguage.kt`) with `nativeName` in that language’s script and the correct BCP-47 / Android tag.
 4. **Xcode** — ensure the locale is listed under the project’s `knownRegions` (String Catalog localizations are enough for runtime once the case exists).
 5. **RTL** — if the language is right-to-left, confirm `AppLanguage.isRightToLeft` / Android `supportsRtl` and spot-check dock, sheets, and player chrome using start/end (not left/right).
 

@@ -242,15 +242,15 @@ Android UI is Material 3: edge-to-edge navigation bar, accent-tinted surfaces, s
 
 ### 🍎 Xcode
 
-1. Open `IOS/Zelefin.xcodeproj`
+1. Open `Apple/Zelefin.xcodeproj`
 2. Pick a simulator, a signed-in device, or **My Mac (Mac Catalyst)**
 3. Run
 
-MPV ships as a framework too large for git. Build it once with `IOS/scripts/build-mpv.sh` before the first run; it builds the iPhone, simulator, and Mac slices.
+MPV ships as a framework too large for git. Build it once with `Apple/scripts/build-mpv.sh` before the first run; it builds the iPhone, simulator, and Mac slices.
 
-`IOS/project.yml` regenerates the project if you need XcodeGen.
+`Apple/project.yml` regenerates the project if you need XcodeGen.
 
-[iOS notes →](IOS/README.md)
+[Apple notes →](Apple/README.md)
 
 </td>
 <td width="50%" valign="top">
@@ -274,7 +274,7 @@ Needs Android 8 (API 26)+.
 Server, Seerr, and Ombi addresses take any capitalization of `http://` or `https://`, LAN IPs and `.local` names, Tailscale addresses, and reverse-proxy paths like `example.com/jellyfin`. Typed without a scheme, they try HTTPS first; LAN and Tailscale addresses fall back to plain HTTP, public addresses never do.
 
 ```bash
-cd IOS
+cd Apple
 xcodebuild test -scheme Zelefin -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
@@ -296,7 +296,7 @@ English, Simplified Chinese, Hindi, Spanish, Arabic (right to left), French, Bra
 
 ## License
 
-Zelefin is free software under the [GNU General Public License v3.0](LICENSE). It plays video with [mpv](https://mpv.io) through an MPVKit build with AVFoundation video output on iPhone and iPad and [MPVKit](https://github.com/mpvkit/MPVKit) on the Mac (GPL-3.0; `IOS/scripts/build-mpv.sh` names the exact releases), alongside [AetherEngine](https://github.com/superuser404notfound/AetherEngine) and FFmpeg (LGPL-2.1). Skip times can come from [TheIntroDB](https://theintrodb.org).
+Zelefin is free software under the [GNU General Public License v3.0](LICENSE). It plays video with [mpv](https://mpv.io) through an MPVKit build with AVFoundation video output on iPhone and iPad and [MPVKit](https://github.com/mpvkit/MPVKit) on the Mac (GPL-3.0; `Apple/scripts/build-mpv.sh` names the exact releases), alongside [AetherEngine](https://github.com/superuser404notfound/AetherEngine) and FFmpeg (LGPL-2.1). Skip times can come from [TheIntroDB](https://theintrodb.org).
 
 ---
 

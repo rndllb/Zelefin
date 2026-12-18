@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds IOS/Packages/ZelefinMPV/ZelefinMPV.xcframework from an MPVKit build (GPL-3.0) that adds mpv's
+# Builds Apple/Packages/ZelefinMPV/ZelefinMPV.xcframework from an MPVKit build (GPL-3.0) that adds mpv's
 # vo_avfoundation output, so video lands in an AVSampleBufferDisplayLayer (Picture in Picture).
 #
 # The fork ships one static library with FFmpeg inside. AetherEngine links its own FFmpeg, so the static
@@ -11,7 +11,7 @@
 # gpu-next on MoltenVK there), linked the same way into a versioned framework, which Mac app bundles
 # require.
 #
-#   IOS/scripts/build-mpv.sh
+#   Apple/scripts/build-mpv.sh
 set -euo pipefail
 
 FORK_REPO="streamyfin/MPVKit"
