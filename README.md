@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/zelefin-logo.png" width="128" alt="Zelefin" />
+<img src=".github/assets/zelefin-icon.png" width="128" alt="Zelefin" />
 
 # Zelefin
 
