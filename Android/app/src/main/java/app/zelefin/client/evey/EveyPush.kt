@@ -59,7 +59,7 @@ data class EveyWebhookInfo(val url: String, val secret: String, val verified: Bo
 
 object EveyPush {
     private const val BASE = "https://push.zelefin.app"
-    const val PLUGIN_URL = "https://github.com/rndllb/evey-plugin-zelefin"
+    const val PLUGIN_URL = "https://github.com/rndllb/zelefin-companion-for-evey"
     private const val RENEW_AFTER_MS = 3L * 24 * 3600 * 1000
     private val jsonType = "application/json".toMediaType()
 

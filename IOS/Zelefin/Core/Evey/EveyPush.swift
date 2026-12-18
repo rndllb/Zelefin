@@ -55,7 +55,7 @@ enum EveyPushError: LocalizedError {
 
 /// Talks to the push service's Evey channel routes (`relay-node/evey-channels.js`).
 enum EveyPushRelay {
-    static let pluginURL = "https://github.com/rndllb/evey-plugin-zelefin"
+    static let pluginURL = "https://github.com/rndllb/zelefin-companion-for-evey"
 
     struct Channel: Decodable {
         let channelId: String
