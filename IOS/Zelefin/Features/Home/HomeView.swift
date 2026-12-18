@@ -163,7 +163,7 @@ struct MediaRow: View {
                 } label: {
                     SectionHeader(title: section.title)
                 }
-                .zelefinPosterButton()
+                .zelefinTextLinkButton()
             } else {
                 SectionHeader(title: section.title, showsChevron: false)
             }
@@ -709,7 +709,13 @@ struct CatalogGridView: View {
                 }
             }
         }
+        #if os(tvOS)
+        .focusSection()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .zelefinPageBackground("catalog-grid:\(title)")
+        #else
         .background(Color.zelefinPage.ignoresSafeArea())
+        #endif
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()
         .catalogPushedChrome(

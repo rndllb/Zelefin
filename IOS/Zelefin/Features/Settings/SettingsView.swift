@@ -120,12 +120,7 @@ struct SettingsView: View {
         .zelefinRowBackground()
     }
 
-    @ViewBuilder
     private var accountSection: some View {
-        if !session.isEveyServer { accountSectionContent }
-    }
-
-    private var accountSectionContent: some View {
         Section(AppLanguage.string("settings.account", default: "Account")) {
             settingsRow(AppLanguage.string("settings.notifications", default: "Notifications"), systemImage: "bell", subtitle: AppLanguage.string("settings.notifications_subtitle", default: "Alerts from your server")) {
                 NotificationSettingsView()

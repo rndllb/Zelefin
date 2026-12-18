@@ -6390,6 +6390,9 @@
         }
       }
     },
+    "Connected" : {
+
+    },
     "Continue Watching, recommendations, and watched flags follow the selected profile." : {
       "localizations" : {
         "ar" : {

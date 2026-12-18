@@ -189,19 +189,27 @@ struct TVFilterSortBar: View {
 struct TVPushedCatalogHeader<Trailing: View>: View {
     var title: String
     var trailing: Trailing
+    @AppStorage(TVDockPosition.storageKey) private var dockPositionRaw = TVDockPosition.side.rawValue
+    private var dockIsOnTop: Bool { TVDockPosition.resolve(dockPositionRaw) == .top }
 
     var body: some View {
+        // The dock floats over a pushed page, as it does over the root catalog pages, so the title sits on the dock's
+        // row. With the top dock, Sort & Filter lives in that row too (see `tvDockAccessory`).
         HStack(alignment: .center, spacing: 24) {
             Text(title)
-                .font(.system(size: 48, weight: .bold))
+                .font(.system(size: dockIsOnTop ? 44 : 48, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: dockIsOnTop ? 330 : nil, alignment: .leading)
             Spacer(minLength: 24)
-            trailing
+            if !dockIsOnTop { trailing }
         }
-        .padding(.horizontal, TVHomeLayout.margin)
-        .padding(.top, 36)
-        .padding(.bottom, 12)
+        .frame(height: dockIsOnTop ? 80 : nil)
+        .padding(.leading, dockIsOnTop ? 84 : TVHomeLayout.margin)
+        .padding(.trailing, TVHomeLayout.margin)
+        .padding(.top, dockIsOnTop ? 8 : 36)
+        .padding(.bottom, dockIsOnTop ? 28 : 12)
         .frame(maxWidth: .infinity)
         .background(Color.zelefinPage)
         .focusSection()

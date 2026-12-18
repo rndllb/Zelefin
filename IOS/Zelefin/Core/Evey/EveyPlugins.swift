@@ -5,6 +5,7 @@ import Foundation
 struct EveyPlugins: Sendable {
     var weatherID: String?
     var librarianID: String?
+    var pushID: String?
     var isAdmin = false
 }
 
@@ -28,6 +29,7 @@ extension EveyLibraryClient {
             switch plugin.name?.lowercased() {
             case "weather": found.weatherID = plugin.id
             case "librarian": found.librarianID = plugin.id
+            case "zelefin-push": found.pushID = plugin.id
             default: break
             }
         }

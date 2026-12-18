@@ -48,7 +48,7 @@ struct TitleDirectorsLine: View {
                         .foregroundStyle(.white)
                         .underline(true, pattern: .solid, color: .white.opacity(0.55))
                 }
-                .buttonStyle(.plain)
+                .zelefinTextLinkButton()
                 .accessibilityLabel(person.name)
                 .accessibilityHint("Opens \(person.name)’s page")
             }

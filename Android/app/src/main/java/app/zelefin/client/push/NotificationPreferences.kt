@@ -110,10 +110,10 @@ object NotificationPreferences {
      * True when a banner should be held back right now (quiet hours / open / playing).
      * Master-off matches iOS: a disabled switch also suppresses presentation.
      */
-    fun shouldSuppressPresentation(context: Context): Boolean {
+    fun shouldSuppressPresentation(context: Context, ignoreMuteWhileOpen: Boolean = false): Boolean {
         if (!ZelefinPush.isEnabled(context)) return true
         if (muteWhilePlaying(context) && isPlaybackActive) return true
-        if (muteWhileOpen(context) && isAppForeground) return true
+        if (!ignoreMuteWhileOpen && muteWhileOpen(context) && isAppForeground) return true
         if (quietHoursEnabled(context) && isInQuietHours(context)) return true
         return false
     }

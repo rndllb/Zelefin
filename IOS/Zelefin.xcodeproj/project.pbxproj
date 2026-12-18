@@ -84,6 +84,7 @@
 		40FA69DBA1FDD94D5400596D /* StreamContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A41D3F4A07A3015F197B467F /* StreamContainer.swift */; };
 		415CD42B5FCFE73E9535730D /* EveyServerStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808394C87E8C98E9C892F678 /* EveyServerStats.swift */; };
 		427C8E2229091A2B74EB3F80 /* CatalogBrowseQueryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6AE0DFA9F0CAC8044E53969 /* CatalogBrowseQueryTests.swift */; };
+		434283CDD2F7D72366EA8475 /* ZelefinTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4388C610E2EE7598B587DF66 /* ReviewDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97290F76986D28099B47DB7D /* ReviewDemo.swift */; };
 		449A41989B7352DB77F72C8D /* SiloWhoIsWatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A800F38D20864B69E7F6E437 /* SiloWhoIsWatchingView.swift */; };
 		44EC15E52C6E1005E632A1A8 /* ZelefinMacBridge.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */; platformFilter = maccatalyst; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -104,6 +105,7 @@
 		57F18A741CA151FDFD879B9D /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C00B759D4BA18400F011912 /* KeychainStore.swift */; };
 		59278DC5A4B724C1B9712DAD /* AccessGatewaySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF1D880FC511E84A138A487 /* AccessGatewaySection.swift */; };
 		59C53F876F9F3256C4A1FAEE /* SessionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F640881A24CED4171B886BC9 /* SessionsView.swift */; };
+		5A73CE24706C1F2172027F9B /* TopShelfPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0385B29F8EF219E41E8CDF5A /* TopShelfPublisher.swift */; };
 		5B3486B548374FC4DD573D8A /* ScheduledTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F106C6492A4DC94C84E4680 /* ScheduledTask.swift */; };
 		5B5D9F463FB3E09EE5E9A695 /* ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D8AB5759D7649C01476168 /* ArtworkCache.swift */; };
 		5C260C643C1EB87FC04E8EB5 /* CacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D5715C9C8329E2D253C199A /* CacheTests.swift */; };
@@ -165,7 +167,10 @@
 		9B82F2C9D642ACEE20019B45 /* HTTPRangeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AB477E9A74428231ECD810 /* HTTPRangeSupport.swift */; };
 		9BC0F9E1AB767A2654E25A16 /* SubtitleAppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3493D83E9672742BA1931CEA /* SubtitleAppearanceSettingsView.swift */; };
 		9F11D0061BDB72200A891D5B /* SyncPlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923BA489E02AD8CC7528F3DD /* SyncPlayView.swift */; };
+		9F1809EC1AC20507060D6DF8 /* ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37C85750172C55FF19A2167C /* ContentProvider.swift */; };
+		9F6AA9E0C6D9439AFA793E1E /* EveyAlertSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADD2A73E85E692B64F6C3B37 /* EveyAlertSettingsView.swift */; };
 		9FBBC0DED11C68C2CF19A2BC /* PluginSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 827D07BC596A9C91C877571D /* PluginSettings.swift */; };
+		9FE7A4F7C9FB2138D25BF5A5 /* TopShelfSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */; };
 		9FF0240B0D480F0D3FCEDFD6 /* PushNotificationCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFFB00A3412B2338103E08D /* PushNotificationCenter.swift */; };
 		A0CE307A82A7AD7B00D251C8 /* EveyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D3F3DF24863F2F27B47C2A /* EveyAPI.swift */; };
 		A194FB1CCC1C0B318913D63E /* TitleLibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466D25A3C4050236B4514D16 /* TitleLibraryActions.swift */; };
@@ -198,6 +203,7 @@
 		AEA91F74A87B49B52FE925DE /* AccentColorPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E431DC1458DD9B8A575BE518 /* AccentColorPicker.swift */; };
 		AFFCE8FFFA4B0821913B54D5 /* CatalogActivityPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66422D8707941AF0DEB0158E /* CatalogActivityPresenter.swift */; };
 		B25EFF91EC6E9A58AF9A2DB6 /* TVStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C370EC91F25EBCC95412F26B /* TVStatsView.swift */; };
+		B296B29FCE532E6830DBFD4B /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F64F8F74B68E5D5DDFFAA9F /* TVServices.framework */; };
 		B2AF0E20ADEB193EDE6F54E3 /* TitleDirectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0E2AAD5825D2530A270138 /* TitleDirectors.swift */; };
 		B3B4A2E43EE3A06420EA07A6 /* TitleShareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86D1BE86FF7A7D5D1C5BA18 /* TitleShareTests.swift */; };
 		B450AD27132F84ED2ECD570C /* ZelefinDownloadsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 588C3768A47277533F2791F9 /* ZelefinDownloadsWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -232,6 +238,7 @@
 		D0F471573131907473620C5F /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AB3127935C36E51AFCEEAC /* MiniPlayerView.swift */; };
 		D1D879E0178D5991A1EE7E45 /* RequestActivityPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D51D095C4B5D7271E177EC7 /* RequestActivityPresenter.swift */; };
 		D3E07EB430124894B99FDDBD /* RandomDiceIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2372FD4FB5E87DBEFC58173D /* RandomDiceIcon.swift */; };
+		D439BB5AFA898E1AB8563DC0 /* TopShelfSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */; };
 		D4B8DE13D6D16B7698FA8DD0 /* DownloadedItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FA44AD1DF2E3D8CBCFA598B /* DownloadedItemsView.swift */; };
 		D4E18538C606F896F7F34E23 /* JellyfinServerCapabilitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59BE005E89E43A1FDAC551F /* JellyfinServerCapabilitiesTests.swift */; };
 		D59B08542940B9C5B252E705 /* CustomHomeRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8ADF1EA4A0C3BA82E0742A /* CustomHomeRowsTests.swift */; };
@@ -247,6 +254,7 @@
 		DE1345523F50ED11FCC1DE02 /* SiloAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B88A6E254CEFE5DADAB32016 /* SiloAlerts.swift */; };
 		DFD81B1A6726AF18A3E22C91 /* QuickConnectClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D969926D1B2C56A73A41E141 /* QuickConnectClient.swift */; };
 		E1005FEE34226DC0B1A13257 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C120BBA9446D6A5300B71FC /* SwiftUI.framework */; };
+		E2046270601E7F258F89C582 /* EveyAlertMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F150048743E4EA40F00BFA6 /* EveyAlertMonitor.swift */; };
 		E3BD8FD1D84EE88C392E20D5 /* TitleAboutRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05E27EF97B5903A36F10AF18 /* TitleAboutRow.swift */; };
 		E4BF757DA701C6AD91C49F7A /* SeerrRequestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8976E4C707E0FA34E637C1 /* SeerrRequestView.swift */; };
 		E601D3C4986D59E16E36B99E /* BackgroundDownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29F91537847B0D98D0267CC /* BackgroundDownloadService.swift */; };
@@ -268,6 +276,7 @@
 		F445FF9353E5212FA2E7D702 /* TVPlayerChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D6CE9DBE6C7763D687DA69F /* TVPlayerChrome.swift */; };
 		F6B10DECCF9C9A5B2B969E14 /* MacBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC55E9B48F72A332591B879 /* MacBridge.swift */; };
 		F6DFD4C279DCAC02BE9BD43A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE4E2B90C9DECA3639523A79 /* MainTabView.swift */; };
+		F6FAC3954A8CFA6079B8A414 /* EveyAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24D5AE0A5A03C880F623976 /* EveyAlerts.swift */; };
 		F72F5B202B71E08B2EA1FC3B /* EveyMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 637DA253BCA16174EB2B1D08 /* EveyMapper.swift */; };
 		FA7812AD72D224D2B1AF059B /* EveyLibraryClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DEB954B3FB99B0B4EBB214B /* EveyLibraryClient.swift */; };
 		FAD18320B08238727282766E /* TitleSpecsRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA88CDCEDB6FB1FA5F4A26C /* TitleSpecsRow.swift */; };
@@ -275,6 +284,7 @@
 		FC023F0600F7D56F30209052 /* EveyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948845EB64E36CB6388E5AFE /* EveyModels.swift */; };
 		FD6D5EE44F6769F9B9F618EA /* CatalogFilterViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74989C0C92FAD5BEF8817576 /* CatalogFilterViews.swift */; };
 		FE36F7202864E73A476E7E49 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 367E0E143CAAF64A02812E01 /* LibraryView.swift */; };
+		FE49AC0330A954A1286FB5E8 /* EveyPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A92E14C7912F2D685A414D /* EveyPush.swift */; };
 		FF037F3DCDDE2A8DF08D394F /* EveyCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD9C70FD00CF05D342661C5 /* EveyCleanup.swift */; };
 		FF1D639D93CCC0A026320507 /* LibraryAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82E2AE060FC5F2C11DFE9D1F /* LibraryAlert.swift */; };
 /* End PBXBuildFile section */
@@ -286,6 +296,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 0FD9E10DFC6F4B047AAB2198;
 			remoteInfo = Zelefin;
+		};
+		9999B31B803BBF205778D822 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A8576CEA694B9BFDC810EF5E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3A4A296821C172B00AC2CC23;
+			remoteInfo = ZelefinTopShelf;
 		};
 		A8D58B8A0AE35037E0532B63 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -310,6 +327,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
+				434283CDD2F7D72366EA8475 /* ZelefinTopShelf.appex in Embed Foundation Extensions */,
 				B450AD27132F84ED2ECD570C /* ZelefinDownloadsWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -333,6 +351,7 @@
 		0081398D7523FCE17264C0D7 /* PluginSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginSettingsView.swift; sourceTree = "<group>"; };
 		01253E1D158D0BBE9905263D /* SkipSegment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkipSegment.swift; sourceTree = "<group>"; };
 		031C51CE3CBE5E9195D22124 /* PlaybackStatsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackStatsOverlay.swift; sourceTree = "<group>"; };
+		0385B29F8EF219E41E8CDF5A /* TopShelfPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopShelfPublisher.swift; sourceTree = "<group>"; };
 		03B72C645A75F7BB05FF93C8 /* DownloadRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRecord.swift; sourceTree = "<group>"; };
 		05E27EF97B5903A36F10AF18 /* TitleAboutRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleAboutRow.swift; sourceTree = "<group>"; };
 		0692523832761A9ADDE6E155 /* TitleAboutCardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleAboutCardsTests.swift; sourceTree = "<group>"; };
@@ -340,6 +359,7 @@
 		079CE904EF14832C93B5C566 /* Zelefin-SimulatorDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Zelefin-SimulatorDebug.entitlements"; sourceTree = "<group>"; };
 		07FE4B169BDB9A5AEE2E665B /* NetworkSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkSettingsView.swift; sourceTree = "<group>"; };
 		0DE200C2BD212C9ADB013065 /* LibraryServing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryServing.swift; sourceTree = "<group>"; };
+		0F150048743E4EA40F00BFA6 /* EveyAlertMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyAlertMonitor.swift; sourceTree = "<group>"; };
 		1046D5D2E1462B7C9A995DE7 /* PlaybackPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPipelineTests.swift; sourceTree = "<group>"; };
 		10577D4F38238ED1823A4F4C /* SessionMessageCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionMessageCenter.swift; sourceTree = "<group>"; };
 		11C13FD827DE40BFE0B0113F /* EveyPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyPlayback.swift; sourceTree = "<group>"; };
@@ -349,6 +369,8 @@
 		176FE00937DB22A24CE1C30D /* TitleAboutCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleAboutCards.swift; sourceTree = "<group>"; };
 		1B24E8FADBBBCD16273C11EE /* PlaybackHTTPHeaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackHTTPHeaders.swift; sourceTree = "<group>"; };
 		1B9F3D712FB881C88405D128 /* CatalogBrowseQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowseQuery.swift; sourceTree = "<group>"; };
+		1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZelefinTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopShelfSnapshot.swift; sourceTree = "<group>"; };
 		1D5715C9C8329E2D253C199A /* CacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheTests.swift; sourceTree = "<group>"; };
 		1D661E425FF1506216E78899 /* DeviceVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVolume.swift; sourceTree = "<group>"; };
 		1ED05B4032CD2584D621FC60 /* PlaybackSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackSettingsView.swift; sourceTree = "<group>"; };
@@ -382,7 +404,9 @@
 		35520B035EA3BB6DD34F49EE /* PluginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginTests.swift; sourceTree = "<group>"; };
 		35D3F3DF24863F2F27B47C2A /* EveyAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyAPI.swift; sourceTree = "<group>"; };
 		367E0E143CAAF64A02812E01 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		36A92E14C7912F2D685A414D /* EveyPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyPush.swift; sourceTree = "<group>"; };
 		36D634273C3AB82608A14E59 /* EmbyLibraryClient+Manage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EmbyLibraryClient+Manage.swift"; sourceTree = "<group>"; };
+		37C85750172C55FF19A2167C /* ContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProvider.swift; sourceTree = "<group>"; };
 		38816CE7D0402B5DE05A3515 /* TheIntroDB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TheIntroDB.swift; sourceTree = "<group>"; };
 		38A3420636CC744549112CED /* ZelefinApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZelefinApp.swift; sourceTree = "<group>"; };
 		3902BD7A1D804EF4A1AA4A1D /* PlaybackReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReporting.swift; sourceTree = "<group>"; };
@@ -449,6 +473,7 @@
 		66513F2821AF62BDE2DAD9E8 /* LoginChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginChrome.swift; sourceTree = "<group>"; };
 		676DF06E58B63AB11615A441 /* LiveActivityAttributesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityAttributesTests.swift; sourceTree = "<group>"; };
 		6793B2714E2FA4DBFD1DA6D0 /* ArtworkURLBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkURLBuilder.swift; sourceTree = "<group>"; };
+		682990803AD801FA3314DB86 /* Zelefin-tvOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Zelefin-tvOS.entitlements"; sourceTree = "<group>"; };
 		68E3620DFE3228BDC6BBAC59 /* HomeSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSnapshotStore.swift; sourceTree = "<group>"; };
 		6A049A2A3C763D6DBCCD33AF /* JellyfinTmdbCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinTmdbCatalog.swift; sourceTree = "<group>"; };
 		6A46265954E28C944AF97CD8 /* CastRouteSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastRouteSupport.swift; sourceTree = "<group>"; };
@@ -459,6 +484,7 @@
 		6CC7CD57B0D7D6F141E31F7E /* SyncPlayActivityPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncPlayActivityPresenter.swift; sourceTree = "<group>"; };
 		6EEFA120B58EB895B309188D /* EveySessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveySessions.swift; sourceTree = "<group>"; };
 		6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZelefinMacBridge.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F64F8F74B68E5D5DDFFAA9F /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
 		701A570AFFC8E6919725D4E9 /* ZelefinTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZelefinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		703A5158CC192ECC931591C7 /* ServerInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerInfoView.swift; sourceTree = "<group>"; };
 		70570648810229F4C3D58AD9 /* ServerURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerURLTests.swift; sourceTree = "<group>"; };
@@ -536,6 +562,7 @@
 		AC223F967B1AE8F6D3E2A512 /* RemoteSessionActivityPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSessionActivityPresenter.swift; sourceTree = "<group>"; };
 		AC3CEF5FD1587F586B9C4F4C /* ServerProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerProbe.swift; sourceTree = "<group>"; };
 		AC796E8C0A14B604A4384875 /* DownloadControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadControls.swift; sourceTree = "<group>"; };
+		ADD2A73E85E692B64F6C3B37 /* EveyAlertSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyAlertSettingsView.swift; sourceTree = "<group>"; };
 		AE4A3146BA70AF1D7960CF5F /* EveyHomeExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyHomeExtras.swift; sourceTree = "<group>"; };
 		AEFEB3E7B67400FFCDE9FAF2 /* SnapshotCoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotCoding.swift; sourceTree = "<group>"; };
 		AFDA10635481F9A59C7C397C /* EveyCleanupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyCleanupView.swift; sourceTree = "<group>"; };
@@ -555,6 +582,7 @@
 		BD5FA036EDA5443231414E95 /* MediaItemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaItemTests.swift; sourceTree = "<group>"; };
 		BD69EDC022BCE9940BF602D0 /* ZelefinMPV */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ZelefinMPV; path = Packages/ZelefinMPV; sourceTree = SOURCE_ROOT; };
 		C1A06ACB98175406D43D2B7A /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		C24D5AE0A5A03C880F623976 /* EveyAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyAlerts.swift; sourceTree = "<group>"; };
 		C2660D221D9BE4C888A4EBA3 /* OpenSubtitlesClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenSubtitlesClient.swift; sourceTree = "<group>"; };
 		C2F9B42902B08A6EE7971552 /* HomeFeedChunk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeFeedChunk.swift; sourceTree = "<group>"; };
 		C370EC91F25EBCC95412F26B /* TVStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVStatsView.swift; sourceTree = "<group>"; };
@@ -606,6 +634,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		5D85EB37E397D45B9B7BAF2A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B296B29FCE532E6830DBFD4B /* TVServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D9F5B29C9D32F75C9C739B60 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -641,6 +677,7 @@
 				5BA8E0842E82A599D1718DF6 /* Localizable.xcstrings */,
 				EB85F0FA17B9A69961414682 /* Zelefin-Mac.entitlements */,
 				079CE904EF14832C93B5C566 /* Zelefin-SimulatorDebug.entitlements */,
+				682990803AD801FA3314DB86 /* Zelefin-tvOS.entitlements */,
 				337D353434F2FA6B761C88F9 /* Zelefin.entitlements */,
 				4EB149618554E68DACFC0809 /* Zelefin.icon */,
 				38A3420636CC744549112CED /* ZelefinApp.swift */,
@@ -686,6 +723,7 @@
 			isa = PBXGroup;
 			children = (
 				5C120BBA9446D6A5300B71FC /* SwiftUI.framework */,
+				6F64F8F74B68E5D5DDFFAA9F /* TVServices.framework */,
 				9529ABDCF8C7B6E8EAA16C7A /* WidgetKit.framework */,
 			);
 			name = Frameworks;
@@ -724,6 +762,7 @@
 				9CCF8B7BCF68D1C4E89B760B /* AdminToolsViews.swift */,
 				8716D6D7DB0E6EE84349C3C8 /* CacheSettingsView.swift */,
 				96953E8691555F136071E125 /* DeviceAccountsView.swift */,
+				ADD2A73E85E692B64F6C3B37 /* EveyAlertSettingsView.swift */,
 				AFDA10635481F9A59C7C397C /* EveyCleanupView.swift */,
 				2510D339BD8F276AE0333C3F /* LanguageSettingsView.swift */,
 				A7A1A250E2BAFA7C588460E2 /* LogView.swift */,
@@ -870,6 +909,7 @@
 				588C3768A47277533F2791F9 /* ZelefinDownloadsWidget.appex */,
 				6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */,
 				701A570AFFC8E6919725D4E9 /* ZelefinTests.xctest */,
+				1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -924,6 +964,15 @@
 				925F536FD5F4690C5DB9CBFF /* ZelefinPluginInstaller.swift */,
 			);
 			path = Plugins;
+			sourceTree = "<group>";
+		};
+		83A81437FD12DD9BD58FDAA8 /* TopShelf */ = {
+			isa = PBXGroup;
+			children = (
+				0385B29F8EF219E41E8CDF5A /* TopShelfPublisher.swift */,
+				1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */,
+			);
+			path = TopShelf;
 			sourceTree = "<group>";
 		};
 		8E6AFC748488C1FA634C337F /* Features */ = {
@@ -1016,6 +1065,14 @@
 			path = Library;
 			sourceTree = "<group>";
 		};
+		BE101F351F6609C1FF72E7F5 /* ZelefinTopShelf */ = {
+			isa = PBXGroup;
+			children = (
+				37C85750172C55FF19A2167C /* ContentProvider.swift */,
+			);
+			path = ZelefinTopShelf;
+			sourceTree = "<group>";
+		};
 		C01B65737BC51B8C0931DCE6 = {
 			isa = PBXGroup;
 			children = (
@@ -1024,6 +1081,7 @@
 				F274B463F02353D74CBF4BA9 /* ZelefinDownloadsWidget */,
 				C18E165807034E9BBCCBB9E7 /* ZelefinMacBridge */,
 				52B4D05728B8AC7DFBC60D08 /* ZelefinTests */,
+				BE101F351F6609C1FF72E7F5 /* ZelefinTopShelf */,
 				23FDB02B11EFC5AF69A52648 /* Frameworks */,
 				6CCC46E4547FF5FAD7F2FCBC /* Products */,
 			);
@@ -1052,6 +1110,7 @@
 				835DE220E2614A2ABA4D571B /* Plugins */,
 				EAE6369FF414AF120C05446C /* Session */,
 				FB7A46CAF208627972F34E11 /* Silo */,
+				83A81437FD12DD9BD58FDAA8 /* TopShelf */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -1145,6 +1204,8 @@
 		FF9B7F06E2AEC911821204EF /* Evey */ = {
 			isa = PBXGroup;
 			children = (
+				0F150048743E4EA40F00BFA6 /* EveyAlertMonitor.swift */,
+				C24D5AE0A5A03C880F623976 /* EveyAlerts.swift */,
 				35D3F3DF24863F2F27B47C2A /* EveyAPI.swift */,
 				BCD9C70FD00CF05D342661C5 /* EveyCleanup.swift */,
 				5DEB954B3FB99B0B4EBB214B /* EveyLibraryClient.swift */,
@@ -1153,6 +1214,7 @@
 				11C13FD827DE40BFE0B0113F /* EveyPlayback.swift */,
 				31F0288FC0CEA994EC3D91FE /* EveyPlugins.swift */,
 				EDB37F7FB969E59E93873B01 /* EveyPreferences.swift */,
+				36A92E14C7912F2D685A414D /* EveyPush.swift */,
 				3918F76B6B17B2A9900370B6 /* EveyRequestClient.swift */,
 				2CEDA634DF7891C092F11303 /* EveySchedule.swift */,
 				808394C87E8C98E9C892F678 /* EveyServerStats.swift */,
@@ -1182,6 +1244,7 @@
 			);
 			dependencies = (
 				3792152805ACC5ACF8F36842 /* PBXTargetDependency */,
+				3AA378F5D1CD69C5F2B44969 /* PBXTargetDependency */,
 				C3664F1A6604B6B1D5C95495 /* PBXTargetDependency */,
 			);
 			name = Zelefin;
@@ -1192,6 +1255,24 @@
 			productName = Zelefin;
 			productReference = 50A15815C057CE45878100BC /* Zelefin.app */;
 			productType = "com.apple.product-type.application";
+		};
+		3A4A296821C172B00AC2CC23 /* ZelefinTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB27265C3D7B770873D96A96 /* Build configuration list for PBXNativeTarget "ZelefinTopShelf" */;
+			buildPhases = (
+				534C679F44D751C26EF328B1 /* Sources */,
+				5D85EB37E397D45B9B7BAF2A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ZelefinTopShelf;
+			packageProductDependencies = (
+			);
+			productName = ZelefinTopShelf;
+			productReference = 1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		410D24FCB2D1542BBF3701CD /* ZelefinTests */ = {
 			isa = PBXNativeTarget;
@@ -1259,6 +1340,10 @@
 						DevelopmentTeam = F7YZT72GUX;
 						ProvisioningStyle = Automatic;
 					};
+					3A4A296821C172B00AC2CC23 = {
+						DevelopmentTeam = F7YZT72GUX;
+						ProvisioningStyle = Automatic;
+					};
 					410D24FCB2D1542BBF3701CD = {
 						DevelopmentTeam = F7YZT72GUX;
 					};
@@ -1303,6 +1388,7 @@
 				0FD9E10DFC6F4B047AAB2198 /* Zelefin */,
 				BF80ABB62A3FCFBFDDFFCCD2 /* ZelefinMacBridge */,
 				D209B7E355704AD3759FB9A2 /* ZelefinDownloadsWidget */,
+				3A4A296821C172B00AC2CC23 /* ZelefinTopShelf */,
 				410D24FCB2D1542BBF3701CD /* ZelefinTests */,
 			);
 		};
@@ -1376,6 +1462,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		534C679F44D751C26EF328B1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9F1809EC1AC20507060D6DF8 /* ContentProvider.swift in Sources */,
+				9FE7A4F7C9FB2138D25BF5A5 /* TopShelfSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		82F9F66127347C1DA246E1BB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1435,6 +1530,9 @@
 				B96EE3F6B2FD7C65275F39BE /* EmbyRemoteControl.swift in Sources */,
 				29DF0C509FE5F4289D61CAAE /* EpisodeCarousel.swift in Sources */,
 				A0CE307A82A7AD7B00D251C8 /* EveyAPI.swift in Sources */,
+				E2046270601E7F258F89C582 /* EveyAlertMonitor.swift in Sources */,
+				9F6AA9E0C6D9439AFA793E1E /* EveyAlertSettingsView.swift in Sources */,
+				F6FAC3954A8CFA6079B8A414 /* EveyAlerts.swift in Sources */,
 				FF037F3DCDDE2A8DF08D394F /* EveyCleanup.swift in Sources */,
 				780774F23630F6FDC9A82382 /* EveyCleanupView.swift in Sources */,
 				2C30DACFFD252234F435A882 /* EveyHomeExtras.swift in Sources */,
@@ -1444,6 +1542,7 @@
 				191FA15FE32856958F345A5D /* EveyPlayback.swift in Sources */,
 				06A23DBFF96F6BCFF33F9154 /* EveyPlugins.swift in Sources */,
 				C139FE11BE4CCBE6E6AE5D6F /* EveyPreferences.swift in Sources */,
+				FE49AC0330A954A1286FB5E8 /* EveyPush.swift in Sources */,
 				6AD3F4465A3E666437D86F15 /* EveyRequestClient.swift in Sources */,
 				52858EE061DDB0BC1F6233BF /* EveySchedule.swift in Sources */,
 				415CD42B5FCFE73E9535730D /* EveyServerStats.swift in Sources */,
@@ -1592,6 +1691,8 @@
 				A33B6F2B4825B9130280DF58 /* TitleShare.swift in Sources */,
 				B6D3ADE323D8AE4E8B8CABFA /* TitleSheetChrome.swift in Sources */,
 				FAD18320B08238727282766E /* TitleSpecsRow.swift in Sources */,
+				5A73CE24706C1F2172027F9B /* TopShelfPublisher.swift in Sources */,
+				D439BB5AFA898E1AB8563DC0 /* TopShelfSnapshot.swift in Sources */,
 				93E8A0E77039EED474882DBA /* UserManagementView.swift in Sources */,
 				A95D1C9011DCA9F65AA36582 /* WatchHoursView.swift in Sources */,
 				356DE345E0A65A89FBF8EDEB /* WatchStats.swift in Sources */,
@@ -1667,6 +1768,14 @@
 			target = BF80ABB62A3FCFBFDDFFCCD2 /* ZelefinMacBridge */;
 			targetProxy = A8D58B8A0AE35037E0532B63 /* PBXContainerItemProxy */;
 		};
+		3AA378F5D1CD69C5F2B44969 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				tvos,
+			);
+			target = 3A4A296821C172B00AC2CC23 /* ZelefinTopShelf */;
+			targetProxy = 9999B31B803BBF205778D822 /* PBXContainerItemProxy */;
+		};
 		C3664F1A6604B6B1D5C95495 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			platformFilter = ios;
@@ -1712,12 +1821,33 @@
 			};
 			name = Debug;
 		};
+		26E807CE650339CD94B02F17 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ZelefinTopShelf/ZelefinTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = ZelefinTopShelf/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client.TopShelf;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
 		4237272C14026985B9DABEA1 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Zelefin;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvos*]" = "App Icon & Top Shelf Image";
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvsimulator*]" = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Zelefin/Zelefin.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletvos*]" = "Zelefin/Zelefin-tvOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = "Zelefin/Zelefin-SimulatorDebug.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "Zelefin/Zelefin-SimulatorDebug.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
@@ -1875,8 +2005,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Zelefin;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvos*]" = "App Icon & Top Shelf Image";
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvsimulator*]" = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Zelefin/Zelefin.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletvos*]" = "Zelefin/Zelefin-tvOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
@@ -1998,6 +2131,24 @@
 			};
 			name = Release;
 		};
+		FD688ED2D15C49ECA9C9EA7B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ZelefinTopShelf/ZelefinTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = ZelefinTopShelf/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.zelefin.client.TopShelf;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2042,6 +2193,15 @@
 			buildConfigurations = (
 				1FEEF10A1A1A79AD7367C4B3 /* Debug */,
 				135937D5E69B9191515914AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB27265C3D7B770873D96A96 /* Build configuration list for PBXNativeTarget "ZelefinTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26E807CE650339CD94B02F17 /* Debug */,
+				FD688ED2D15C49ECA9C9EA7B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

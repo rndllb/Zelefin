@@ -1011,7 +1011,7 @@ private struct SearchPage: View {
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
-                    .zelefinPosterButton()
+                    .zelefinTextLinkButton()
                 }
             }
             .padding(.horizontal, SearchRowMetrics.inset)

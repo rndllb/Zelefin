@@ -871,7 +871,7 @@ struct ItemDetailView: View {
                 .padding(.horizontal, DetailRowLayout.inset)
                 .contentShape(Rectangle())
             }
-            .zelefinPosterButton()
+            .zelefinTextLinkButton()
             .accessibilityLabel(selectedSeasonTitle)
             .accessibilityHint(AppLanguage.string("ui.choose_a_season", default: "Choose a season"))
 
@@ -973,7 +973,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.trailers", default: "Trailers"))
             }
-            .zelefinPosterButton()
+            .zelefinTextLinkButton()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: DetailRowLayout.spacing) {
@@ -1033,7 +1033,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.related", default: "Related"))
             }
-            .zelefinPosterButton()
+            .zelefinTextLinkButton()
 
             posterScroller(related)
         }
@@ -1046,7 +1046,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: AppLanguage.string("detail.cast_crew", default: "Cast & Crew"))
             }
-            .zelefinPosterButton()
+            .zelefinTextLinkButton()
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: DetailRowLayout.spacing) {
@@ -1083,7 +1083,7 @@ struct ItemDetailView: View {
                 } label: {
                     SectionHeader(title: group.title)
                 }
-                .zelefinPosterButton()
+                .zelefinTextLinkButton()
 
                 posterScroller(group.items)
             }
@@ -1099,7 +1099,7 @@ struct ItemDetailView: View {
             } label: {
                 SectionHeader(title: collections.count > 1 ? membership.collection.browsingCardTitle : AppLanguage.string("detail.collection", default: "Collection"))
             }
-            .zelefinPosterButton()
+            .zelefinTextLinkButton()
 
             posterScroller(membership.items)
         }

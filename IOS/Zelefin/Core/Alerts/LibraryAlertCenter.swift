@@ -54,7 +54,9 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func post(_ alerts: [LibraryAlert]) {
+    /// `generatedLocally`: the app itself noticed the news while open (Evey has no push), so the "mute while Zelefin is
+    /// open" rule, which exists for server pushes that arrive on top of the app, doesn't apply.
+    func post(_ alerts: [LibraryAlert], generatedLocally: Bool = false) {
         for alert in alerts {
             if alert.kind == .seerrRequest {
                 RequestLiveActivityBridge.notePush(alertID: alert.id, body: alert.body)
@@ -64,7 +66,9 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             content.title = alert.title
             content.body = alert.body
             content.sound = .default
-            content.userInfo = Self.userInfo(for: alert)
+            var info: [String: Any] = Self.userInfo(for: alert)
+            if generatedLocally { info[Self.localKey] = true }
+            content.userInfo = info
             let request = UNNotificationRequest(
                 identifier: alert.id,
                 content: content,
@@ -74,6 +78,8 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             #endif
         }
     }
+
+    nonisolated static let localKey = "zelefin.local"
 
     nonisolated static func userInfo(for alert: LibraryAlert) -> [String: String] {
         var info = [LibraryAlertUserInfo.kind: alert.kind.rawValue]
@@ -113,7 +119,9 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         }
         // Foreground delivery only — background alerts still land through the system.
         // Quiet hours / mute-while-open / mute-while-playing hold banners back here.
-        let suppress = LibraryAlertSettings.shouldSuppressPresentation(appIsForeground: true)
+        // A test alert asked for from Settings is always shown, even while Zelefin is open.
+        let isTest = (info["type"] as? String) == "test"
+        let suppress = !isTest && LibraryAlertSettings.shouldSuppressPresentation(appIsForeground: info[Self.localKey] == nil)
         completionHandler(suppress ? [] : [.banner, .sound, .list])
         #endif
     }

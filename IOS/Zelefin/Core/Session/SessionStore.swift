@@ -2086,6 +2086,10 @@ final class SessionStore {
     }
 
     func registerPushToken(_ token: String) async {
+        if isEveyServer {
+            await refreshEveyPushToken(token)
+            return
+        }
         if isEmbyServer {
             await refreshEmbyAlertToken(token)
             return

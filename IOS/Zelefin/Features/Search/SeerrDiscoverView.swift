@@ -158,7 +158,7 @@ struct SeerrDiscoverHomeView: View {
                 } label: {
                     SectionHeader(title: title)
                 }
-                .zelefinPosterButton()
+                .zelefinTextLinkButton()
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: DetailRowLayout.spacing) {

@@ -26,6 +26,7 @@ import okhttp3.Request
 data class EveyPlugins(
     val weatherId: String? = null,
     val librarianId: String? = null,
+    val pushId: String? = null,
     val isAdmin: Boolean = false,
 )
 
@@ -39,8 +40,9 @@ suspend fun EveyLibrary.installedPlugins(): EveyPlugins {
     val list = runCatching { api.get("/api/v1/plugins").objects("plugins") }.getOrDefault(emptyList())
     fun id(name: String) = list.firstOrNull { it.str("name")?.lowercase() == name }?.str("id")
     val librarian = id("librarian")
-    val admin = librarian != null && runCatching { api.get("/api/v1/users/me").bool("isAdmin") == true }.getOrDefault(false)
-    return EveyPlugins(id("weather"), librarian, admin)
+    val push = id("zelefin-push")
+    val admin = (librarian != null || push != null) && runCatching { api.get("/api/v1/users/me").bool("isAdmin") == true }.getOrDefault(false)
+    return EveyPlugins(id("weather"), librarian, push, admin)
 }
 
 /** What a plugin may read on this user's behalf, such as file paths for an administrator. */

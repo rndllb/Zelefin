@@ -93,16 +93,24 @@ struct TVPlayerChrome: View {
             }
 
             if controlsVisible {
+                // No box: the picture darkens at the top and bottom edges, full width, so the controls float on it.
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(0.78), .black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 300)
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.88)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 420)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .transition(.opacity)
+
                 VStack(spacing: 0) {
                     titleHeader
                     Spacer(minLength: 0)
                     controlDock
-                        .padding(.bottom, 12)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
-                            model.setControlsTop(top)
-                        }
                 }
-                // Hug the screen edges — living-room TVs have room for a wide dock.
                 .padding(.horizontal, 20)
                 .transition(.opacity)
             }
@@ -110,8 +118,8 @@ struct TVPlayerChrome: View {
             if let skipTitle = skipCTATitle {
                 skipCTA(skipTitle)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 28)
-                    .padding(.bottom, controlsVisible ? 120 : 20)
+                    .padding(.trailing, 60)
+                    .padding(.bottom, controlsVisible ? 250 : 60)
             }
 
             if panel != .none {
@@ -195,53 +203,73 @@ struct TVPlayerChrome: View {
     // MARK: - Title (read-only; actions live in the dock)
 
     private var titleHeader: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-            if let episodeLine, !episodeLine.isEmpty {
-                Text(episodeLine)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .lineLimit(1)
+        HStack(alignment: .top, spacing: 40) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title)
+                    .font(.system(size: 50, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .shadow(color: .black.opacity(0.5), radius: 12, y: 3)
+                if let episodeLine, !episodeLine.isEmpty {
+                    HStack(spacing: 12) {
+                        Capsule()
+                            .fill(accent)
+                            .frame(width: 6, height: 28)
+                        Text(episodeLine)
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 24)
+            if let endsAt {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(AppLanguage.string("player.ends_at", default: "Ends at"))
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Text(endsAt)
+                        .font(.system(size: 34, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                }
+                .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 16)
+        .padding(.horizontal, 40)
+        .padding(.top, 28)
+        .padding(.bottom, 90)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var accent: Color { AccentPreferences.current }
+
+    /// The clock time the title finishes at, if it keeps playing from here.
+    private var endsAt: String? {
+        guard model.duration > 0 else { return nil }
+        let left = max(0, model.duration - (isScrubbing ? scrubTime : model.currentTime))
+        return Date().addingTimeInterval(left).formatted(date: .omitted, time: .shortened)
     }
 
     // MARK: - Control dock (transport + scrubber + menus on one short row)
 
     private var controlDock: some View {
-        HStack(spacing: 18) {
-            transportCluster
+        VStack(spacing: 30) {
             scrubberRow
-                .frame(maxWidth: .infinity)
-            actionCluster
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background { dockBackground }
-        .focusSection()
-    }
-
-    private var dockCornerRadius: CGFloat { 18 }
-
-    private var dockBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: dockCornerRadius, style: .continuous)
-        return ZStack {
-            if #available(iOS 26, tvOS 26, *) {
-                shape.fill(.clear)
-                    .glassEffect(.regular, in: shape)
-            } else {
-                shape.fill(.ultraThinMaterial)
+            HStack(spacing: 0) {
+                transportCluster
+                Spacer(minLength: 24)
+                actionCluster
             }
-            shape.fill(Color.black.opacity(0.28))
-            shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
         }
+        .padding(.horizontal, 40)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+            model.setControlsTop(top)
+        }
+        .padding(.top, 120)
+        .padding(.bottom, 40)
+        .focusSection()
     }
 
     private var scrubberRow: some View {
@@ -267,7 +295,8 @@ struct TVPlayerChrome: View {
                 duration: model.duration,
                 progress: progress,
                 buffered: buffered,
-                isScrubbing: isScrubbing
+                isScrubbing: isScrubbing,
+                origin: model.currentTime
             )
         }
         .buttonStyle(TVPlainButtonStyle())
@@ -277,7 +306,7 @@ struct TVPlayerChrome: View {
     }
 
     private var transportCluster: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 26) {
             dockIconButton(
                 systemImage: PlaybackSkipInterval.resolved(Int(PlaybackPreferences.skipBackward)).backwardSymbol,
                 focus: .skipBack,
@@ -298,17 +327,17 @@ struct TVPlayerChrome: View {
                 ZStack {
                     if model.isBuffering {
                         ProgressView()
-                            .tint(.black)
-                            .scaleEffect(1.1)
+                            .tint(.white)
+                            .scaleEffect(1.3)
                     } else {
                         Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(.black)
+                            .font(.system(size: 40, weight: .bold))
+                            .foregroundStyle(.white)
+                            .offset(x: model.isPaused ? 3 : 0)
                     }
                 }
-                .frame(width: 56, height: 56)
-                .background(Color.white, in: PosterMetrics.thumbShape)
-                .modifier(TVLoginFocus(cornerRadius: PosterMetrics.thumbCornerRadius))
+                .frame(width: 96, height: 96)
+                .modifier(TVPlayerFocusLook(shape: Circle(), idle: AnyShapeStyle(accent.gradient), accent: accent, isPrimary: true))
             }
             .buttonStyle(TVPlainButtonStyle())
             .focused($focused, equals: .playPause)
@@ -336,7 +365,7 @@ struct TVPlayerChrome: View {
     }
 
     private var actionCluster: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 20) {
             if onNext != nil {
                 dockIconButton(
                     systemImage: "forward.end.fill",
@@ -383,14 +412,9 @@ struct TVPlayerChrome: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(filled ? Color.black : Color.white)
-                .frame(width: 52, height: 52)
-                .background {
-                    PosterMetrics.thumbShape
-                        .fill(filled ? Color.white : Color.white.opacity(0.14))
-                }
-                .modifier(TVLoginFocus(cornerRadius: PosterMetrics.thumbCornerRadius))
+                .font(.system(size: 30, weight: .semibold))
+                .frame(width: 72, height: 72)
+                .modifier(TVPlayerFocusLook(shape: Circle(), idle: AnyShapeStyle(Color.white.opacity(0.16)), accent: accent, isPrimary: false))
         }
         .buttonStyle(TVPlainButtonStyle())
         .focused($focused, equals: focus)
@@ -560,13 +584,15 @@ struct TVPlayerChrome: View {
             }
             revealControls()
         } label: {
-            Text(title)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.black)
-                .padding(.horizontal, 36)
-                .padding(.vertical, 18)
-                .background(Color.white, in: Capsule())
-                .modifier(TVLoginFocus(cornerRadius: 50))
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.system(size: 30, weight: .bold))
+                Image(systemName: "forward.fill")
+                    .font(.system(size: 24, weight: .bold))
+            }
+            .padding(.horizontal, 40)
+            .padding(.vertical, 20)
+            .modifier(TVPlayerFocusLook(shape: Capsule(), idle: AnyShapeStyle(accent.gradient), accent: accent, isPrimary: true))
         }
         .buttonStyle(TVPlainButtonStyle())
         .focused($focused, equals: .skipCTA)
@@ -583,7 +609,7 @@ struct TVPlayerChrome: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(panelTitle)
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(.system(size: 36, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 28)
                     .padding(.top, 28)
@@ -600,12 +626,12 @@ struct TVPlayerChrome: View {
             .frame(width: 520)
             .frame(maxHeight: 720, alignment: .top)
             .background {
-                PosterMetrics.shape
-                    .fill(Color.black.opacity(0.82))
-                    .overlay {
-                        PosterMetrics.shape
-                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
-                    }
+                let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
+                shape
+                    .fill(.ultraThinMaterial)
+                    .overlay { shape.fill(Color.black.opacity(0.55)) }
+                    .overlay { shape.strokeBorder(accent.opacity(0.45), lineWidth: 1.5) }
+                    .shadow(color: .black.opacity(0.5), radius: 40, y: 12)
             }
             .padding(.trailing, 20)
             .padding(.top, 48)
@@ -891,59 +917,113 @@ private struct TVPlayerScrubberLabel: View {
     let progress: CGFloat
     var buffered: CGFloat = 0
     let isScrubbing: Bool
+    /// Where playback is right now, so a scrub can show how far it has moved.
+    var origin: TimeInterval = 0
     @Environment(\.isFocused) private var isFocused
 
-    var body: some View {
-        HStack(spacing: 14) {
-            Text(PlaybackTimeFormatting.elapsed(shown))
-                .font(.system(size: 20, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white)
-                .frame(minWidth: 64, alignment: .leading)
+    private var accent: Color { AccentPreferences.current }
+    private var active: Bool { isScrubbing || isFocused }
 
+    private var delta: String? {
+        guard isScrubbing else { return nil }
+        let diff = Int((shown - origin).rounded())
+        guard diff != 0 else { return nil }
+        let magnitude = abs(diff)
+        let text = magnitude >= 60
+            ? String(format: "%d:%02d", magnitude / 60, magnitude % 60)
+            : "\(magnitude)s"
+        return (diff > 0 ? "+" : "−") + text
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
             GeometryReader { geo in
-                let trackHeight: CGFloat = isScrubbing || isFocused ? 10 : 7
+                let trackHeight: CGFloat = active ? 16 : 10
+                let x = geo.size.width * progress
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    Capsule()
                         .fill(Color.white.opacity(0.22))
                         .frame(height: trackHeight)
                     // Cached stream ahead of (and under) the playhead.
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(Color.white.opacity(0.42))
-                        .frame(width: max(6, geo.size.width * buffered), height: trackHeight)
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    Capsule()
+                        .fill(Color.white.opacity(0.36))
+                        .frame(width: max(trackHeight, geo.size.width * buffered), height: trackHeight)
+                    Capsule()
+                        .fill(accent.gradient)
+                        .frame(width: max(trackHeight, x), height: trackHeight)
+                        .shadow(color: accent.opacity(active ? 0.7 : 0), radius: 14)
+                    Circle()
                         .fill(Color.white)
-                        .frame(width: max(6, geo.size.width * progress), height: trackHeight)
+                        .frame(width: active ? 34 : 0, height: active ? 34 : 0)
+                        .overlay { Circle().strokeBorder(accent, lineWidth: 6) }
+                        .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
+                        .offset(x: max(0, x - 17))
                     if isScrubbing {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color.white)
-                            .frame(width: 14, height: 22)
-                            .offset(x: max(0, geo.size.width * progress - 7))
+                        VStack(spacing: 2) {
+                            Text(PlaybackTimeFormatting.elapsed(shown))
+                                .font(.system(size: 34, weight: .bold).monospacedDigit())
+                            if let delta {
+                                Text(delta)
+                                    .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(accent)
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 10)
+                        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .fixedSize()
+                        .offset(x: min(max(0, x - 70), max(0, geo.size.width - 140)), y: -76)
                     }
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
             }
-            .frame(height: 28)
+            .frame(height: 40)
 
-            Text(PlaybackTimeFormatting.remaining(shown, duration: duration))
-                .font(.system(size: 20, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white)
-                .frame(minWidth: 72, alignment: .trailing)
+            HStack {
+                Text(PlaybackTimeFormatting.elapsed(shown))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text(PlaybackTimeFormatting.remaining(shown, duration: duration))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .font(.system(size: 26, weight: .semibold).monospacedDigit())
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .contentShape(PosterMetrics.thumbShape)
-        .overlay {
-            PosterMetrics.thumbShape
-                .strokeBorder(Color.white, lineWidth: isFocused ? 3 : 0)
-        }
-        .scaleEffect(isFocused ? 1.02 : 1)
-        .animation(.easeOut(duration: 0.16), value: isFocused)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .scaleEffect(active ? 1.01 : 1, anchor: .center)
+        .animation(.easeOut(duration: 0.16), value: active)
         .accessibilityHint(
             AppLanguage.string(
                 "player.scrub_hint",
                 default: "Select to scrub · Hold Left / Right · Select to seek · Menu to cancel"
             )
         )
+    }
+}
+
+/// One look for every control in the player: soft glass when idle; on focus it fills white (or glows in the accent for
+/// the main buttons), lifts and throws a soft shadow, so the selection reads from across the room without a ring.
+private struct TVPlayerFocusLook<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let idle: AnyShapeStyle
+    let accent: Color
+    let isPrimary: Bool
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(isFocused && !isPrimary ? Color.black : Color.white)
+            .background {
+                shape.fill(isFocused && !isPrimary ? AnyShapeStyle(Color.white) : idle)
+            }
+            .overlay {
+                shape.strokeBorder(Color.white, lineWidth: isFocused && isPrimary ? 5 : 0)
+            }
+            .shadow(color: (isPrimary ? accent : Color.white).opacity(isFocused ? 0.55 : 0), radius: isFocused ? 26 : 0, y: 4)
+            .scaleEffect(isFocused ? 1.14 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isFocused)
     }
 }
 

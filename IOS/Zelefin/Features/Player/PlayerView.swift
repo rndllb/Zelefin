@@ -941,6 +941,7 @@ struct PlayerView: View {
                 NativePlayerContainer(
                     player: player,
                     surfaceGeneration: model.surfaceGeneration,
+                    fillsScreen: model.fillsScreen,
                     skipTitle: nil,
                     allowsAutomaticPictureInPicture: PlaybackPreferences.autoPictureInPictureOnLeave,
                     // Apple TV uses TVPlayerChrome for both engines.
@@ -1405,6 +1406,8 @@ private struct MPVVideoSurface: UIViewRepresentable {
         view.backgroundColor = .black
         #if targetEnvironment(macCatalyst)
         view.clipsToBounds = true
+        #elseif os(tvOS)
+        view.clipsToBounds = true
         #endif
         view.onAttached = onLayerAttached
         view.onResizeSettled = onResizeSettled
@@ -1517,9 +1520,28 @@ private struct MPVVideoSurface: UIViewRepresentable {
                 scaler.position = placement.position
                 scaler.transform = CATransform3DMakeScale(placement.scaleX, placement.scaleY, 1)
             }
+            #if os(tvOS)
+            applyFillZoom()
+            #endif
             CATransaction.commit()
             scheduleSettle()
         }
+
+        #if os(tvOS)
+        /// Fill: scale the fitted picture up about the centre until it covers the screen (the view clips the rest).
+        /// Fit: leave it letterboxed. Done on the host layer because the display layer's gravity has no effect here.
+        private func applyFillZoom() {
+            var zoom: CGFloat = 1
+            if fillsScreen, pictureSize.width > 1, pictureSize.height > 1, bounds.width > 1, bounds.height > 1 {
+                let fit = min(bounds.width / pictureSize.width, bounds.height / pictureSize.height)
+                let fill = max(bounds.width / pictureSize.width, bounds.height / pictureSize.height)
+                zoom = fill / fit
+            }
+            var transform = CATransform3DMakeTranslation(bounds.width * (1 - zoom) / 2, bounds.height * (1 - zoom) / 2, 0)
+            transform = CATransform3DScale(transform, zoom, zoom, 1)
+            scaler.transform = transform
+        }
+        #endif
 
         /// The drag only scales a wrapper layer. mpv is told about the new size once the window
         /// has stayed still, so a live resize does not rebuild the video output.
@@ -1594,6 +1616,8 @@ private struct MPVVideoSurface: UIViewRepresentable {
 struct NativePlayerContainer: UIViewControllerRepresentable {
     let player: AVPlayer
     var surfaceGeneration: Int
+    /// Fill (crop to the screen) or fit (letterbox) the picture.
+    var fillsScreen = false
     var skipTitle: String?
     var allowsAutomaticPictureInPicture: Bool
     var hidesSystemChrome: Bool = false
@@ -1615,6 +1639,7 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
         controller.updatesNowPlayingInfoCenter = true
         #endif
         controller.showsPlaybackControls = !hidesSystemChrome
+        controller.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect
         context.coordinator.install(on: controller)
         onControllerReady(controller)
         return controller
@@ -1631,6 +1656,7 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
         controller.canStartPictureInPictureAutomaticallyFromInline = allowsAutomaticPictureInPicture
         #endif
         controller.showsPlaybackControls = !hidesSystemChrome
+        controller.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect
         context.coordinator.onSkip = onSkip
         context.coordinator.onPictureInPictureActive = onPictureInPictureActive
         context.coordinator.install(on: controller)

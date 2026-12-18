@@ -163,7 +163,10 @@ object ZelefinPush {
         applyPresentationRules: Boolean = true,
     ) {
         if (!isEnabled(context) || !permissionGranted(context)) return
-        if (applyPresentationRules && NotificationPreferences.shouldSuppressPresentation(context)) return
+        // A test alert asked for from Settings is always shown, even while Zelefin is open.
+        val isTest = data["type"] == "test"
+        if (applyPresentationRules && !isTest && NotificationPreferences.shouldSuppressPresentation(context)) return
+        if (!applyPresentationRules && data["local"] == "1" && NotificationPreferences.shouldSuppressPresentation(context, ignoreMuteWhileOpen = true)) return
         ensureChannel(context)
         val title = data["title"]?.takeIf { it.isNotBlank() } ?: fallbackTitle ?: "Zelefin"
         val subtitle = data["subtitle"]?.takeIf { it.isNotBlank() }

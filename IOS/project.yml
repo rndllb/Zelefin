@@ -1,5 +1,7 @@
 name: Zelefin
 options:
+  # XcodeGen has no tvOS platform filter, so this adds it to the Top Shelf embed after generating.
+  postGenCommand: sh scripts/filter-topshelf-embed.sh
   bundleIdPrefix: app.zelefin
   deploymentTarget:
     iOS: "18.0"
@@ -45,6 +47,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.zelefin.client
         ASSETCATALOG_COMPILER_APPICON_NAME: Zelefin
+        # Icon Composer has no Apple TV icons: tvOS uses the layered brand assets in Assets.xcassets.
+        "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvos*]": "App Icon & Top Shelf Image"
+        "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletvsimulator*]": "App Icon & Top Shelf Image"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: YES
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
@@ -64,6 +69,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Zelefin/Zelefin.entitlements
         # Mac Catalyst: no Wi-Fi info entitlement there, and the Mac needs App Sandbox with network access.
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Zelefin/Zelefin-Mac.entitlements
+        # Apple TV also shares an app group with the Top Shelf extension.
+        "CODE_SIGN_ENTITLEMENTS[sdk=appletvos*]": Zelefin/Zelefin-tvOS.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: NO
       configs:
         # Debug dylib stubs ship with empty entitlements on the TV/iOS simulator, so LLDB
@@ -88,6 +95,9 @@ targets:
         embed: true
         copy:
           destination: plugins
+      # Apple TV Home Screen Top Shelf.
+      - target: ZelefinTopShelf
+        embed: true
       # Download Live Activity (Lock Screen + Dynamic Island). iPhone/iPad only — not on Mac Catalyst.
       - target: ZelefinDownloadsWidget
         platformFilter: iOS
@@ -166,6 +176,25 @@ targets:
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+  ZelefinTopShelf:
+    type: app-extension
+    platform: tvOS
+    sources:
+      - path: ZelefinTopShelf
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+      # The snapshot the app publishes, shared with it (the app also compiles it via its glob).
+      - path: Zelefin/Core/TopShelf/TopShelfSnapshot.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.zelefin.client.TopShelf
+        INFOPLIST_FILE: ZelefinTopShelf/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ZelefinTopShelf/ZelefinTopShelf.entitlements
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: TVServices.framework
   ZelefinTests:
     type: bundle.unit-test
     platform: iOS

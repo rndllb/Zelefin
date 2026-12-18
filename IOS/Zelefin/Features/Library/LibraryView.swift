@@ -1254,6 +1254,10 @@ struct LibraryGenresView: View {
                 }
             }
         }
+        #if os(tvOS)
+        .focusSection()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
         .zelefinPageBackground()
         .zelefinScrollEdgeBlur()
         .zelefinPinnedBottomEdge()

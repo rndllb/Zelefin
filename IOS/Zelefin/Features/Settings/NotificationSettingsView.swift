@@ -19,6 +19,8 @@ struct NotificationSettingsView: View {
                 WebhookAlertSections(setup: .emby(session))
             } else if session.isSiloServer {
                 WebhookAlertSections(setup: .silo(session))
+            } else if session.isEveyServer {
+                EveyAlertSections()
             } else if session.companionAvailable {
                 configuredSection
                 AlertSuppressionSections()
@@ -33,7 +35,7 @@ struct NotificationSettingsView: View {
         }
         .onChange(of: isEnabled) { _, enabled in
             // Turning off must reach the plugin even before detection has finished.
-            if session.isEmbyServer || session.isSiloServer || (enabled && !session.companionAvailable) { return }
+            if session.isEmbyServer || session.isSiloServer || session.isEveyServer || (enabled && !session.companionAvailable) { return }
             Task { await handleMasterToggle(enabled) }
         }
     }
@@ -205,14 +207,18 @@ struct NotificationSettingsView: View {
 }
 
 /// Mute and quiet hours for every signed-in user, on Jellyfin and on webhook servers.
-private struct AlertSuppressionSections: View {
+struct AlertSuppressionSections: View {
+    /// Evey's alerts are made by the app while it is open, so "mute while open" would silence all of them.
+    var includesMuteWhileOpen = true
     @AppStorage(LibraryAlertSettings.muteWhileOpenKey) private var muteWhileOpen = true
     @AppStorage(LibraryAlertSettings.muteWhilePlayingKey) private var muteWhilePlaying = true
     @AppStorage(LibraryAlertSettings.quietHoursEnabledKey) private var quietHoursEnabled = false
 
     var body: some View {
         Section {
-            Toggle(AppLanguage.string("ui.mute_while_zelefin_is_open", default: "Mute while Zelefin is open"), isOn: $muteWhileOpen)
+            if includesMuteWhileOpen {
+                Toggle(AppLanguage.string("ui.mute_while_zelefin_is_open", default: "Mute while Zelefin is open"), isOn: $muteWhileOpen)
+            }
             Toggle(AppLanguage.string("ui.mute_while_playing", default: "Mute while playing"), isOn: $muteWhilePlaying)
         } header: {
             Text(AppLanguage.string("ui.when_not_to_notify", default: "When Not to Notify"))

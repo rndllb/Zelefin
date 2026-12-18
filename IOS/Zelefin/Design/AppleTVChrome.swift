@@ -2551,6 +2551,20 @@ extension View {
     /// Poster and shelf buttons. The plain style on Apple TV paints a white platter, and the card style draws no ring the remote can follow.
     /// Pass `cornerRadius` when the label uses a non-default squircle so the focus ring matches.
     @ViewBuilder
+    /// For a line of text that is a link ("Directed by …", a shelf's title): no focus box on any platform. On Apple TV
+    /// focus just lifts and brightens the words.
+    func zelefinTextLinkButton() -> some View {
+        #if os(tvOS)
+        self
+            .buttonStyle(TVTextLinkButtonStyle())
+            .focusEffectDisabled()
+        #else
+        self
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+        #endif
+    }
+
     func zelefinPosterButton(cornerRadius: CGFloat = PosterMetrics.cornerRadius) -> some View {
         #if os(tvOS)
         self
@@ -2575,6 +2589,26 @@ private struct TVPosterButtonBody: View {
                     .strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: isFocused ? 5 : 0)
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+private struct TVTextLinkButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .opacity(isFocused ? 1 : 0.72)
+            .scaleEffect(isFocused ? 1.08 : 1, anchor: .leading)
+            .shadow(color: .white.opacity(isFocused ? 0.35 : 0), radius: 12)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+struct TVTextLinkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVTextLinkButtonBody(configuration: configuration)
     }
 }
 

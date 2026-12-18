@@ -164,6 +164,10 @@ final class MPVPlayback {
     func setFillsScreen(_ fills: Bool) {
         #if targetEnvironment(macCatalyst)
         core.setString("panscan", fills ? "1.0" : "0.0")
+        #elseif os(tvOS)
+        // Apple TV zooms the hosting layer itself (see `LayerHostView.applyFillZoom`): the display layer's own
+        // gravity never changed the picture there.
+        displayLayer.videoGravity = .resizeAspect
         #else
         displayLayer.videoGravity = fills ? .resizeAspectFill : .resizeAspect
         #endif
@@ -240,6 +244,14 @@ private final class MPVCore: @unchecked Sendable {
     /// size already applied on the main thread.
     private var refitAfterFirstFrame = false
 
+    private static var isTV: Bool {
+        #if os(tvOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     private static var isSimulator: Bool {
         #if targetEnvironment(simulator)
         true
@@ -283,7 +295,12 @@ private final class MPVCore: @unchecked Sendable {
             // On a device, subtitles are drawn into the frames so they also show in Picture in
             // Picture. Core Image can't composite the simulator's software-decoded frames, so the
             // simulator keeps mpv's separate subtitle overlay and decodes in software.
-            ("avfoundation-composite-osd", Self.isSimulator ? "no" : "yes"),
+            //
+            // Not on Apple TV: compositing runs every frame that carries a subtitle through Core Image, which
+            // re-renders it in another colour space than the untouched frames, so on an HDR title the whole
+            // picture changed brightness each time a subtitle came and went. Apple TV has no Picture in Picture to
+            // need it, so the subtitles stay a separate overlay and the video frames are never touched.
+            ("avfoundation-composite-osd", Self.isSimulator || Self.isTV ? "no" : "yes"),
             ("hwdec", Self.isSimulator ? "no" : "videotoolbox"),
         ]
         #endif

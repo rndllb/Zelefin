@@ -292,6 +292,7 @@ extension View {
         safeAreaInset(edge: .top, spacing: 0) {
             TVPushedCatalogHeader(title: title, trailing: trailing())
         }
+        .tvDockFloatsOverPage()
         #else
         if RootPageChrome.usesOverlayPushedBar {
             zelefinPushedChrome(title: title, trailing: trailing)
@@ -317,6 +318,7 @@ extension View {
     }
 
     @MainActor
+    @ViewBuilder
     func catalogPushedChrome(
         title: String,
         filterCount: Int,
@@ -324,7 +326,7 @@ extension View {
         showFilters: Binding<Bool>,
         showSort: Binding<Bool>
     ) -> some View {
-        catalogPushedChrome(title: title) {
+        let chrome = catalogPushedChrome(title: title) {
             CatalogFilterSortButtons(
                 filterCount: filterCount,
                 sortTitle: sortTitle,
@@ -332,6 +334,11 @@ extension View {
                 onFilter: { showFilters.wrappedValue = true }
             )
         }
+        #if os(tvOS)
+        chrome.tvDockAccessory(filterCount: filterCount, sortTitle: sortTitle) { showFilters.wrappedValue = true }
+        #else
+        chrome
+        #endif
     }
 }
 

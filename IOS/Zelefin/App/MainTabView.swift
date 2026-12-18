@@ -7,6 +7,9 @@ struct MainTabView: View {
     #if os(tvOS)
     @AppStorage(AppTab.tvHiddenStorageKey) private var tvHiddenTabsRaw = AppTab.defaultHiddenRaw
     @AppStorage(TVDockPosition.storageKey) private var tvDockPositionRaw = TVDockPosition.side.rawValue
+    @Environment(DeepLinkStore.self) private var deepLinks
+    /// Titles opened from a link (Top Shelf, a shared URL) are pushed here, so they open inside the app with the dock.
+    @State private var tvLinkPath: [DeepLinkItem] = []
     #else
     @AppStorage(AppTab.customizationStorageKey) private var tabCustomization = AppTab.defaultCustomization()
     #endif
@@ -74,6 +77,32 @@ struct MainTabView: View {
         .onAppear {
             applyHiddenTabDefaultsIfNeeded()
             resolveStartSelectionIfNeeded()
+            openLinkedTitle()
+        }
+        .onChange(of: deepLinks.presentedItemID) { _, _ in openLinkedTitle() }
+        .onChange(of: dockSelection) { _, _ in
+            // Moving to another dock page leaves any linked title behind.
+            if pendingLinkSelection == nil { tvLinkPath = [] }
+            pendingLinkSelection = nil
+        }
+    }
+
+    @State private var pendingLinkSelection: DockSelection?
+
+    /// Opens the title a link names: on Home, as a normal pushed detail page under the dock.
+    private func openLinkedTitle() {
+        guard let id = deepLinks.presentedItemID, session.isSignedIn else { return }
+        deepLinks.presentedItemID = nil
+        let home = DockSelection.tab(.home)
+        let target = tvDockEntries.contains(where: { $0.id == home }) ? home : (tvDockEntries.first?.id ?? home)
+        tvLinkPath = []
+        if dockSelection != target {
+            pendingLinkSelection = target
+            dockSelection = target
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            tvLinkPath = [DeepLinkItem(id: id)]
         }
     }
 
@@ -107,7 +136,8 @@ struct MainTabView: View {
 
     @ViewBuilder
     private func tvPage(_ selection: DockSelection) -> some View {
-        NavigationStack {
+        NavigationStack(path: $tvLinkPath) {
+            Group {
             switch selection {
             case .tab(let tab):
                 tabRoot(tab).tvMenuReturnsToDock()
@@ -127,6 +157,11 @@ struct MainTabView: View {
             case .recentlyAdded, .watchlist, .genres, .downloads:
                 // Mac sidebar rows. Apple TV's dock never selects them.
                 EmptyView()
+            }
+            }
+            // Inside the stack: a destination declared outside it is ignored and shows a warning triangle.
+            .navigationDestination(for: DeepLinkItem.self) { item in
+                ItemDetailView(itemID: item.id)
             }
         }
         // Measure the page like the other platforms do: poster grids size their columns

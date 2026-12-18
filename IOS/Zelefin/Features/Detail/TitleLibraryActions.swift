@@ -13,20 +13,102 @@ struct PersonDetailView: View {
     @State private var isLoading = true
 
     var body: some View {
+        #if os(tvOS)
+        tvBody
+        #else
+        phoneBody
+        #endif
+    }
+
+    #if os(tvOS)
+    /// Apple TV: the person stays put on the left while the titles scroll on the right, so focus opens on the first
+    /// poster and nothing scrolls out from under it.
+    private var tvBody: some View {
+        HStack(alignment: .top, spacing: 64) {
+            VStack(alignment: .leading, spacing: 20) {
+                PosterImage(
+                    url: profile?.portraitURL(library: session.library)
+                        ?? CreditPerson(id: personID, name: name, roleLabel: "", imageTag: imageTag, rank: 0, imageURL: imageURL)
+                            .portraitURL(library: session.library)
+                )
+                .frame(width: 280, height: 280)
+                .clipShape(Circle())
+                Text(profile?.name ?? name)
+                    .font(.system(size: 52, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+                if let year = profile?.birthYear {
+                    Text("Born \(String(year))")
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                }
+                if let overview = profile?.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.system(size: 26))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(9)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 420, alignment: .leading)
+            .padding(.top, 130)
+
+            ScrollView(showsIndicators: false) {
+                if items.isEmpty, !isLoading {
+                    ContentUnavailableView(AppLanguage.string("detail.no_titles", default: "No Titles"), systemImage: "person", description: Text(AppLanguage.string("detail.no_titles_person", default: "Nothing for this person in your library.")))
+                        .padding(.top, 140)
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 36), count: 4), spacing: 44) {
+                        ForEach(items) { item in
+                            NavigationLink {
+                                ItemDetailView(item: item)
+                            } label: {
+                                FillingPortraitPoster(item: item, imageURL: session.library?.primaryURL(for: item))
+                            }
+                            .zelefinPosterButton()
+                        }
+                    }
+                    .padding(.top, 130)
+                    .padding(.bottom, 60)
+                    .padding(.horizontal, 12)
+                }
+            }
+            .focusSection()
+        }
+        .padding(.leading, TVHomeLayout.margin)
+        .padding(.trailing, TVHomeLayout.margin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .zelefinPageBackground("person:\(personID)")
+        .tvDockFloatsOverPage()
+        .task { await load() }
+    }
+    #endif
+
+    private var phoneBody: some View {
         ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                #if os(tvOS)
+                    // Something focusable at the top, so the page opens on the person and bio instead of
+                    // jumping focus (and the scroll) down to the first poster.
+                    .focusable()
+                #endif
                 if let overview = profile?.overview, !overview.isEmpty {
                     Text(overview)
                         .font(.body)
                         .foregroundStyle(.white.opacity(0.88))
+                        #if os(tvOS)
+                        .padding(.horizontal, TVHomeLayout.margin)
+                        #else
                         .padding(.horizontal, 16)
+                        #endif
                 }
                 if items.isEmpty, !isLoading {
                     ContentUnavailableView(AppLanguage.string("detail.no_titles", default: "No Titles"), systemImage: "person", description: Text(AppLanguage.string("detail.no_titles_person", default: "Nothing for this person in your library.")))
                         .padding(.top, 24)
                 } else {
-                    LazyVGrid(columns: PosterGridLayout.columns(for: sidebarLayout), spacing: 20) {
+                    LazyVGrid(columns: PosterGridLayout.columns(for: sidebarLayout), spacing: PosterGridLayout.gridRowSpacing) {
                         ForEach(items) { item in
                             NavigationLink {
                                 ItemDetailView(item: item)
@@ -36,15 +118,25 @@ struct PersonDetailView: View {
                                     imageURL: session.library?.primaryURL(for: item)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .zelefinPosterButton()
                         }
                     }
+                    #if os(tvOS)
+                    .padding(PosterGridLayout.pushedGridInsets)
+                    #else
                     .padding(16)
+                    #endif
                 }
             }
             .padding(.bottom, 32)
         }
+        #if os(tvOS)
+        .focusSection()
+        .zelefinPageBackground("person:\(personID)")
+        .tvDockFloatsOverPage()
+        #else
         .background(Color.zelefinPage.ignoresSafeArea())
+        #endif
         // Name lives in the page header beside the photo — not again in the nav bar.
         .navigationBarTitleDisplayMode(.inline)
         #if !os(tvOS)
@@ -83,8 +175,13 @@ struct PersonDetailView: View {
             }
             Spacer(minLength: 0)
         }
+        #if os(tvOS)
+        .padding(.horizontal, TVHomeLayout.margin)
+        .padding(.top, 120)
+        #else
         .padding(.horizontal, 16)
         .padding(.top, 16)
+        #endif
     }
 
     private func load() async {

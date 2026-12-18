@@ -171,6 +171,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import app.zelefin.client.evey.accountUserId
+import app.zelefin.client.evey.isServerAdmin
+import app.zelefin.client.evey.notificationSettings
+import app.zelefin.client.evey.updateNotificationSettings
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -351,6 +355,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     private var jellyfin: JellyfinLibrary? = null
     private var emby: EmbyLibrary? = null
+    private var eveyAlertJob: Job? = null
     private var evey: EveyLibrary? = null
         set(value) {
             val old = field
@@ -1260,6 +1265,12 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     fun eveyOrNull(): EveyLibrary? = evey
 
     suspend fun kidsProfiles() = eveyLibrary().kidsProfiles()
+    suspend fun eveyNotificationSettings() = eveyLibrary().notificationSettings()
+    suspend fun saveEveyNotificationSettings(settings: app.zelefin.client.evey.EveyNotificationSettings) = eveyLibrary().updateNotificationSettings(settings)
+    suspend fun isEveyAdmin() = eveyLibrary().isServerAdmin()
+    suspend fun eveyAccountUserId() = eveyLibrary().accountUserId()
+    suspend fun eveyPushEnable(accountId: String, categories: Set<String>) = app.zelefin.client.evey.EveyPush.enable(getApplication(), eveyLibrary(), accountId, categories, _state.value.session?.userName.orEmpty())
+    suspend fun eveyWebhookInfo() = app.zelefin.client.evey.EveyPush.webhookInfo(eveyLibrary())
     suspend fun scheduleState(profileId: String) = eveyLibrary().scheduleState(profileId)
     suspend fun saveSchedule(profileId: String, schedule: app.zelefin.client.evey.EveySchedule) = eveyLibrary().saveSchedule(profileId, schedule)
     suspend fun unlockSchedule(profileId: String, pin: String) = eveyLibrary().unlockSchedule(profileId, pin)
@@ -2843,9 +2854,24 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         if (saved.isEveyServer) {
             jellyfin = null
             emby = null
-            evey = makeEvey(saved)
+            val library = makeEvey(saved)
+            evey = library
+            eveyAlertJob?.cancel()
+            eveyAlertJob = viewModelScope.launch {
+                launch {
+                    ZelefinPush.tokens.collect { token ->
+                        app.zelefin.client.evey.EveyPush.refreshToken(getApplication(), library, saved.accountId, token)
+                    }
+                }
+                launch {
+                    app.zelefin.client.evey.EveyPush.renewIfDue(getApplication(), library, saved.accountId)
+                    app.zelefin.client.evey.EveyPush.syncProfileNames(getApplication(), library, saved.accountId)
+                }
+                app.zelefin.client.evey.EveyAlertMonitor(getApplication(), library, saved.accountId).run()
+            }
             return
         }
+        eveyAlertJob?.cancel()
         evey = null
         if (saved.isEmbyServer) {
             jellyfin = null

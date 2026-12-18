@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(DeepLinkStore.self) private var deepLinks
     @Environment(\.appLanguage) private var appLanguage
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var profileSheet: ProfileSheet?
     @Namespace private var nowPlayingTransition
 
@@ -16,22 +17,7 @@ struct RootView: View {
             .modifier(ProfileSheetPresenter(profileSheet: $profileSheet))
             .modifier(RootNotificationModifier(profileSheet: $profileSheet))
             .modifier(RootSessionLifecycleModifier(profileSheet: $profileSheet))
-            .sheet(item: Binding(
-                get: { deepLinks.presentedItem },
-                set: { deepLinks.presentedItem = $0 }
-            )) { item in
-                NavigationStack {
-                    ItemDetailView(itemID: item.id)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                CloseButton { deepLinks.dismissPresentedItem() }
-                            }
-                        }
-                }
-                .environment(session)
-                .environment(downloads)
-                .environment(\.playsInLocalCover, true)
-            }
+            .modifier(DeepLinkTitlePresenter())
             #if targetEnvironment(macCatalyst)
             // fullScreenCover keeps the size it was presented at, so expanding the Mac window
             // left the picture in the top-left. An overlay is part of the window and resizes with it.
@@ -106,6 +92,17 @@ struct RootView: View {
                 consumePendingNotificationDestination()
                 await deepLinks.flushPending(session: session)
             }
+            #if !os(tvOS)
+            // Evey has no mobile push: check its notification bell while the app is open.
+            .task(id: EveyAlertKey(active: scenePhase == .active, account: session.session?.accountID, isEvey: session.isEveyServer && session.isSignedIn)) {
+                guard scenePhase == .active, session.isEveyServer, session.isSignedIn, !session.isReviewDemo else { return }
+                Task {
+                    await session.renewEveyPushIfDue()
+                    await session.syncEveyProfileNames()
+                }
+                await EveyAlertMonitor.shared.run(session: session)
+            }
+            #endif
             .onReceive(NotificationCenter.default.publisher(for: .zelefinPlaybackSessions)) { notification in
                 guard RemoteSessionsLiveActivityMonitor.isEnabled else { return }
                 let sessions = notification.object as? [PlaybackSession] ?? []
@@ -246,6 +243,11 @@ private struct RootSessionLifecycleModifier: ViewModifier {
             .onOpenURL { url in
                 Task { await deepLinks.handle(url, session: session) }
             }
+            #if os(tvOS)
+            // The Apple TV Home Screen's Top Shelf shows what is featured on Home, and clears when signed out.
+            .onChange(of: session.homeLayout) { _, _ in TopShelfPublisher.publish(session: session) }
+            .onChange(of: session.isSignedIn) { _, _ in TopShelfPublisher.publish(session: session) }
+            #endif
     }
 
     private func consumePendingNotificationDestination() {
@@ -257,6 +259,12 @@ private struct RootSessionLifecycleModifier: ViewModifier {
             profileSheet = .scheduledTasks
         }
     }
+}
+
+private struct EveyAlertKey: Hashable {
+    var active: Bool
+    var account: String?
+    var isEvey: Bool
 }
 
 private func notificationString(_ object: Any?) -> String? {
@@ -302,6 +310,39 @@ private struct ProfileSheetPresenter: ViewModifier {
                 .environment(session)
                 .environment(downloads)
                 .environment(\.playsInLocalCover, true)
+        }
+        #endif
+    }
+}
+
+/// A title opened from a link (Top Shelf, a shared URL, a notification): a sheet with a Close button. Apple TV opens it
+/// inside the app instead.
+private struct DeepLinkTitlePresenter: ViewModifier {
+    @Environment(SessionStore.self) private var session
+    @Environment(DownloadStore.self) private var downloads
+    @Environment(DeepLinkStore.self) private var deepLinks
+
+    private var binding: Binding<DeepLinkItem?> {
+        Binding(get: { deepLinks.presentedItem }, set: { deepLinks.presentedItem = $0 })
+    }
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        // Apple TV pushes a linked title inside the app, under the dock (see `MainTabView.openLinkedTitle`).
+        content
+        #else
+        content.sheet(item: binding) { item in
+            NavigationStack {
+                ItemDetailView(itemID: item.id)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            CloseButton { deepLinks.dismissPresentedItem() }
+                        }
+                    }
+            }
+            .environment(session)
+            .environment(downloads)
+            .environment(\.playsInLocalCover, true)
         }
         #endif
     }
