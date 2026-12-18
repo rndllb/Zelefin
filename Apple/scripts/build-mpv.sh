@@ -182,11 +182,10 @@ link_slice ios-arm64_x86_64-simulator iphonesimulator x86_64-apple-ios18.0-simul
 lipo -create "$build/sim/arm64" "$build/sim/x86_64" -output "$build/sim/ZelefinMPV.framework/ZelefinMPV"
 make_dsym "$build/sim/ZelefinMPV.framework"
 
-# tvOS device (arm64 + arm64e) and simulator — same vo_avfoundation path as iOS.
-make_framework tvos-arm64_arm64e "$build/tvdevice"
-link_slice tvos-arm64_arm64e appletvos arm64-apple-tvos18.0 "$build/tvdevice/arm64"
-link_slice tvos-arm64_arm64e appletvos arm64e-apple-tvos18.0 "$build/tvdevice/arm64e"
-lipo -create "$build/tvdevice/arm64" "$build/tvdevice/arm64e" -output "$build/tvdevice/ZelefinMPV.framework/ZelefinMPV"
+# tvOS device (arm64 only: App Store Connect rejects arm64e) and simulator — same vo_avfoundation path as iOS.
+make_framework tvos-arm64 "$build/tvdevice"
+link_slice tvos-arm64 appletvos arm64-apple-tvos18.0 "$build/tvdevice/arm64"
+cp "$build/tvdevice/arm64"  "$build/tvdevice/ZelefinMPV.framework/ZelefinMPV"
 make_dsym "$build/tvdevice/ZelefinMPV.framework"
 
 make_framework tvos-arm64_x86_64-simulator "$build/tvsim"
