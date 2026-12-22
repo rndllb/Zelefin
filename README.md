@@ -12,7 +12,7 @@ Your server, direct play, no subscription, no in-app purchase.
 <br />
 
 <img src="https://img.shields.io/badge/iOS-18+-111111?style=flat-square&logo=apple&logoColor=white" alt="iOS 18+" />
-<img src="https://img.shields.io/badge/macOS-15+-111111?style=flat-square&logo=apple&logoColor=white" alt="macOS 15+" />
+<img src="https://img.shields.io/badge/macOS-26+-111111?style=flat-square&logo=apple&logoColor=white" alt="macOS 26+" />
 <img src="https://img.shields.io/badge/tvOS-18+-111111?style=flat-square&logo=apple&logoColor=white" alt="tvOS 18+" />
 <img src="https://img.shields.io/badge/Android-8+-3DDC84?style=flat-square&logo=android&logoColor=111" alt="Android 8+" />
 <img src="https://img.shields.io/badge/license-GPL--3.0-111111?style=flat-square" alt="GPL-3.0" />
