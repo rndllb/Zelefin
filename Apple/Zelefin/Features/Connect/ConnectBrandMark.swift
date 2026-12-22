@@ -81,16 +81,27 @@ struct ConnectBackendPicker: View {
     var pinsLeading = false
 
     var body: some View {
-        HStack(spacing: 18) {
-            tile(.jellyfin)
-            tile(.silo)
-            tile(.emby)
-            tile(.evey)
+        // Four full-size tiles are wider than a phone, so take the largest row that fits. A row that
+        // overflows stretches the whole sign-in column past both edges of the screen.
+        ViewThatFits(in: .horizontal) {
+            row(tileSize: tileSize, spacing: 18)
+            row(tileSize: tileSize - 10, spacing: 14)
+            row(tileSize: tileSize - 18, spacing: 14)
+            row(tileSize: tileSize - 28, spacing: 8)
         }
         .frame(maxWidth: .infinity, alignment: pinsLeading ? .leading : .center)
     }
 
-    private func tile(_ backend: SignInServerType) -> some View {
+    private func row(tileSize: CGFloat, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            tile(.jellyfin, tileSize: tileSize)
+            tile(.silo, tileSize: tileSize)
+            tile(.emby, tileSize: tileSize)
+            tile(.evey, tileSize: tileSize)
+        }
+    }
+
+    private func tile(_ backend: SignInServerType, tileSize: CGFloat) -> some View {
         let selected = selection == backend
         return Button {
             selection = backend
@@ -120,6 +131,8 @@ struct ConnectBackendPicker: View {
                     .font(.caption2.weight(.bold))
                     #endif
                     .tracking(1.0)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(selected ? LoginPalette.primaryText : LoginPalette.captionText)
             }
         }

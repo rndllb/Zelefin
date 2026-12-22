@@ -18,7 +18,7 @@ settings:
     MARKETING_VERSION: "1.1.0"
     # iOS build number. Lives here so `xcodegen generate` preserves it instead of resetting
     # the number set in Xcode — bump this value when cutting a TestFlight build.
-    CURRENT_PROJECT_VERSION: "25"
+    CURRENT_PROJECT_VERSION: "26"
     # Signing team, kept here so regeneration never strips it from the targets.
     DEVELOPMENT_TEAM: F7YZT72GUX
     GENERATE_INFOPLIST_FILE: YES
