@@ -29,6 +29,7 @@ struct TVPlayerChrome: View {
         case subtitles
         case more
         case nextEpisode
+        case close
         case skipCTA
         case panelRow(Int)
     }
@@ -375,6 +376,15 @@ struct TVPlayerChrome: View {
                 ) {
                     onNext?()
                 }
+            }
+            // A way out that doesn't depend on the remote's Back button.
+            dockIconButton(
+                systemImage: "xmark",
+                focus: .close,
+                filled: false,
+                label: AppLanguage.string("common.close", default: "Close")
+            ) {
+                onClose()
             }
             dockIconButton(
                 systemImage: "ear",
@@ -892,7 +902,10 @@ struct TVPlayerChrome: View {
         bumpHideTimer()
     }
 
+    /// Every state leads out: each press closes one layer, and a press with nothing left to close
+    /// leaves the player. Controls that stay up (paused, or still loading) don't count as a layer.
     private func handleMenu() {
+        ZelefinLog.info("Player", "Menu pressed: panel \(panel), scrubbing \(isScrubbing), controls \(controlsVisible), paused \(model.isPaused), waiting \(isWaiting)")
         if panel != .none {
             closePanel()
             return
@@ -901,7 +914,7 @@ struct TVPlayerChrome: View {
             cancelScrubbing()
             return
         }
-        if controlsVisible {
+        if controlsVisible, !model.isPaused, !isWaiting {
             hideControls()
             return
         }

@@ -5,6 +5,13 @@ struct TitleAboutPage: View {
     var onClose: () -> Void
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: "About", item: item, onClose: onClose) {
+            Text(item.overview ?? "")
+                .font(.system(size: 30))
+                .modifier(TVPageReadingCard())
+        }
+        #else
         VStack(spacing: 0) {
             headerBar
             ScrollView(showsIndicators: true) {
@@ -23,6 +30,7 @@ struct TitleAboutPage: View {
         .background(TitleMoreInfoView.sheetBackground.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .accessibilityLabel("About \(item.name)")
+        #endif
     }
 
     private var headerBar: some View {

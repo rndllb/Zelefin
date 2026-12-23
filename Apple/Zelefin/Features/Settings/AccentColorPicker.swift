@@ -15,6 +15,9 @@ struct AccentColorPickerGrid: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12 * Self.beadUnit) {
+                    #if os(tvOS)
+                    artworkBead
+                    #endif
                     ForEach(AccentPreferences.presets) { preset in
                         bead(preset.color, name: preset.name, selected: accentPresetId == preset.id) {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
@@ -83,10 +86,22 @@ struct AccentColorPickerGrid: View {
         .accessibilityLabel("Accent \(active.name), \(active.hex)")
     }
 
+    #if os(tvOS)
+    private var artworkBead: some View {
+        let selected = accentPresetId == AccentPreferences.artworkId
+        let fill = AccentPreferences.preset(id: AccentPreferences.artworkId).color
+        return bead(fill, name: "Match Artwork", selected: selected, symbol: "photo") {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                accentPresetId = AccentPreferences.artworkId
+            }
+        }
+    }
+    #endif
+
     private var customBead: some View {
         let selected = accentPresetId == AccentPreferences.customId
         let fill = AccentPreferences.color(fromHex: customAccentHex) ?? AccentPreferences.periwinkle.color
-        return bead(fill, name: "Custom", selected: selected, showsEyedropper: true) {
+        return bead(fill, name: "Custom", selected: selected, symbol: "eyedropper.halffull") {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                 seedCustomHexFromCurrentPresetIfNeeded()
                 accentPresetId = AccentPreferences.customId
@@ -105,7 +120,7 @@ struct AccentColorPickerGrid: View {
         _ fill: Color,
         name: String,
         selected: Bool,
-        showsEyedropper: Bool = false,
+        symbol: String? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -115,8 +130,8 @@ struct AccentColorPickerGrid: View {
                     .frame(width: (selected ? 34 : 28) * Self.beadUnit, height: (selected ? 34 : 28) * Self.beadUnit)
                     .shadow(color: selected ? fill.opacity(0.55) : .clear, radius: selected ? 8 : 0, y: 2)
 
-                if showsEyedropper {
-                    Image(systemName: "eyedropper.halffull")
+                if let symbol {
+                    Image(systemName: symbol)
                         .font(.system(size: (selected ? 13 : 11) * Self.beadUnit, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.95))
                         .shadow(color: .black.opacity(0.28), radius: 1.5, y: 0.5)

@@ -138,6 +138,66 @@ struct SyncPlayPlaySheet: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: session.watchTogetherName, item: item, onClose: onClose) {
+            if let errorMessage {
+                TVPageMessage(text: errorMessage, isError: true)
+            }
+            if session.isEveyServer {
+                TVPageSection(note: "Others join with the room code, shown while you watch and under Watch Together in Settings.") {
+                    Button {
+                        Task { await createAndPlay(named: "Watch Together") }
+                    } label: {
+                        TVPageRowLabel(title: "Start a Room", symbol: "person.2.fill")
+                    }
+                    .buttonStyle(TVPageRowStyle())
+                    .focusEffectDisabled()
+                }
+                TVPageSection(title: "Join a Room") {
+                    ZelefinSettingsTextField("Room code", text: $roomCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 28)
+                    Button("Join") {
+                        Task { await joinRoom() }
+                    }
+                    .buttonStyle(TVPageChipStyle())
+                    .focusEffectDisabled()
+                    .disabled(roomCode.trimmingCharacters(in: .whitespaces).count < 4)
+                }
+            } else {
+                TVPageSection(title: AppLanguage.string("ui.new_group", default: "New Group")) {
+                    ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
+                        .padding(.horizontal, 28)
+                    Button(AppLanguage.string("ui.start", default: "Start")) {
+                        Task { await createAndPlay(named: newName) }
+                    }
+                    .buttonStyle(TVPageChipStyle())
+                    .focusEffectDisabled()
+                    .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                TVPageSection(title: AppLanguage.string("ui.join_and_play", default: "Join and Play")) {
+                    if groups.isEmpty {
+                        TVPageMessage(text: AppLanguage.string("ui.no_groups_yet_create_one_to_watch_together", default: "No groups yet. Create one to watch together."))
+                    }
+                    ForEach(groups) { group in
+                        Button {
+                            Task { await joinAndPlay(group) }
+                        } label: {
+                            TVPageRowLabel(title: group.name, symbol: "person.2")
+                        }
+                        .buttonStyle(TVPageRowStyle())
+                        .focusEffectDisabled()
+                    }
+                }
+            }
+        }
+        .task {
+            if !session.isEveyServer {
+                groups = (try? await session.library?.syncPlayGroups()) ?? []
+            }
+        }
+        #else
         TitleSheet(title: session.watchTogetherName, onClose: onClose) {
             List {
                 if let errorMessage {
@@ -187,7 +247,19 @@ struct SyncPlayPlaySheet: View {
                 groups = (try? await session.library?.syncPlayGroups()) ?? []
             }
         }
+        #endif
     }
+
+    #if os(tvOS)
+    private func joinRoom() async {
+        do {
+            try await session.joinWatchRoom(code: roomCode)
+            onClose()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    #endif
 
     private func createAndPlay(named title: String) async {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)

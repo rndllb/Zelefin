@@ -206,12 +206,65 @@ struct TitlePlaybackMenus: View {
     @State private var didLoadTracks = false
     @State private var localRevision = 0
 
+    #if os(tvOS)
+    @Environment(\.zelefinInActionRow) private var inActionRow
+    #endif
+
+    /// A submenu. In Apple TV's action row it has to draw its own pill: a menu ignores the row's button style.
+    @ViewBuilder
+    private func submenu(_ title: String, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+        #if os(tvOS)
+        if inActionRow {
+            Menu(content: content) {
+                Image(systemName: systemImage).modifier(TVActionPill())
+            }
+            .accessibilityLabel(title)
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+        } else {
+            Menu(title, content: content)
+        }
+        #else
+        Menu(title, content: content)
+        #endif
+    }
+
+    /// The action pill shows icons alone, so this one can't share Select Subtitles' bubble.
+    private var addSubtitlesSymbol: String {
+        #if os(tvOS)
+        inActionRow ? "plus.bubble" : "captions.bubble"
+        #else
+        "captions.bubble"
+        #endif
+    }
+
+    @ViewBuilder
+    private func skipIntrosLabel(isOn: Bool) -> some View {
+        let title = AppLanguage.string("ui.skip_cinema_intros", default: "Skip Cinema Intros")
+        #if os(tvOS)
+        // The action pill shows icons alone, so the icon has to say whether it's on.
+        if inActionRow {
+            Label(title, systemImage: isOn ? "checkmark.circle.fill" : "forward.end")
+        } else if isOn {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
+        }
+        #else
+        if isOn {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
+        }
+        #endif
+    }
+
     var body: some View {
         let options = session.launchOptions(for: item.id)
         let quality = options.resolvedQuality
         Group {
             if versions.count > 1 {
-                Menu("Version") {
+                submenu("Version", systemImage: "square.stack") {
                     ForEach(versions) { version in
                         TitleVersionOption(
                             version: version,
@@ -227,14 +280,10 @@ struct TitlePlaybackMenus: View {
                 Button {
                     session.updateLaunchOptions(for: item.id) { $0.skipCinemaIntros.toggle() }
                 } label: {
-                    if options.skipCinemaIntros {
-                        Label(AppLanguage.string("ui.skip_cinema_intros", default: "Skip Cinema Intros"), systemImage: "checkmark")
-                    } else {
-                        Text(AppLanguage.string("ui.skip_cinema_intros", default: "Skip Cinema Intros"))
-                    }
+                    skipIntrosLabel(isOn: options.skipCinemaIntros)
                 }
             }
-            Menu("Quality") {
+            submenu("Quality", systemImage: "slider.horizontal.3") {
                 ForEach(PlaybackQuality.allCases) { option in
                     Button {
                         session.updateLaunchOptions(for: item.id) { $0.quality = option }
@@ -247,7 +296,7 @@ struct TitlePlaybackMenus: View {
                     }
                 }
             }
-            Menu("Select Audio") {
+            submenu("Select Audio", systemImage: "waveform") {
                 if audio.isEmpty {
                     Text(didLoadTracks ? AppLanguage.string("player.no_audio", default: "No audio tracks") : AppLanguage.string("common.loading", default: "Loading…"))
                 } else {
@@ -264,7 +313,7 @@ struct TitlePlaybackMenus: View {
                     }
                 }
             }
-            Menu("Select Subtitles") {
+            submenu("Select Subtitles", systemImage: "captions.bubble") {
                 Button {
                     session.updateLaunchOptions(for: item.id) { current in
                         current.subtitlesDisabled = true
@@ -298,7 +347,7 @@ struct TitlePlaybackMenus: View {
                 }
             }
             if session.shouldShowAddSubtitles(for: item), let onAddSubtitles {
-                Button(AppLanguage.string("search.add_subtitles", default: "Add Subtitles"), systemImage: "captions.bubble") {
+                Button(AppLanguage.string("search.add_subtitles", default: "Add Subtitles"), systemImage: addSubtitlesSymbol) {
                     onAddSubtitles()
                 }
             }

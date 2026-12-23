@@ -243,6 +243,9 @@ struct PosterImage: View {
     @Environment(\.zelefinSurfaces) private var surfaces
     @State private var image: UIImage?
     @State private var isLoading = true
+    #if os(tvOS)
+    @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
+    #endif
 
     var body: some View {
         ZStack {
@@ -260,8 +263,19 @@ struct PosterImage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
+        #if os(tvOS)
+        .preference(key: ArtworkColorKey.self, value: artworkColor)
+        #endif
         .task(id: "\(url?.absoluteString ?? "")-\(artworkRevision)") { await load() }
     }
+
+    #if os(tvOS)
+    private var artworkColor: String? {
+        guard accentPresetId == AccentPreferences.artworkId, let url,
+              let shown = image ?? ArtworkCache.shared.image(for: url) else { return nil }
+        return ArtworkColor.hex(of: shown, url: url)
+    }
+    #endif
 
     private func load() async {
         guard let url else {
@@ -1515,6 +1529,7 @@ struct FeaturedHero: View {
     @State private var detailItem: MediaItem?
     #if os(tvOS)
     @FocusState private var playFocused: Bool
+    @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     #endif
 
     private static let dwell: TimeInterval = 6
@@ -1561,6 +1576,9 @@ struct FeaturedHero: View {
         .onChange(of: currentSlide?.id) { _, _ in
             slideStartedAt = Date()
         }
+        #if os(tvOS)
+        .modifier(TVFeaturedColor(url: currentSlide.flatMap { imageURL($0) }))
+        #endif
         .navigationDestination(item: $detailItem) { item in
             ItemDetailView(item: item)
         }
@@ -1751,35 +1769,26 @@ struct FeaturedHero: View {
             }
 
             HStack(spacing: 16) {
-                Button {
-                    play(item)
+                TVResumePlayButton(item: item, focused: $playFocused, onExpandedChange: { pauseDwell = $0 }) {
+                    play($0)
                 } label: {
-                    Label(AppLanguage.string("common.play", default: "Play"), systemImage: "play.fill")
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 44)
-                        .padding(.vertical, 16)
-                        .background(Color.white, in: Capsule())
-                        .modifier(TVLoginFocus(cornerRadius: 50))
+                    TVPlayLabel(item: item)
                 }
-                .buttonStyle(TVPlainButtonStyle())
-                .focusEffectDisabled()
-                .focused($playFocused)
-                .accessibilityLabel(AppLanguage.string("common.play", default: "Play"))
 
-                Button {
-                    detailItem = item
-                } label: {
-                    Label(AppLanguage.string("common.more_info", default: "More Info"), systemImage: "info.circle")
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 44)
-                        .padding(.vertical, 16)
-                        .background(Color.white.opacity(0.2), in: Capsule())
-                        .modifier(TVLoginFocus(cornerRadius: 50))
+                // Out of the way while Play is offering Resume or Start Over.
+                if !pauseDwell {
+                    Button {
+                        detailItem = item
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 26, weight: .semibold))
+                            .frame(width: 64, height: 64)
+                            .modifier(TVAccentPill(washed: true))
+                    }
+                    .buttonStyle(TVPlainButtonStyle())
+                    .focusEffectDisabled()
+                    .accessibilityLabel(AppLanguage.string("common.more_info", default: "More Info"))
                 }
-                .buttonStyle(TVPlainButtonStyle())
-                .focusEffectDisabled()
             }
             .padding(.top, 8)
         }
@@ -2581,12 +2590,20 @@ private struct TVPosterButtonBody: View {
     let configuration: ButtonStyleConfiguration
     var cornerRadius: CGFloat
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.zelefinArtworkLocked) private var artworkLocked
 
     var body: some View {
         configuration.label
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: isFocused ? 5 : 0)
+            .overlayPreferenceValue(ArtworkColorKey.self) { hex in
+                let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                let width: CGFloat = isFocused ? 5 : 0
+                // With Match Artwork the ring takes the poster's own color.
+                if let own = hex.flatMap({ AccentPreferences.color(fromHex: $0) }) {
+                    shape.strokeBorder(own, lineWidth: width)
+                        .modifier(TVFollowArtwork(hex: hex, focused: isFocused && !artworkLocked))
+                } else {
+                    shape.strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: width)
+                }
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
@@ -2810,7 +2827,12 @@ struct ZelefinPadBackButton: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Button(action: dismiss.callAsFunction) {
+        Button {
+            #if targetEnvironment(macCatalyst)
+            ZelefinLog.info("Titlebar", "Back button fired")
+            #endif
+            dismiss()
+        } label: {
             Image(systemName: "chevron.backward")
                 .font(.system(size: ZelefinPillMetrics.iconPointSize, weight: .semibold))
                 .foregroundStyle(.white)
@@ -3097,6 +3119,17 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
     }
 
     #if targetEnvironment(macCatalyst)
+    /// macOS 27 gets the row as 1.0.2 drew it, straight over the page: there the hosted row is
+    /// handed the click and its buttons never fire.
+    @ViewBuilder
+    private var macRow: some View {
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
+            MacPushedChromeRow(isVisible: chromeVisible) { trailing }
+        } else {
+            MacHostedChrome(row: MacPushedChromeRow(isVisible: chromeVisible) { trailing })
+        }
+    }
+
     /// The Mac's row sits in the window's top strip, level with the close, minimize, and zoom
     /// buttons like the Search pill. Pages that keep the safe area start below the row.
     @ViewBuilder
@@ -3104,7 +3137,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
         if contentIgnoresTopSafeArea {
             ZStack(alignment: .top) {
                 content
-                MacHostedChrome(row: MacPushedChromeRow(isVisible: chromeVisible) { trailing })
+                macRow
             }
             .ignoresSafeArea(edges: .top)
         } else {
@@ -3112,7 +3145,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
                 ZStack(alignment: .top) {
                     content
                         .safeAreaPadding(.top, max(0, MacChromeMetrics.rowHeight - geo.safeAreaInsets.top))
-                    MacHostedChrome(row: MacPushedChromeRow(isVisible: chromeVisible) { trailing })
+                    macRow
                         .ignoresSafeArea(edges: .top)
                 }
             }
@@ -3426,3 +3459,191 @@ struct ZelefinSettingsTextField: View {
         #endif
     }
 }
+
+#if os(tvOS)
+/// The side dock's accent colors and edge line on a button. Every focused button fills the same way;
+/// at rest a Play button has the selected-page tint and `washed` is the quieter one beside it.
+struct TVAccentPill: ViewModifier {
+    var washed = false
+    /// Inside another pill: no fill or line of its own until it is focused.
+    var bare = false
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.zelefinArtworkHex) private var artworkHex
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(ink)
+            .background {
+                // Dark underneath so the tint stays readable over bright artwork.
+                Capsule()
+                    .fill(Color.black.opacity(0.55))
+                    .overlay { Capsule().fill(Color.accentColor.opacity(tint)) }
+                    .opacity(bare && !isFocused ? 0 : 1)
+            }
+            // The same line the side dock has down its edge.
+            .overlay { Capsule().strokeBorder(Color.accentColor.opacity(isFocused ? 0.8 : bare ? 0 : 0.28), lineWidth: 2) }
+            .scaleEffect(isFocused ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+            .modifier(TVFollowArtwork(hex: artworkHex, focused: isFocused))
+    }
+
+    private var ink: Color {
+        if isFocused { return .white }
+        return washed ? Color.accentColor.opacity(0.7) : .accentColor
+    }
+
+    private var tint: Double {
+        if isFocused { return 0.45 }
+        return washed ? 0.08 : 0.18
+    }
+}
+
+struct TVActionPill: ViewModifier {
+    /// Height inside the opened More pill; with its padding that matches the Play button.
+    static let height: CGFloat = 56
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 24, weight: .semibold))
+            .frame(width: 64, height: Self.height)
+            .modifier(TVAccentPill(washed: true, bare: true))
+    }
+}
+
+extension EnvironmentValues {
+    /// Set on the details page's action row, so menus inside it can match its buttons.
+    @Entry var zelefinInActionRow = false
+}
+
+/// An icon in the pill the details page's More button opens into.
+struct TVActionPillStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .modifier(TVActionPill())
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+struct TVPlayProgressBar: View {
+    let progress: Double
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        let ink = isFocused ? Color.white : Color.accentColor
+        CapsuleProgressBar(progress: progress, width: 72, height: 8, track: ink.opacity(0.28), fill: ink)
+    }
+}
+
+/// Play on Home's featured banner and on the details page, so the two always read the same:
+/// "Play", or a progress bar and time once the title has been started.
+struct TVPlayLabel: View {
+    let item: MediaItem
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 22, weight: .bold))
+            if isStarted {
+                TVPlayProgressBar(progress: item.progress)
+            }
+            Text(title)
+                .font(.system(size: 26, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 44)
+        .padding(.vertical, 16)
+        .modifier(TVAccentPill())
+    }
+
+    private var isStarted: Bool { item.progress > 0.02 && item.progress < 0.95 }
+
+    private var title: String {
+        let play = AppLanguage.string("common.play", default: "Play")
+        return isStarted ? item.playActionDurationLabel ?? play : play
+    }
+}
+
+/// Play for a title with saved progress splits into Resume and Start Over when clicked.
+struct TVResumePlayButton<PlayLabel: View>: View {
+    let item: MediaItem
+    var focused: FocusState<Bool>.Binding
+    var onExpandedChange: (Bool) -> Void = { _ in }
+    let play: (MediaItem) -> Void
+    @ViewBuilder let label: PlayLabel
+
+    private enum Choice { case resume, startOver }
+
+    @State private var isExpanded = false
+    @FocusState private var choice: Choice?
+
+    var body: some View {
+        Group {
+            if isExpanded {
+                HStack(spacing: 16) {
+                    option(AppLanguage.string("player.resume", default: "Resume"), "play.fill", .resume) {
+                        play(item)
+                    }
+                    option(AppLanguage.string("player.start_over", default: "Start Over"), "arrow.counterclockwise", .startOver) {
+                        var fromStart = item
+                        fromStart.playbackPosition = 0
+                        play(fromStart)
+                    }
+                }
+                .focusSection()
+                .defaultFocus($choice, .resume)
+                .onAppear { choice = .resume }
+                // Back closes the choice first, and so does moving away from it.
+                .onExitCommand { collapse(refocus: true) }
+                .onChange(of: choice) { old, new in
+                    if old != nil, new == nil { collapse(refocus: false) }
+                }
+            } else {
+                Button {
+                    if item.playbackPosition > 5 {
+                        isExpanded = true
+                        onExpandedChange(true)
+                    } else {
+                        play(item)
+                    }
+                } label: {
+                    label
+                }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                .focused(focused)
+                .accessibilityLabel(item.playbackPosition > 5
+                    ? AppLanguage.string("player.resume", default: "Resume")
+                    : AppLanguage.string("common.play", default: "Play"))
+            }
+        }
+        .onChange(of: item.id) { _, _ in collapse(refocus: false) }
+    }
+
+    private func option(_ title: String, _ systemImage: String, _ value: Choice, action: @escaping () -> Void) -> some View {
+        Button {
+            collapse(refocus: false)
+            action()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .font(.system(size: 26, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 16)
+                .modifier(TVAccentPill())
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .focused($choice, equals: value)
+    }
+
+    private func collapse(refocus: Bool) {
+        guard isExpanded else { return }
+        isExpanded = false
+        onExpandedChange(false)
+        guard refocus else { return }
+        // The Play button has to be back on screen before it can take focus.
+        Task { focused.wrappedValue = true }
+    }
+}
+#endif

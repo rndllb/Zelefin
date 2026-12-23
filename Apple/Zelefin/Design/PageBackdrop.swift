@@ -29,13 +29,21 @@ struct PageBackdropBackground: View {
     @AppStorage(PageBackdropPreferences.enabledKey) private var enabled = true
     @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
+    @AppStorage(AccentPreferences.artworkHexKey) private var artworkHex = ""
     @Environment(\.zelefinBackdropInherited) private var inherited
 
     var body: some View {
         ZStack {
             Color.zelefinPage
             if enabled, !inherited {
-                AccentGlow(color: AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex).color)
+                let preset = AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex)
+                ZStack {
+                    // A new color is a new glow, so the two cross-fade; gradient colors don't interpolate on their own.
+                    AccentGlow(color: preset.color)
+                        .id(preset.hex)
+                        .transition(.opacity)
+                }
+                .animation(.easeInOut(duration: 0.3), value: preset.hex)
             }
         }
         .opacity(inherited ? 0 : 1)

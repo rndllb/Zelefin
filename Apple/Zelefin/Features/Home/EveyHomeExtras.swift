@@ -126,7 +126,7 @@ struct WeatherCityView: View {
                     .disabled(search.count < 2)
                     ForEach(cities, id: \.self) { city in
                         Button {
-                            place = EveyPlace(city: city.name, latitude: city.latitude, longitude: city.longitude, fahrenheit: place.fahrenheit)
+                            place = EveyPlace(city: city.name, latitude: city.latitude, longitude: city.longitude, fahrenheit: place.fahrenheit, region: city.admin1 ?? "", country: city.country ?? "")
                             cities = []
                         } label: {
                             SettingsStackedRow(title: city.name, subtitle: city.region)

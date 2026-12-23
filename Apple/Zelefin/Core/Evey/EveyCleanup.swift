@@ -54,6 +54,9 @@ struct EveyDuplicateGroup: Identifiable, Sendable {
 
     var isSeries: Bool { entries.first?.isSeries == true }
 
+    /// Names the group by its copies, as the plugin does: a new copy brings it back.
+    var dismissalKey: String { "dup:" + entries.map(\.id).sorted().joined(separator: ",") }
+
     /// Films: the copy to keep (the chosen one, else the best) and the spare files.
     func plan(keeping chosen: String?) -> (keep: EveyPublicItem, spares: [EveyPublicItem])? {
         let files = entries.filter { $0.filePath?.isEmpty == false }
@@ -149,8 +152,22 @@ struct EveyTrashedFile: Decodable, Hashable, Sendable, Identifiable {
     var season: Int?
     var episode: Int?
     var size: EveyInt?
+    var reason: String?
+    var trashedBy: String?
 
     var id: String { trashedPath }
+
+    var why: String? {
+        let cause: String? = switch reason {
+        case "duplicate": "Duplicate"
+        case "duplicate_episode": "Duplicate episode"
+        case "manual": "Removed by hand"
+        default: nil
+        }
+        let by = trashedBy.flatMap { $0.isEmpty ? nil : "by \($0)" }
+        let text = [cause, by].compactMap(\.self).joined(separator: " ")
+        return text.isEmpty ? nil : text
+    }
 
     var name: String {
         if let seriesTitle, !seriesTitle.isEmpty { return "\(seriesTitle) S\(season ?? 0)E\(episode ?? 0)" }
@@ -176,6 +193,22 @@ extension EveyLibraryClient {
         let token = try await pluginToken(pluginID)
         let data = try await api.pluginData("GET", "/api/v1/public/catalog-gaps", token: token)
         return try JSONDecoder().decode(EveyGaps.self, from: data)
+    }
+
+    /// The plugin keeps what was set aside as a list in its own preferences.
+    func dismissedFindings(pluginID: String) async throws -> Set<String> {
+        struct Pref: Decodable { var value: String? }
+        let token = try await pluginToken(pluginID)
+        // No preference yet answers with an error: nothing has been set aside.
+        guard let data = try? await api.pluginData("GET", "/api/v1/plugin-prefs/dismissed", token: token) else { return [] }
+        let text = (try JSONDecoder().decode(Pref.self, from: data)).value ?? "[]"
+        return Set((try? JSONDecoder().decode([String].self, from: Data(text.utf8))) ?? [])
+    }
+
+    func saveDismissed(_ keys: Set<String>, pluginID: String) async throws {
+        let token = try await pluginToken(pluginID)
+        let text = String(decoding: try JSONEncoder().encode(keys.sorted()), as: UTF8.self)
+        _ = try await api.pluginData("PUT", "/api/v1/plugin-prefs/dismissed", token: token, body: api.json(["value": text]))
     }
 
     func requestMissingFilms(_ tmdbIDs: [Int64]) async throws {

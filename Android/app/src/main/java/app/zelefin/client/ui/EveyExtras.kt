@@ -144,7 +144,7 @@ private fun WeatherCityDialog(model: ZelefinModel, pluginId: String, onDismiss: 
                 cities.forEach { city ->
                     Column(
                         Modifier.fillMaxWidth().clickable {
-                            place = EveyPlace(city.name, city.latitude, city.longitude, place.fahrenheit)
+                            place = EveyPlace(city.name, city.latitude, city.longitude, place.fahrenheit, city.admin1, city.country)
                             cities = emptyList()
                         }.padding(vertical = 8.dp),
                     ) {

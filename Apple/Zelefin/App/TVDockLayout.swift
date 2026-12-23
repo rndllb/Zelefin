@@ -53,6 +53,18 @@ extension View {
     }
 }
 
+/// A title's own page reports itself, so the dock drops the Sort & Filter control of the page under it.
+struct TVTitleShownKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension View {
+    func tvDockHidesAccessory() -> some View {
+        preference(key: TVTitleShownKey.self, value: true)
+    }
+}
+
 /// A page's Sort & Filter control, handed to the top dock so it sits in the dock's own row, between the capsule and
 /// the profile button, and focus moves across it like any other dock stop.
 struct TVDockAccessory: Equatable {
@@ -106,7 +118,10 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
     /// Set while a detail page is open on the current page, so the dock floats over its hero as it does from Home.
     @State private var detailShown = false
     @State private var accessory: TVDockAccessory?
+    @State private var titleShown = false
     @State private var dockHeight: CGFloat = 96
+    /// Set on Home, where the dock takes the featured banner's color.
+    @State private var featuredHex: String?
 
     var body: some View {
         Group {
@@ -116,6 +131,7 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
                 // Content can't draw past its page, so a full-bleed page has to start at the dock.
                 HStack(spacing: 0) {
                     sideDock
+                        .modifier(TVLocalAccent(hex: featuredHex))
                     page
                         .padding(.leading, fullBleedPages.contains(selection) ? 0 : TVDockLayoutMetrics.pageLeadingMargin)
                 }
@@ -132,6 +148,7 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
                     .padding(.top, stacked ? dockHeight : 0)
                     .overlay(alignment: .top) {
                         topDock
+                            .modifier(TVLocalAccent(hex: detailShown ? nil : featuredHex))
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
                     }
                     // The picture is drawn once behind both the dock and the page, so the dock sits on it; a stacked
@@ -143,8 +160,10 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
                     .onPreferenceChange(PageBackdropPageKey.self) { shownBackdropPage = $0 }
                     .onPreferenceChange(TVDetailShownKey.self) { detailShown = $0 }
                     .onPreferenceChange(TVDockAccessoryKey.self) { accessory = $0 }
+                    .onPreferenceChange(TVTitleShownKey.self) { titleShown = $0 }
             }
         }
+        .onPreferenceChange(TVFeaturedColorKey.self) { featuredHex = $0 }
         .background(Color.zelefinPage.ignoresSafeArea())
         .environment(router)
         .animation(.easeInOut(duration: 0.28), value: position)
@@ -211,7 +230,7 @@ struct TVDockLayout<ID: Hashable, Content: View>: View {
         .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .trailing) {
             HStack(spacing: 24) {
-                if let accessory {
+                if let accessory, !titleShown {
                     TVFilterSortBar(
                         filterCount: accessory.filterCount,
                         sortTitle: accessory.sortTitle,

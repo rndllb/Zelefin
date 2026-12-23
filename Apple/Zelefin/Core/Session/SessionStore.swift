@@ -1106,6 +1106,7 @@ final class SessionStore {
             if let leaving {
                 await Self.removeWebhookAlerts(for: leaving, emby: embyClient, silo: silo)
             }
+            if let evey, let leaving { await removeEveyPush(api: evey, accountID: leaving.accountID) }
             await silo?.logout()
             await companion?.deleteDevice()
             try? await remote?.signOut()
@@ -2087,7 +2088,7 @@ final class SessionStore {
 
     func registerPushToken(_ token: String) async {
         if isEveyServer {
-            await refreshEveyPushToken(token)
+            await syncEveyPush(tokenArrived: true)
             return
         }
         if isEmbyServer {

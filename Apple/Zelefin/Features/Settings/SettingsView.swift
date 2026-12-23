@@ -100,6 +100,11 @@ struct SettingsView: View {
                         EveyCleanupView(pluginID: librarian)
                     }
                 }
+                if let switcher = eveyPlugins.switcherID, eveyPlugins.isAdmin {
+                    settingsRow("Import Watch History", systemImage: "arrow.down.circle", subtitle: "From Jellyfin or Plex") {
+                        EveySwitcherView(pluginID: switcher)
+                    }
+                }
             }
         }
         .zelefinRowBackground()

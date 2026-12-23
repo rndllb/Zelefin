@@ -81,6 +81,7 @@ struct PersonDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .zelefinPageBackground("person:\(personID)")
         .tvDockFloatsOverPage()
+        .tvDockHidesAccessory()
         .task { await load() }
     }
     #endif
@@ -134,6 +135,7 @@ struct PersonDetailView: View {
         .focusSection()
         .zelefinPageBackground("person:\(personID)")
         .tvDockFloatsOverPage()
+        .tvDockHidesAccessory()
         #else
         .background(Color.zelefinPage.ignoresSafeArea())
         #endif
@@ -212,6 +214,45 @@ struct CollectionEditSheet: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("library.collections", default: "Collections"), item: item, onClose: onClose) {
+            if let errorMessage {
+                TVPageMessage(text: errorMessage, isError: true)
+            }
+            TVPageSection(title: AppLanguage.string("ui.new_collection", default: "New Collection")) {
+                ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
+                    .padding(.horizontal, 28)
+                Button(AppLanguage.string("common.create", default: "Create")) {
+                    Task { await create() }
+                }
+                .buttonStyle(TVPageChipStyle())
+                .focusEffectDisabled()
+                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            TVPageSection(
+                title: AppLanguage.string("library.collections", default: "Collections"),
+                note: "Checked collections include \(item.name)."
+            ) {
+                if collections.isEmpty {
+                    TVPageMessage(text: AppLanguage.string("detail.no_collections", default: "No collections yet."))
+                }
+                ForEach(collections) { collection in
+                    Button {
+                        Task { await toggle(collection) }
+                    } label: {
+                        TVPageRowLabel(
+                            title: collection.browsingCardTitle,
+                            symbol: "square.stack",
+                            checked: membershipIDs.contains(collection.id)
+                        )
+                    }
+                    .buttonStyle(TVPageRowStyle())
+                    .focusEffectDisabled()
+                }
+            }
+        }
+        .task { await load() }
+        #else
         TitleSheet(title: AppLanguage.string("library.collections", default: "Collections"), onClose: onClose) {
             List {
                 if let errorMessage {
@@ -264,6 +305,7 @@ struct CollectionEditSheet: View {
             }
             .task { await load() }
         }
+        #endif
     }
 
     private func load() async {
@@ -416,6 +458,28 @@ struct PlayOnDeviceSheet: View {
     }
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("ui.play_on", default: "Play On"), item: item, onClose: onClose) {
+            if let errorMessage {
+                TVPageMessage(text: errorMessage, isError: true)
+            }
+            TVPageSection(title: AppLanguage.string("detail.devices", default: "Devices")) {
+                if targets.isEmpty {
+                    TVPageMessage(text: AppLanguage.string("detail.no_devices", default: "No other devices are connected right now."))
+                }
+                ForEach(targets) { target in
+                    Button {
+                        Task { await play(on: target) }
+                    } label: {
+                        TVPageRowLabel(title: target.deviceLabel, detail: target.userLabel, symbol: "play.tv")
+                    }
+                    .buttonStyle(TVPageRowStyle())
+                    .focusEffectDisabled()
+                }
+            }
+        }
+        .task { await load() }
+        #else
         TitleSheet(title: AppLanguage.string("ui.play_on", default: "Play On"), onClose: onClose) {
             List {
                 if let errorMessage {
@@ -445,6 +509,7 @@ struct PlayOnDeviceSheet: View {
             }
             .task { await load() }
         }
+        #endif
     }
 
     private func load() async {

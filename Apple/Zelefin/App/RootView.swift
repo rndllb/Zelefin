@@ -93,13 +93,10 @@ struct RootView: View {
                 await deepLinks.flushPending(session: session)
             }
             #if !os(tvOS)
-            // Evey has no mobile push: check its notification bell while the app is open.
+            // Evey: register for push, and watch the bell while open for what push doesn't carry.
             .task(id: EveyAlertKey(active: scenePhase == .active, account: session.session?.accountID, isEvey: session.isEveyServer && session.isSignedIn)) {
                 guard scenePhase == .active, session.isEveyServer, session.isSignedIn, !session.isReviewDemo else { return }
-                Task {
-                    await session.renewEveyPushIfDue()
-                    await session.syncEveyProfileNames()
-                }
+                Task { await session.syncEveyPush() }
                 await EveyAlertMonitor.shared.run(session: session)
             }
             #endif

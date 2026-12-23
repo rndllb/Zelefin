@@ -2,6 +2,31 @@
 
 All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, and Android uses the same version number and build number.
 
+## 1.1.0 (28) · unreleased
+
+### Features
+
+- **Import watch history on Evey.** With the Switcher plugin, administrators get Settings → Import Watch History: add a Jellyfin or Plex server, choose who each person is in Evey, preview the changes, then import. (iPhone, iPad, Mac, Apple TV, Android)
+- **Match Artwork accent color.** A new accent choice: the interface takes the primary color of the title you're on, and a focused poster is ringed in its own color. On Home, the featured banner and the dock follow the featured title. (Apple TV)
+- **More button on the details page.** It opens sideways into one wide pill with every action as an icon, and Play makes room while it is open. (Apple TV)
+- **Resume or Start Over.** Clicking Play on a title with saved progress splits it into Resume and Start Over. (Apple TV)
+- **Hold for details.** Holding Select on a card that plays when clicked opens its details page instead. (Apple TV)
+
+### Changes
+
+- **Evey alerts need no setup.** The webhook and the Zelefin Companion for EVEY plugin are gone. Each device now registers with your server when you sign in, using Evey's own Web Push, and alerts are encrypted so only your device can read them. Turning **Notifications** on in Settings is all it takes. Needs Evey 0.1.24 or newer. Someone Starts Watching now shows only while Zelefin is open. (iPhone, iPad, Mac, Android)
+- **Library Cleanup keeps up with Librarian.** Set a group aside as Not a Duplicate (shared with the plugin's page), and see why each trashed file is there. (iPhone, iPad, Mac, Apple TV, Android)
+- **Pages built for the TV.** The pages that open from More (collections, Play On, subtitles, editing and the rest), More Info, About, and SyncPlay are now full Apple TV screens instead of sheets. (Apple TV)
+- **Play and More Info buttons** match the side dock's accent colors and edge line, Home and the details page read the same, and More Info is an icon. (Apple TV)
+- **Smoother color changes.** The background fades between accent colors instead of snapping. (Apple TV)
+
+### Bug fixes
+
+- **No way out of the player.** Every state now leads out: each Back press closes one layer, then leaves the player, and there is a Close button. (Apple TV)
+- **Sort & Filter showed on title pages** with the top dock turned on. (Apple TV)
+- **Header buttons did nothing on macOS 27.** Clicks are handed to the app the way version 1.0.2 did it. (Mac)
+- **Weather city region.** Picking a city also saves its region and country, so the Weather plugin's own screens don't show the old city's. (iPhone, iPad, Mac, Android)
+
 ## 1.1.0 (26) · 2026-12-21
 
 ### Bug fixes
@@ -14,7 +39,7 @@ This is a minor version because it adds whole new features. Versions follow MAJO
 
 ### Features
 
-- **Alerts for Evey servers, even when Zelefin is closed.** Evey has no mobile push of its own, so an administrator adds **one webhook** for the whole server and everyone else just turns on **Alerts When Zelefin Is Closed** in Settings → Notifications. New titles, your request answers, and (for administrators) new requests, someone starting to watch, and server problems arrive within a second or two, naming the title and the person. Needs the free [Zelefin Companion for EVEY](https://github.com/rndllb/zelefin-companion-for-evey) plugin on Evey 0.1.22 or newer, which vouches for each user so request answers reach only the person who asked and admin alerts reach only administrators. Includes Send Test Alert, per-category switches, and a Connected status for the webhook. (iPhone, iPad, Mac, Android)
+- **Alerts for Evey servers, even when Zelefin is closed.** Evey has no mobile push of its own, so an administrator adds **one webhook** for the whole server and everyone else just turns on **Alerts When Zelefin Is Closed** in Settings → Notifications. New titles, your request answers, and (for administrators) new requests, someone starting to watch, and server problems arrive within a second or two, naming the title and the person. Needs the free Zelefin Companion for EVEY plugin on Evey 0.1.22 or newer, which vouches for each user so request answers reach only the person who asked and admin alerts reach only administrators. Includes Send Test Alert, per-category switches, and a Connected status for the webhook. (iPhone, iPad, Mac, Android)
 - **Alerts while the app is open on Evey.** The app checks Evey's notification list every 15 seconds for new titles, request answers, and for administrators server notices and someone starting a title, and shows each as a notification. It stays quiet for anything push already sent, so you are not told twice. (iPhone, iPad, Mac, Android)
 - **Evey servers.** Sign in to and play from Evey on iPhone, iPad, Mac, Apple TV, and Android, with its own API client. Includes requests, Watch Together (reconnect, Sync Everyone, Catch Up), sessions and remote control, per-profile My Stats and server stats for administrators, recommendations, collections with their own artwork, title logos, trailers, original-file downloads, profile pictures and avatar upload, and a Video Type filter. Evey's Weather and Librarian plugins have screens in the app.
 - **Evey Watchlist.** Watchlist on Evey is a playlist named "Watchlist" that Zelefin creates and keeps. (iPhone, iPad, Mac, Apple TV, Android)

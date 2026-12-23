@@ -14,9 +14,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Evey has no mobile push (its push is browser-only), so Zelefin asks the server for what is new while the app
-// is open and shows each entry as a local notification (iOS `EveyAlertMonitor`). Administrators also hear about
-// server notices and about someone starting a title.
+// While the app is open, Zelefin asks an Evey server for what is new and shows each entry as a local notification
+// (iOS `EveyAlertMonitor`). It covers phones that aren't registered for push, and who starts watching, which Evey
+// doesn't push.
 
 /** How much of one kind of new title a profile hears about, as Evey stores it. */
 enum class EveyNotificationLevel(val wire: String, val label: String) {
@@ -80,20 +80,19 @@ class EveyAlertMonitor(private val context: Context, private val library: EveyLi
 
     private suspend fun poll() {
         val alerts = mutableListOf<EveyAlertText>()
-        // What push already tells this phone about is not shown a second time when the app is opened. The entries are
-        // still marked seen, so turning push off later does not replay them.
-        val pushed = EveyPush.saved(context, accountId)?.categoryIds.orEmpty().toSet()
+        // Push already delivers the bell's entries to a registered phone. They are still marked seen, so turning
+        // push off later does not replay them.
+        val pushed = EveyPush.registered(context, accountId)
         val newUser = fresh("user", library.api.get("/api/v1/notifications", listOf("profileId" to library.profileId.ifBlank { null }, "unreadOnly" to "true", "limit" to "50")).objects("notifications"))
-        if (!pushed.containsAll(listOf("library", "requests"))) newUser.forEach { alerts += describe(it, admin = false) }
+        if (!pushed) newUser.forEach { alerts += describe(it, admin = false) }
 
         if (library.isServerAdmin()) {
             if (adminAlertsOn(context)) {
                 val newAdmin = fresh("admin", library.api.get("/api/v1/admin/notifications", listOf("unreadOnly" to "true", "limit" to "30")).objects("notifications"))
-                if (!pushed.containsAll(listOf("adminRequests", "server"))) newAdmin.forEach { alerts += describe(it, admin = true) }
+                if (!pushed) newAdmin.forEach { alerts += describe(it, admin = true) }
             }
             if (streamAlertsOn(context)) {
-                val streams = streamAlerts()
-                if ("playback" !in pushed) alerts += streams
+                alerts += streamAlerts()
             }
         }
         if (alerts.isEmpty()) return

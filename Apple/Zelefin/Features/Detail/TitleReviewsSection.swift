@@ -30,7 +30,7 @@ struct TitleEnhancedExtras: View {
             }
             .padding(.bottom, 20)
             .task(id: "\(item.id)-\(item.tmdbID ?? 0)") { await refresh() }
-            .sheet(isPresented: $showsEditor) {
+            .zelefinTitlePage(isPresented: $showsEditor) {
                 TitleReviewEditor(
                     existing: reviews.first { $0.isAuthored(by: session.session?.userID ?? "") },
                     onSave: { content, rating in

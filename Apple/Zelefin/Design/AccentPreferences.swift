@@ -16,6 +16,10 @@ enum AccentPreferences {
     static let presetIdKey = "zelefin.accent-preset-id"
     static let customHexKey = "zelefin.custom-accent-hex"
     static let customId = "custom"
+    /// Apple TV: the accent follows the featured title, and a focused poster is ringed in its own color.
+    static let artworkId = "artwork"
+    /// The color last read from the featured title.
+    static let artworkHexKey = "zelefin.artwork-accent-hex"
     static let defaultId = midnight.id
     static let defaultCustomHex = midnight.hex
 
@@ -50,6 +54,13 @@ enum AccentPreferences {
         preset(id: storedPresetId, customHex: storedCustomHex).hex
     }
 
+    /// With Match Artwork, makes this the interface accent.
+    static func follow(_ hex: String?) {
+        guard storedPresetId == artworkId, let hex,
+              UserDefaults.standard.string(forKey: artworkHexKey) != hex else { return }
+        UserDefaults.standard.set(hex, forKey: artworkHexKey)
+    }
+
     static func color(id: String, customHex: String) -> Color {
         preset(id: id, customHex: customHex).color
     }
@@ -58,6 +69,10 @@ enum AccentPreferences {
         if id == customId {
             let hex = normalizedHex(customHex) ?? defaultCustomHex
             return AccentPreset(id: customId, name: "Custom", hex: hex)
+        }
+        if id == artworkId {
+            let stored = UserDefaults.standard.string(forKey: artworkHexKey)
+            return AccentPreset(id: artworkId, name: "Match Artwork", hex: stored.flatMap(normalizedHex) ?? midnight.hex)
         }
         return presets.first { $0.id == id } ?? midnight
     }
@@ -270,13 +285,183 @@ extension LinearGradient {
     }
 }
 
+/// The primary color of a piece of artwork, adjusted to read as an accent on the dark interface.
+enum ArtworkColor {
+    // NSCache does its own locking.
+    nonisolated(unsafe) private static let cache = NSCache<NSURL, NSString>()
+    private static let side = 32
+
+    static func hex(of image: UIImage, url: URL) -> String {
+        if let cached = cache.object(forKey: url as NSURL) { return cached as String }
+        let result = extract(from: image)
+        cache.setObject(result as NSString, forKey: url as NSURL)
+        return result
+    }
+
+    /// The most colorful common hue. Near-black and grey pixels don't count, so a poster's
+    /// shadows can't outvote its color; artwork with no color at all gives a light grey.
+    private static func extract(from image: UIImage) -> String {
+        let grey = "#ACACB0"
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let source = image.cgImage else { return grey }
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return grey }
+
+        var buckets = [(weight: Double, r: Double, g: Double, b: Double)](repeating: (0, 0, 0, 0), count: 24)
+        for start in stride(from: 0, to: pixels.count, by: 4) {
+            let r = Double(pixels[start]) / 255, g = Double(pixels[start + 1]) / 255, b = Double(pixels[start + 2]) / 255
+            let high = max(r, g, b), low = min(r, g, b), delta = high - low
+            guard high > 0.2, delta / high > 0.25 else { continue }
+            var hue = high == r ? (g - b) / delta : high == g ? (b - r) / delta + 2 : (r - g) / delta + 4
+            if hue < 0 { hue += 6 }
+            let index = min(23, Int(hue * 4))
+            let weight = delta / high * high
+            buckets[index].weight += weight
+            buckets[index].r += r * weight
+            buckets[index].g += g * weight
+            buckets[index].b += b * weight
+        }
+        guard let best = buckets.max(by: { $0.weight < $1.weight }), best.weight > 4 else { return grey }
+
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(red: best.r / best.weight, green: best.g / best.weight, blue: best.b / best.weight, alpha: 1)
+            .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        let adjusted = UIColor(
+            hue: hue,
+            saturation: min(0.85, max(0.45, saturation)),
+            brightness: max(0.8, brightness),
+            alpha: 1
+        )
+        return AccentPreferences.hex(from: Color(uiColor: adjusted))
+    }
+}
+
+/// A poster hands its color up to the button around it, for the focus ring.
+struct ArtworkColorKey: PreferenceKey {
+    static let defaultValue: String? = nil
+
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = value ?? nextValue()
+    }
+}
+
+#if os(tvOS)
+extension EnvironmentValues {
+    /// The color of the artwork this part of the screen is about; its focused buttons take it up.
+    @Entry var zelefinArtworkHex: String?
+    /// Set where focusing other artwork must not recolor the interface.
+    @Entry var zelefinArtworkLocked = false
+}
+
+/// Makes `hex` the accent once focus has rested here, so moving quickly along a row doesn't flicker.
+struct TVFollowArtwork: ViewModifier {
+    let hex: String?
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        content.task(id: focused ? hex : nil) {
+            guard focused, let hex else { return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            AccentPreferences.follow(hex)
+        }
+    }
+}
+
+/// Reads the color of one image and offers it to the buttons inside.
+struct TVArtworkSource: ViewModifier {
+    let url: URL?
+    @State private var hex: String?
+    @AppStorage(AccentPreferences.presetIdKey) private var presetId = AccentPreferences.defaultId
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.zelefinArtworkHex, hex)
+            .task(id: "\(url?.absoluteString ?? "")-\(presetId)") {
+                guard presetId == AccentPreferences.artworkId else {
+                    hex = nil
+                    return
+                }
+                guard let url,
+                      let image = await ArtworkCache.shared.load(from: url), !Task.isCancelled else { return }
+                hex = ArtworkColor.hex(of: image, url: url)
+            }
+    }
+}
+#endif
+
+#if os(tvOS)
+/// Colors one part of the screen on its own, or with the interface accent when `hex` is nil.
+struct TVLocalAccent: ViewModifier {
+    let hex: String?
+    @AppStorage(AccentPreferences.presetIdKey) private var presetId = AccentPreferences.defaultId
+    @AppStorage(AccentPreferences.customHexKey) private var customHex = AccentPreferences.defaultCustomHex
+    @AppStorage(AccentPreferences.artworkHexKey) private var artworkHex = ""
+
+    func body(content: Content) -> some View {
+        _ = artworkHex
+        let shown = hex ?? AccentPreferences.preset(id: presetId, customHex: customHex).hex
+        return content
+            // `Color.accentColor` ignores `tint` here and reads the window's; only this overrides it.
+            .accentColor(AccentPreferences.color(fromHex: shown))
+            .tint(AccentPreferences.color(fromHex: shown))
+            .environment(\.zelefinSurfaces, ZelefinSurfaces(accentHex: shown))
+            .animation(.easeInOut(duration: 0.3), value: shown)
+    }
+}
+
+/// The featured banner's color while the banner's page is on screen, for the dock.
+struct TVFeaturedColorKey: PreferenceKey {
+    static let defaultValue: String? = nil
+
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// The Home banner wears its own artwork's color, and lends it to the dock.
+struct TVFeaturedColor: ViewModifier {
+    let url: URL?
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(TVFeaturedColorApplied(shown: shown))
+            .modifier(TVArtworkSource(url: url))
+            .onAppear { shown = true }
+            .onDisappear { shown = false }
+    }
+}
+
+private struct TVFeaturedColorApplied: ViewModifier {
+    let shown: Bool
+    @Environment(\.zelefinArtworkHex) private var hex
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(TVLocalAccent(hex: hex))
+            .preference(key: TVFeaturedColorKey.self, value: shown ? hex : nil)
+    }
+}
+#endif
+
 struct ZelefinAccentTint: ViewModifier {
     @AppStorage(AccentPreferences.presetIdKey) private var presetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customHex = AccentPreferences.defaultCustomHex
+    /// Watched so the interface recolors when the featured title changes.
+    @AppStorage(AccentPreferences.artworkHexKey) private var artworkHex = ""
 
     func body(content: Content) -> some View {
+        _ = artworkHex
         let preset = AccentPreferences.preset(id: presetId, customHex: customHex)
-        content
+        return content
             .tint(preset.color)
             .environment(\.zelefinSurfaces, ZelefinSurfaces(accentHex: preset.hex))
             .task(id: preset.hex) {

@@ -283,7 +283,7 @@ private struct TVLetterButton: View {
         var body: some View {
             Text(String(letter))
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(isFocused ? Color.black : AccentPreferences.current)
+                .foregroundStyle(isFocused ? Color.black : Color.accentColor)
                 .frame(width: 48, height: 30)
                 .background(Capsule(style: .continuous).fill(isFocused ? Color.white : Color.clear))
                 .scaleEffect(isFocused ? 1.15 : 1)
@@ -331,7 +331,7 @@ private struct TVLetterHeader: View {
         HStack(spacing: 20) {
             Text(String(letter))
                 .font(.system(size: 44, weight: .bold))
-                .foregroundStyle(AccentPreferences.current)
+                .foregroundStyle(Color.accentColor)
             Rectangle()
                 .fill(Color.white.opacity(0.14))
                 .frame(height: 2)

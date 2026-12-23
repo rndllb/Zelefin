@@ -5,7 +5,7 @@ import Foundation
 struct EveyPlugins: Sendable {
     var weatherID: String?
     var librarianID: String?
-    var pushID: String?
+    var switcherID: String?
     var isAdmin = false
 }
 
@@ -29,7 +29,7 @@ extension EveyLibraryClient {
             switch plugin.name?.lowercased() {
             case "weather": found.weatherID = plugin.id
             case "librarian": found.librarianID = plugin.id
-            case "zelefin-push": found.pushID = plugin.id
+            case "switcher": found.switcherID = plugin.id
             default: break
             }
         }
@@ -54,6 +54,9 @@ struct EveyPlace: Hashable, Sendable {
     var latitude: Double?
     var longitude: Double?
     var fahrenheit: Bool
+    /// Set when a city is picked from the search; nil leaves what the server has.
+    var region: String?
+    var country: String?
 }
 
 struct EveyForecast: Sendable {
@@ -173,12 +176,15 @@ extension EveyLibraryClient {
     /// Saved where the web page keeps it, so both show the same city.
     func saveWeatherPlace(_ place: EveyPlace, pluginID: String) async throws {
         let token = try await pluginToken(pluginID)
-        let values = [
+        var values = [
             "residence.units": place.fahrenheit ? "fahrenheit" : "celsius",
             "residence.city": place.city,
             "residence.lat": place.latitude.map { "\($0)" } ?? "",
             "residence.lon": place.longitude.map { "\($0)" } ?? ""
         ]
+        // The plugin's own screens name these beside the city (Weather 1.2.0).
+        values["residence.region"] = place.region
+        values["residence.country"] = place.country
         for (key, value) in values {
             _ = try await api.pluginData("PUT", "/api/v1/plugin-prefs/\(key)", token: token, body: api.json(["value": value]))
         }

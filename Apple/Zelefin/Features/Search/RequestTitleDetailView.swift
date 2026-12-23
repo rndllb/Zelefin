@@ -100,6 +100,7 @@ struct RequestTitleDetailView: View {
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         .tvDockFloatsOverPage()
+        .tvDockHidesAccessory()
         #else
         .ignoresSafeArea(edges: .top)
         #endif

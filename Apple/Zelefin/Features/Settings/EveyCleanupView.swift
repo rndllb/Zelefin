@@ -19,7 +19,7 @@ struct EveyCleanupView: View {
 }
 
 /// A change waiting for a yes.
-private struct PendingChange {
+struct PendingChange {
     var title: String
     var message: String
     var button: String
@@ -27,7 +27,7 @@ private struct PendingChange {
     var work: () async throws -> Void
 }
 
-private extension View {
+extension View {
     func confirming(_ change: Binding<PendingChange?>, then run: @escaping (PendingChange) -> Void) -> some View {
         alert(
             change.wrappedValue?.title ?? "",
@@ -144,6 +144,8 @@ private struct EveyDuplicatesView: View {
     @State private var failed = false
     @State private var busy = false
     @State private var pending: PendingChange?
+    /// What was set aside as not a duplicate, shared with the plugin's page.
+    @State private var dismissed: Set<String> = []
 
     private var library: EveyLibraryClient? { session.library as? EveyLibraryClient }
 
@@ -154,19 +156,29 @@ private struct EveyDuplicatesView: View {
                     .zelefinRowBackground()
             }
             if let groups {
-                if groups.isEmpty {
+                let shown = groups.filter { !dismissed.contains($0.dismissalKey) }
+                if shown.isEmpty {
                     Text("No duplicates found.")
                         .zelefinRowBackground()
                 }
-                ForEach(groups) { group in
+                ForEach(shown) { group in
                     Section {
                         if group.isSeries {
                             seriesRows(group)
                         } else {
                             filmRows(group)
                         }
+                        Button("Not a Duplicate") {
+                            Task { await setAside(dismissed.union([group.dismissalKey])) }
+                        }
                     } header: {
                         Text("\(group.title)\(group.entries.first?.year.map { " (\($0))" } ?? "")")
+                    }
+                    .zelefinRowBackground()
+                }
+                if dismissed.contains(where: { $0.hasPrefix("dup:") }) {
+                    Button("Show Set Aside Again") {
+                        Task { await setAside(dismissed.filter { !$0.hasPrefix("dup:") }) }
                     }
                     .zelefinRowBackground()
                 }
@@ -296,8 +308,20 @@ private struct EveyDuplicatesView: View {
         await load()
     }
 
+    private func setAside(_ keys: Set<String>) async {
+        do {
+            try await library?.saveDismissed(keys, pluginID: pluginID)
+            dismissed = keys
+        } catch {
+            status = error.localizedDescription
+            failed = true
+        }
+    }
+
     private func load() async {
         do {
+            // Read first: saving without it would forget what was set aside elsewhere.
+            dismissed = try await library?.dismissedFindings(pluginID: pluginID) ?? []
             groups = try await library?.duplicates(pluginID: pluginID)
         } catch {
             status = error.localizedDescription
@@ -329,7 +353,11 @@ private struct EveyTrashView: View {
                 }
                 ForEach(files) { file in
                     Section {
-                        SettingsStackedRow(title: file.name, subtitle: fileSize(file.size?.value ?? 0), caption: file.originalPath ?? "")
+                        SettingsStackedRow(
+                            title: file.name,
+                            subtitle: [fileSize(file.size?.value ?? 0), file.why].compactMap(\.self).joined(separator: " · "),
+                            caption: file.originalPath ?? ""
+                        )
                         Button("Restore") {
                             let library = library
                             Task { await run { try await library?.restoreTrashed([file.trashedPath]) } }

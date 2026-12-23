@@ -1269,8 +1269,11 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     suspend fun saveEveyNotificationSettings(settings: app.zelefin.client.evey.EveyNotificationSettings) = eveyLibrary().updateNotificationSettings(settings)
     suspend fun isEveyAdmin() = eveyLibrary().isServerAdmin()
     suspend fun eveyAccountUserId() = eveyLibrary().accountUserId()
-    suspend fun eveyPushEnable(accountId: String, categories: Set<String>) = app.zelefin.client.evey.EveyPush.enable(getApplication(), eveyLibrary(), accountId, categories, _state.value.session?.userName.orEmpty())
-    suspend fun eveyWebhookInfo() = app.zelefin.client.evey.EveyPush.webhookInfo(eveyLibrary())
+    /** Registers or removes this phone after the Notifications switch changes. */
+    suspend fun syncEveyPush() {
+        val accountId = _state.value.session?.accountId ?: return
+        app.zelefin.client.evey.EveyPush.sync(getApplication(), eveyLibrary(), accountId)
+    }
     suspend fun scheduleState(profileId: String) = eveyLibrary().scheduleState(profileId)
     suspend fun saveSchedule(profileId: String, schedule: app.zelefin.client.evey.EveySchedule) = eveyLibrary().saveSchedule(profileId, schedule)
     suspend fun unlockSchedule(profileId: String, pin: String) = eveyLibrary().unlockSchedule(profileId, pin)
@@ -2349,6 +2352,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
      */
     private fun endAccountSession(account: SavedSession) {
         plugins.unregisterPush(account)
+        val eveyLeaving = if (account.isEveyServer) evey ?: makeEvey(account) else null
         val link = account.siloLink
         val cached = siloClient?.takeIf { it.first == account.accountId }?.second
         if (cached != null) siloClient = null
@@ -2360,6 +2364,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             withContext(NonCancellable) {
+                eveyLeaving?.let { app.zelefin.client.evey.EveyPush.remove(getApplication(), it, account.accountId) }
                 plugins.removeWebhookAlerts(account, embyLibrary, silo)
                 silo?.let { runCatching { it.logout() } }
             }
@@ -2859,13 +2864,9 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
             eveyAlertJob?.cancel()
             eveyAlertJob = viewModelScope.launch {
                 launch {
-                    ZelefinPush.tokens.collect { token ->
-                        app.zelefin.client.evey.EveyPush.refreshToken(getApplication(), library, saved.accountId, token)
-                    }
-                }
-                launch {
-                    app.zelefin.client.evey.EveyPush.renewIfDue(getApplication(), library, saved.accountId)
-                    app.zelefin.client.evey.EveyPush.syncProfileNames(getApplication(), library, saved.accountId)
+                    app.zelefin.client.evey.EveyPush.sync(getApplication(), library, saved.accountId)
+                    // A new Firebase token is a new address.
+                    ZelefinPush.tokens.collect { app.zelefin.client.evey.EveyPush.sync(getApplication(), library, saved.accountId) }
                 }
                 app.zelefin.client.evey.EveyAlertMonitor(getApplication(), library, saved.accountId).run()
             }

@@ -1295,6 +1295,7 @@ struct LiveTVProgramDetailView: View {
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         .tvDockFloatsOverPage()
+        .tvDockHidesAccessory()
         #else
         .ignoresSafeArea(edges: .top)
         #endif
@@ -1325,13 +1326,13 @@ struct LiveTVProgramDetailView: View {
         }
         .tint(.white)
         .presentsPlayerFromRoot($playingItem)
-        .sheet(isPresented: $showsMoreInfo) {
+        .zelefinTitlePage(isPresented: $showsMoreInfo) {
             TitleMoreInfoView(item: program.item, info: TitleMoreInfo()) {
                 showsMoreInfo = false
             }
             .presentationBackground(TitleMoreInfoView.sheetBackground)
         }
-        .sheet(isPresented: $showsAboutPage) {
+        .zelefinTitlePage(isPresented: $showsAboutPage) {
             TitleAboutPage(item: program.item) {
                 showsAboutPage = false
             }

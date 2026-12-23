@@ -1,6 +1,7 @@
 package app.zelefin.client.ui
 
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import app.zelefin.client.evey.installedPlugins
 import app.zelefin.client.plugins.RequestService
 import app.zelefin.client.plugins.PluginPresence
@@ -43,8 +44,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.zelefin.client.BuildConfig
 import app.zelefin.client.LibraryKind
-import app.zelefin.client.evey.EveyPush
-import app.zelefin.client.evey.EveyPushCategory
 import app.zelefin.client.push.NotificationPreferences
 import app.zelefin.client.push.ZelefinPush
 import androidx.compose.foundation.Image
@@ -291,6 +290,10 @@ fun SettingsScreen(
                 if (plugins.librarianId != null && plugins.isAdmin) {
                     SettingsGroupDivider()
                     SettingsNavRow("Library Cleanup", Icons.Outlined.Delete, summary = "Missing titles, duplicates, and trash", onClick = { onTopic("cleanup") })
+                }
+                if (plugins.switcherId != null && plugins.isAdmin) {
+                    SettingsGroupDivider()
+                    SettingsNavRow("Import Watch History", Icons.Outlined.Download, summary = "From Jellyfin or Plex", onClick = { onTopic("switcher") })
                 }
             }
             if (jellyfin || state.isEveyServer) {
@@ -1256,6 +1259,7 @@ fun SettingsTopicScreen(
         "syncplay" -> if (state.isEveyServer) "Watch Together" else "SyncPlay"
         "watch-hours" -> "Watch Hours"
         "cleanup" -> "Library Cleanup"
+        "switcher" -> "Import Watch History"
         "users" -> "Users"
         DeviceAccountsTopicId -> if (state.isSiloServer) "Accounts" else "Users"
         "scheduled-tasks" -> "Scheduled Tasks"
@@ -1335,6 +1339,7 @@ fun SettingsTopicScreen(
             "syncplay" -> SyncPlayTopic(state)
             "watch-hours" -> WatchHoursTopic()
             "cleanup" -> EveyCleanupTopic()
+            "switcher" -> EveySwitcherTopic()
             "users" -> UsersTopic()
             DeviceAccountsTopicId -> DeviceAccountsTopic(state)
             "scheduled-tasks" -> ScheduledTasksTopic()
@@ -2002,6 +2007,7 @@ private fun EveyNotificationsTopic(granted: Boolean, onEnable: (Boolean) -> Unit
         SettingsToggle("Notifications", on && granted) { next ->
             on = next
             onEnable(next)
+            scope.launch { runCatching { model.syncEveyPush() }.onFailure { if (it is CancellationException) throw it } }
         }
         error?.let {
             SettingsCardDivider()
@@ -2009,7 +2015,7 @@ private fun EveyNotificationsTopic(granted: Boolean, onEnable: (Boolean) -> Unit
         }
     }
     SettingsFooter(
-        "Evey doesn't send push notifications to apps, so Zelefin checks your server every minute or so while it is open and notifies you of new titles.",
+        "Your server sends alerts to this phone even when Zelefin is closed. They are encrypted so only this phone can read them. Needs Evey 0.1.24 or later.",
     )
 
     if (on && granted) {
@@ -2037,128 +2043,9 @@ private fun EveyNotificationsTopic(granted: Boolean, onEnable: (Boolean) -> Unit
                     app.zelefin.client.evey.EveyAlertMonitor.setStreamAlerts(context, next)
                 }
             }
-            SettingsFooter("New requests, failed backups and plugin errors, and a banner when another profile starts a movie or episode.")
+            SettingsFooter("New requests and server problems arrive with your other alerts. Someone Starts Watching shows while Zelefin is open.")
         }
-        EveyPushSection(admin)
         NotificationDeliverySections()
-    }
-}
-
-/** Alerts while Zelefin is closed: one webhook per Evey server (an administrator adds it once); users only flip the switch. */
-@Composable
-private fun EveyPushSection(isAdmin: Boolean) {
-    val context = LocalContext.current
-    val model: ZelefinModel = viewModel()
-    val accountId = model.state.collectAsState().value.session?.accountId ?: return
-    val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
-    var registration by remember { mutableStateOf(EveyPush.saved(context, accountId)) }
-    var selected by remember { mutableStateOf(registration?.categoryIds?.toSet() ?: EveyPushCategory.defaultIds) }
-    var connected by remember { mutableStateOf<Boolean?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var copied by remember { mutableStateOf<String?>(null) }
-    var testResult by remember { mutableStateOf<String?>(null) }
-    val categories = EveyPushCategory.all.filter { isAdmin || !it.adminOnly }
-
-    var webhook by remember { mutableStateOf<app.zelefin.client.evey.EveyWebhookInfo?>(null) }
-
-    suspend fun refreshStatus() {
-        val current = registration
-        if (current == null) { connected = null; webhook = null; return }
-        val info = if (isAdmin) runCatching { model.eveyWebhookInfo() }.getOrNull() else null
-        webhook = info
-        connected = info?.verified ?: EveyPush.connected(current)
-    }
-
-    LaunchedEffect(registration?.deviceId) { refreshStatus() }
-
-    fun apply(ids: Set<String>) {
-        scope.launch {
-            busy = true
-            runCatching { model.eveyPushEnable(accountId, ids) }
-                .onSuccess { registration = it; error = null }
-                .onFailure { if (it is CancellationException) throw it else error = it.message }
-            busy = false
-        }
-    }
-
-    SettingsHeader("Alerts When Zelefin Is Closed")
-    SettingsCard {
-        SettingsToggle("Push Alerts", registration != null) { next ->
-            if (busy) return@SettingsToggle
-            if (next) apply(selected) else scope.launch {
-                busy = true
-                EveyPush.disable(context, accountId)
-                registration = null
-                connected = null
-                busy = false
-            }
-        }
-        error?.let {
-            SettingsCardDivider()
-            Text(it, color = IOSColors.red, fontFamily = ZelefinFont, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-    }
-    SettingsFooter(
-        "Evey can't push to apps itself, so Zelefin's push service relays your server's events. Turning this on joins this phone to your server through the Zelefin plugin in Evey.",
-    )
-
-    val current = registration ?: return
-    SettingsHeader(stringResource(R.string.ui_alert_me_about))
-    SettingsCard {
-        categories.forEachIndexed { index, category ->
-            if (index > 0) SettingsCardDivider()
-            SettingsToggle(category.title, category.id in selected) { next ->
-                if (busy) return@SettingsToggle
-                selected = if (next) selected + category.id else selected - category.id
-                apply(selected)
-            }
-        }
-    }
-    SettingsFooter(categories.joinToString("\n") { "${it.title}: ${it.detail}" })
-
-    SettingsCard {
-        SettingsNavRow(
-            "Send Test Alert",
-            Icons.Outlined.Notifications,
-            trailing = testResult,
-            onClick = {
-                scope.launch {
-                    testResult = "Sending…"
-                    testResult = if (EveyPush.sendTest(current)) "Sent" else "Failed"
-                }
-            },
-        )
-    }
-    SettingsFooter("Checks that this phone can receive alerts from Zelefin's push service. It doesn't involve Evey.")
-
-    SettingsHeader(if (isAdmin) "Webhook for Evey (once per server)" else "Server")
-    SettingsCard {
-        SettingsNavRow(
-            "Server",
-            Icons.Outlined.Notifications,
-            trailing = when (connected) { true -> "Connected"; false -> if (isAdmin) "Waiting for the webhook" else "Waiting for your administrator"; null -> "…" },
-            onClick = { scope.launch { refreshStatus() } },
-        )
-        webhook?.takeIf { isAdmin }?.let { info ->
-            SettingsCardDivider()
-            SettingsNavRow("URL", Icons.Outlined.Notifications, trailing = if (copied == "URL") "Copied" else "Copy", onClick = {
-                clipboard.setText(AnnotatedString(info.url)); copied = "URL"
-            })
-            SettingsCardDivider()
-            SettingsNavRow("Secret", Icons.Outlined.Notifications, trailing = if (copied == "Secret") "Copied" else "Copy", onClick = {
-                clipboard.setText(AnnotatedString(info.secret)); copied = "Secret"
-            })
-        }
-    }
-    if (isAdmin) {
-        SettingsFooter(
-            "In Evey: Admin → Webhooks → Create Webhook. Paste the URL and Secret, and tick the events: media.item.added, media.request.answered, " +
-                "media.request.available, media.request.created, playback.started, backup.failed, plugin.error, library.prune.suspended, " +
-                "transcode.failed, transcoding.derived_cache_full. Press Test and this turns to Connected. Everyone else on the server only turns " +
-                "on the switch above. Keep the secret to yourself.",
-        )
     }
 }
 
@@ -2558,6 +2445,7 @@ private fun EveyServerPlugins(state: ZelefinUiState) {
 
     plugin("Weather", found?.weatherId != null, "When this plugin is installed, the local weather shows on Home. Tap it to choose your city and units.")
     plugin("Librarian", found?.librarianId != null, "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash.")
+    plugin("Switcher", found?.switcherId != null, "When this plugin is installed, administrators get Import Watch History in Settings: bring history over from Jellyfin or Plex.")
 }
 
 @Composable

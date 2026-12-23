@@ -227,7 +227,7 @@ struct PlayerView: View {
         } message: {
             Text(sharePlay.notice ?? "")
         }
-        .sheet(isPresented: $showsSyncPlaySheet) {
+        .zelefinTitlePage(isPresented: $showsSyncPlaySheet) {
             SyncPlayPlaySheet(item: activeItem) {
                 showsSyncPlaySheet = false
             }

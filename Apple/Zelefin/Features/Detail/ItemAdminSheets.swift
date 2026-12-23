@@ -11,6 +11,40 @@ struct IdentifySheet: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("ui.identify", default: "Identify"), item: item, busy: applying != nil, onClose: onClose) {
+            TVPageSection(
+                title: "Matches for \(item.name)",
+                note: AppLanguage.string("Choosing a match replaces this title's metadata and artwork with the provider's.", default: "Choosing a match replaces this title's metadata and artwork with the provider's.")
+            ) {
+                if loading {
+                    TVPageMessage(text: AppLanguage.string("ui.searching", default: "Searching…"), loading: true)
+                } else if let errorMessage {
+                    TVPageMessage(text: errorMessage, isError: true)
+                } else if hits.isEmpty {
+                    TVPageMessage(text: AppLanguage.string("ui.no_matches_found", default: "No matches found."))
+                } else {
+                    ForEach(hits) { hit in
+                        Button {
+                            Task { await apply(hit) }
+                        } label: {
+                            TVPageRowLabel(
+                                title: [hit.name, hit.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
+                                detail: hit.overview,
+                                imageURL: hit.imageURL,
+                                showsImage: true,
+                                busy: applying == hit.id
+                            )
+                        }
+                        .buttonStyle(TVPageRowStyle())
+                        .focusEffectDisabled()
+                        .disabled(applying != nil)
+                    }
+                }
+            }
+        }
+        .task { await load() }
+        #else
         TitleSheet(title: AppLanguage.string("ui.identify", default: "Identify"), closeDisabled: applying != nil, onClose: onClose) {
             List {
                 Section {
@@ -54,6 +88,7 @@ struct IdentifySheet: View {
             }
             .task { await load() }
         }
+        #endif
     }
 
     private func load() async {
@@ -90,6 +125,43 @@ struct EditMetadataSheet: View {
     }
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("ui.edit_metadata", default: "Edit Metadata"), item: item, busy: busy, onClose: onClose) {
+            Button {
+                Task { await save() }
+            } label: {
+                Label(busy ? "Saving…" : "Save", systemImage: "checkmark")
+            }
+            .buttonStyle(TVPageChipStyle(selected: true))
+            .disabled(busy)
+        } content: {
+            if let errorMessage {
+                TVPageMessage(text: errorMessage, isError: true)
+            }
+            TVPageSection(title: AppLanguage.string("settings.title_field", default: "Title")) {
+                tvField("Name", text: $draft.name)
+                HStack(alignment: .top, spacing: 30) {
+                    tvField("Year", text: $draft.year)
+                    tvField("Rating", text: $draft.officialRating)
+                }
+            }
+            TVPageSection(
+                title: AppLanguage.string("ui.categories", default: "Categories"),
+                note: AppLanguage.string("Separate genres and tags with commas.", default: "Separate genres and tags with commas.")
+            ) {
+                tvField("Genres", text: $draft.genres)
+                tvField("Tags", text: $draft.tags)
+            }
+            TVPageSection(title: AppLanguage.string("ui.overview", default: "Overview")) {
+                tvField("Description", text: $draft.overview)
+                if !draft.overview.isEmpty {
+                    Text(draft.overview)
+                        .font(.system(size: 24))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+        }
+        #else
         TitleSheet(
             title: AppLanguage.string("ui.edit_metadata", default: "Edit Metadata"),
             closeDisabled: busy,
@@ -127,7 +199,21 @@ struct EditMetadataSheet: View {
                 .zelefinRowBackground()
             }
         }
+        #endif
     }
+
+    #if os(tvOS)
+    private func tvField(_ label: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+            ZelefinSettingsTextField(label, text: text)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 8)
+        }
+    }
+    #endif
 
     private func save() async {
         busy = true

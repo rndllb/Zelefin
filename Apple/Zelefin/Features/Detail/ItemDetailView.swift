@@ -64,6 +64,9 @@ struct ItemDetailView: View {
     @State private var subtitleTracks: [MediaTrack]?
     #if os(tvOS)
     @FocusState private var tvPlayFocused: Bool
+    @State private var tvPlayExpanded = false
+    @State private var tvActionsExpanded = false
+    @FocusState private var tvMoreFocused: Bool
     #endif
 
     init(itemID: String, preview: MediaItem? = nil, focusEpisodeID: String? = nil, downloadsOnly: Bool = false) {
@@ -123,7 +126,10 @@ struct ItemDetailView: View {
                         .ignoresSafeArea()
                 }
             }
-            .sheet(isPresented: $showsCollectionEditor) {
+            #if os(tvOS)
+            .modifier(TVArtworkSource(url: item.flatMap { session.library?.artworkURL(for: $0, style: .portrait) }))
+            #endif
+            .zelefinTitlePage(isPresented: $showsCollectionEditor) {
                 if let item {
                     CollectionEditSheet(item: item) {
                         showsCollectionEditor = false
@@ -132,7 +138,7 @@ struct ItemDetailView: View {
                     .zelefinSheetStores(session, downloads)
                 }
             }
-            .sheet(isPresented: $showsPlayOnDevice) {
+            .zelefinTitlePage(isPresented: $showsPlayOnDevice) {
                 if let item {
                     PlayOnDeviceSheet(item: item) {
                         showsPlayOnDevice = false
@@ -140,7 +146,7 @@ struct ItemDetailView: View {
                     .zelefinSheetStores(session, downloads)
                 }
             }
-            .sheet(isPresented: $showsSyncPlay) {
+            .zelefinTitlePage(isPresented: $showsSyncPlay) {
                 if let item {
                     SyncPlayPlaySheet(item: item) {
                         showsSyncPlay = false
@@ -148,7 +154,7 @@ struct ItemDetailView: View {
                     .zelefinSheetStores(session, downloads)
                 }
             }
-            .sheet(isPresented: $showsRemoteImages, onDismiss: {
+            .zelefinTitlePage(isPresented: $showsRemoteImages, onDismiss: {
                 Task { await refreshFromServer() }
             }) {
                 if let item {
@@ -158,7 +164,7 @@ struct ItemDetailView: View {
                     .zelefinSheetStores(session, downloads)
                 }
             }
-            .sheet(isPresented: $showsIdentify, onDismiss: {
+            .zelefinTitlePage(isPresented: $showsIdentify, onDismiss: {
                 Task { await refreshFromServer() }
             }) {
                 if let item {
@@ -166,7 +172,7 @@ struct ItemDetailView: View {
                         .zelefinSheetStores(session, downloads)
                 }
             }
-            .sheet(isPresented: $showsEditMetadata, onDismiss: {
+            .zelefinTitlePage(isPresented: $showsEditMetadata, onDismiss: {
                 Task { await refreshFromServer() }
             }) {
                 if let item {
@@ -196,7 +202,7 @@ struct ItemDetailView: View {
             } message: {
                 Text(AppLanguage.string("detail.delete_files_message", default: "Jellyfin will remove this item and its files from the server. This cannot be undone."))
             }
-            .sheet(isPresented: $showsMoreInfo) {
+            .zelefinTitlePage(isPresented: $showsMoreInfo) {
                 if let item {
                     TitleMoreInfoView(item: item, info: moreInfo) {
                         showsMoreInfo = false
@@ -205,7 +211,7 @@ struct ItemDetailView: View {
                     .presentationBackground(TitleMoreInfoView.sheetBackground)
                 }
             }
-            .sheet(isPresented: $showsAboutPage) {
+            .zelefinTitlePage(isPresented: $showsAboutPage) {
                 if let item {
                     TitleAboutPage(item: item) {
                         showsAboutPage = false
@@ -360,6 +366,7 @@ struct ItemDetailView: View {
         .focusSection()
         // The top dock floats over this page's hero, as it does when opened from Home.
         .tvDockFloatsOverPage()
+        .tvDockHidesAccessory()
         #else
         .ignoresSafeArea(edges: .top)
         #endif
@@ -388,59 +395,65 @@ struct ItemDetailView: View {
         HeroLayoutMetrics.containerSize(width: geo.size.width, layoutHeight: geo.size.height)
     }
 
+    /// Everything a title can have done to it: the More menu's contents, and Apple TV's expanding row.
+    @ViewBuilder
+    private func detailActions(for item: MediaItem) -> some View {
+        if item.isYouTube {
+            YouTubeUserActions(
+                item: item,
+                channel: channel,
+                onPlay: { playYouTube(item) },
+                onChange: { self.item = $0 },
+                onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
+                onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
+                    ? nil
+                    : { showsSyncPlay = true },
+                onRefreshMetadata: session.isAdministrator
+                    ? { Task { await refreshMetadata() } }
+                    : nil
+            )
+        } else {
+            TitleUserActions(
+                item: item,
+                onChange: { self.item = $0 },
+                onCollections: session.isSiloServer || session.isEveyServer || item.kind == .collection ? nil : { showsCollectionEditor = true },
+                onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
+                onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
+                    ? nil
+                    : { showsSyncPlay = true },
+                onRefreshMetadata: session.isAdministrator
+                    ? { Task { await refreshMetadata() } }
+                    : nil,
+                onRemoteImage: session.isAdministrator
+                    ? { showsRemoteImages = true }
+                    : nil,
+                onDelete: session.isAdministrator && item.kind != .collection
+                    ? { showsDeleteConfirm = true }
+                    : nil,
+                onIdentify: session.isAdministrator
+                    ? { showsIdentify = true }
+                    : nil,
+                onEditMetadata: session.isAdministrator
+                    ? { showsEditMetadata = true }
+                    : nil
+            )
+            if item.kind == .movie || item.kind == .episode {
+                Divider()
+                TitlePlaybackMenus(
+                    item: item,
+                    audioTracks: audioTracks,
+                    subtitleTracks: subtitleTracks,
+                    streamRevision: mediaStreamRevision,
+                    onAddSubtitles: { subtitleSearchItem = item }
+                )
+            }
+        }
+    }
+
     private func detailTrailingChrome(for item: MediaItem) -> some View {
         HStack(spacing: 8) {
             Menu {
-                if item.isYouTube {
-                    YouTubeUserActions(
-                        item: item,
-                        channel: channel,
-                        onPlay: { playYouTube(item) },
-                        onChange: { self.item = $0 },
-                        onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
-                        onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
-                            ? nil
-                            : { showsSyncPlay = true },
-                        onRefreshMetadata: session.isAdministrator
-                            ? { Task { await refreshMetadata() } }
-                            : nil
-                    )
-                } else {
-                    TitleUserActions(
-                        item: item,
-                        onChange: { self.item = $0 },
-                        onCollections: session.isSiloServer || session.isEveyServer || item.kind == .collection ? nil : { showsCollectionEditor = true },
-                        onPlayElsewhere: session.isSiloServer ? nil : { showsPlayOnDevice = true },
-                        onSyncPlay: !session.supportsWatchTogether || !item.kind.usesVideoPlayer
-                            ? nil
-                            : { showsSyncPlay = true },
-                        onRefreshMetadata: session.isAdministrator
-                            ? { Task { await refreshMetadata() } }
-                            : nil,
-                        onRemoteImage: session.isAdministrator
-                            ? { showsRemoteImages = true }
-                            : nil,
-                        onDelete: session.isAdministrator && item.kind != .collection
-                            ? { showsDeleteConfirm = true }
-                            : nil,
-                        onIdentify: session.isAdministrator
-                            ? { showsIdentify = true }
-                            : nil,
-                        onEditMetadata: session.isAdministrator
-                            ? { showsEditMetadata = true }
-                            : nil
-                    )
-                    if item.kind == .movie || item.kind == .episode {
-                        Divider()
-                        TitlePlaybackMenus(
-                            item: item,
-                            audioTracks: audioTracks,
-                            subtitleTracks: subtitleTracks,
-                            streamRevision: mediaStreamRevision,
-                            onAddSubtitles: { subtitleSearchItem = item }
-                        )
-                    }
-                }
+                detailActions(for: item)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.bold))
@@ -481,7 +494,8 @@ struct ItemDetailView: View {
                 .allowsHitTesting(false)
 
                 HStack(spacing: 12) {
-                    Text(detailMetadataLine(for: item))
+                    // The same spacing as Home's featured banner. A collection keeps its own line.
+                    Text(item.kind == .collection ? detailMetadataLine(for: item) : item.heroMetadataLine)
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.86))
                         .lineLimit(1)
@@ -513,6 +527,71 @@ struct ItemDetailView: View {
         .defaultFocus($tvPlayFocused, true)
     }
 
+    /// The round More button, which opens into one wide pill holding every action as an icon. The
+    /// button stays the same view throughout, so it keeps focus while the pill grows around it.
+    private func tvMorePill(for title: MediaItem) -> some View {
+        HStack(spacing: 4) {
+            tvMoreButton
+            if tvActionsExpanded {
+                // Scrolls only when a title has more actions than the screen can hold.
+                ViewThatFits(in: .horizontal) {
+                    tvActionIcons(for: title)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        tvActionIcons(for: title)
+                    }
+                }
+            }
+        }
+        .padding(tvActionsExpanded ? 4 : 0)
+        .background {
+            if tvActionsExpanded {
+                Capsule()
+                    .fill(Color.black.opacity(0.55))
+                    .overlay { Capsule().fill(Color.accentColor.opacity(0.08)) }
+                    .overlay { Capsule().strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 2) }
+            }
+        }
+        .focusSection()
+    }
+
+    private var tvMoreButton: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.2)) { tvActionsExpanded.toggle() }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 26, weight: .semibold))
+                .frame(width: 64, height: tvActionsExpanded ? TVActionPill.height : 64)
+                .modifier(TVAccentPill(washed: true, bare: tvActionsExpanded))
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .focused($tvMoreFocused)
+        .accessibilityLabel(AppLanguage.string("common.more", default: "More"))
+    }
+
+    private func tvActionIcons(for title: MediaItem) -> some View {
+        HStack(spacing: 4) {
+            if moreInfo.hasDetails || !(title.overview?.isEmpty ?? true) {
+                Button(AppLanguage.string("common.more_info", default: "More Info"), systemImage: "info.circle") {
+                    showsMoreInfo = true
+                }
+            }
+            detailActions(for: title)
+        }
+        .buttonStyle(TVActionPillStyle())
+        .menuStyle(.button)
+        .labelStyle(.iconOnly)
+        .environment(\.zelefinInActionRow, true)
+        // The page tints itself white, and a menu's label would take that for the accent.
+        .tint(AccentPreferences.current)
+        .frame(height: TVActionPill.height)
+    }
+
+    private func closeTVActions() {
+        tvActionsExpanded = false
+        tvMoreFocused = true
+    }
+
     private func tvHeroDetails(for item: MediaItem) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             TitleSpecsRow(item: item)
@@ -527,7 +606,8 @@ struct ItemDetailView: View {
         let showsVersionPicker = title.kind != .series && title.kind != .season
             && (playbackItem.kind == .movie || playbackItem.kind == .episode)
         return HStack(spacing: 16) {
-            if title.kind == .book || playbackItem.kind == .collection {
+            // Play makes room while the actions are open.
+            if tvActionsExpanded || title.kind == .book || playbackItem.kind == .collection {
                 EmptyView()
             } else if title.kind == .photo {
                 Button {
@@ -535,66 +615,32 @@ struct ItemDetailView: View {
                 } label: {
                     Label(AppLanguage.string("detail.view", default: "View"), systemImage: "photo")
                         .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.black)
                         .padding(.horizontal, 44)
                         .padding(.vertical, 16)
-                        .background(Color.white, in: Capsule())
-                        .modifier(TVLoginFocus(cornerRadius: 50))
+                        .modifier(TVAccentPill())
                 }
                 .buttonStyle(TVPlainButtonStyle())
                 .focusEffectDisabled()
                 .focused($tvPlayFocused)
             } else {
-                Button {
-                    play(playbackItem, allowRelatedDownload: true)
+                TVResumePlayButton(item: playbackItem, focused: $tvPlayFocused, onExpandedChange: { tvPlayExpanded = $0 }) {
+                    play($0, allowRelatedDownload: true)
                 } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 22, weight: .bold))
-                        if playbackItem.progress > 0.02, playbackItem.progress < 0.95 {
-                            CapsuleProgressBar(
-                                progress: playbackItem.progress,
-                                width: 72,
-                                height: 8
-                            )
-                        }
-                        Text(playbackItem.playActionDurationLabel ?? AppLanguage.string("common.play", default: "Play"))
-                            .font(.system(size: 26, weight: .semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 44)
-                    .padding(.vertical, 16)
-                    .background(Color.white, in: Capsule())
-                    .modifier(TVLoginFocus(cornerRadius: 50))
+                    TVPlayLabel(item: playbackItem)
                 }
-                .buttonStyle(TVPlainButtonStyle())
-                .focusEffectDisabled()
-                .focused($tvPlayFocused)
-                .accessibilityLabel(playbackItem.playbackPosition > 5 ? "Resume" : AppLanguage.string("common.play", default: "Play"))
 
                 if showsVersionPicker {
                     TitleVersionPicker(item: playbackItem, versions: session.mediaVersions[playbackItem.id] ?? [])
                 }
+            }
 
-                if moreInfo.hasDetails || !(title.overview?.isEmpty ?? true) {
-                    Button {
-                        showsMoreInfo = true
-                    } label: {
-                        Label(AppLanguage.string("common.more_info", default: "More Info"), systemImage: "info.circle")
-                            .font(.system(size: 26, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 44)
-                            .padding(.vertical, 16)
-                            .background(Color.white.opacity(0.2), in: Capsule())
-                            .modifier(TVLoginFocus(cornerRadius: 50))
-                    }
-                    .buttonStyle(TVPlainButtonStyle())
-                    .focusEffectDisabled()
-                }
+            if !tvPlayExpanded {
+                tvMorePill(for: title)
             }
         }
+        // Back closes the row first and puts focus back on the button that opened it.
+        .onExitCommand(perform: tvActionsExpanded ? { closeTVActions() } : nil)
+        .onChange(of: title.id) { _, _ in tvActionsExpanded = false }
         .task(id: playbackItem.id) {
             guard showsVersionPicker else { return }
             await session.loadVersions(for: playbackItem.id)

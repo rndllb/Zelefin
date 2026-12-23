@@ -30,6 +30,16 @@
         }
       }
     },
+    "%@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$@"
+          }
+        }
+      }
+    },
     "%@ appears as its own YouTube library, with channels and videos kept apart from your movies and shows." : {
       "localizations" : {
         "ar" : {
@@ -1609,6 +1619,9 @@
           }
         }
       }
+    },
+    "Bring what people watched on a Jellyfin or Plex server over to Evey." : {
+
     },
     "Capabilities" : {
 
@@ -9351,6 +9364,9 @@
         }
       }
     },
+    "Don't Import" : {
+
+    },
     "Download" : {
 
     },
@@ -11403,6 +11419,9 @@
       }
     },
     "Images" : {
+
+    },
+    "Jellyfin" : {
 
     },
     "Jellyfin clears the password. They set a new one the next time they sign in." : {
@@ -14334,6 +14353,9 @@
 
     },
     "No programs match these filters." : {
+
+    },
+    "No servers yet." : {
 
     },
     "None" : {
@@ -17716,6 +17738,9 @@
           }
         }
       }
+    },
+    "Plex" : {
+
     },
     "Posters, backdrops, and logos stay on this device. Auto-refresh retries artwork this server previously returned as missing." : {
       "localizations" : {
@@ -30293,6 +30318,9 @@
           }
         }
       }
+    },
+    "The preview writes nothing." : {
+
     },
     "The trash is empty." : {
 
@@ -52380,6 +52408,9 @@
           }
         }
       }
+    },
+    "Who Is Who" : {
+
     },
     "Who’s watching" : {
 

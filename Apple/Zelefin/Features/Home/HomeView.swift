@@ -151,6 +151,9 @@ struct MediaRow: View {
     @State private var removalPrompt: DownloadRemovalPrompt?
     @State private var removalItem: MediaItem?
     @State private var rowWidth: CGFloat = 0
+    #if os(tvOS)
+    @State private var hold = TVHoldToDetail()
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -196,6 +199,9 @@ struct MediaRow: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .presentsPlayerFromRoot($playingItem)
+        #if os(tvOS)
+        .tvHeldItemDestination($hold)
+        #endif
         .alert(AppLanguage.string("home.playback", default: "Playback"), isPresented: Binding(
             get: { playbackError != nil },
             set: { if !$0 { playbackError = nil } }
@@ -269,11 +275,20 @@ struct MediaRow: View {
         ZStack(alignment: .bottomTrailing) {
             Group {
                 if playsOnTap(item) {
+                    #if os(tvOS)
+                    Button {
+                        if !hold.consumeClick(item) { play(item) }
+                    } label: {
+                        cardView
+                    }
+                    .tvHoldOpensDetail(item, $hold, enabled: context == .continueWatching)
+                    #else
                     Button {
                         play(item)
                     } label: {
                         cardView
                     }
+                    #endif
                 } else {
                     NavigationLink {
                         itemDestination(item)
@@ -358,6 +373,50 @@ struct MediaRow: View {
 }
 
 #if os(tvOS)
+/// Holding Select on a card that plays on click opens its details page instead.
+private struct TVHoldToDetail {
+    var item: MediaItem?
+    private var heldID: String?
+
+    mutating func held(_ target: MediaItem) {
+        heldID = target.id
+        item = target
+    }
+
+    /// The button can still fire when the held remote button is let go; that one isn't a click.
+    mutating func consumeClick(_ target: MediaItem) -> Bool {
+        defer { heldID = nil }
+        return heldID == target.id
+    }
+
+    mutating func closed() {
+        heldID = nil
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func tvHoldOpensDetail(_ item: MediaItem, _ hold: Binding<TVHoldToDetail>, enabled: Bool) -> some View {
+        if enabled {
+            simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+                hold.wrappedValue.held(item)
+            })
+            .accessibilityAction(named: AppLanguage.string("common.details", default: "Details")) {
+                hold.wrappedValue.item = item
+            }
+        } else {
+            self
+        }
+    }
+
+    func tvHeldItemDestination(_ hold: Binding<TVHoldToDetail>) -> some View {
+        navigationDestination(item: hold.item) { ItemDetailView(item: $0) }
+            .onChange(of: hold.wrappedValue.item) { _, shown in
+                if shown == nil { hold.wrappedValue.closed() }
+            }
+    }
+}
+
 /// Last card on a shelf. The row title stays plain text so the remote moves through posters.
 private struct SeeAllShelfCard: View {
     let style: HomeSection.Style
@@ -454,6 +513,9 @@ struct ContinueWatchingListView: View {
     @State private var rows: [MediaItem]
     @State private var playingItem: MediaItem?
     @State private var playbackError: String?
+    #if os(tvOS)
+    @State private var hold = TVHoldToDetail()
+    #endif
 
     enum Mode {
         case upNext
@@ -481,10 +543,16 @@ struct ContinueWatchingListView: View {
                         Group {
                             if mode == .upNext, item.kind == .episode {
                                 Button {
+                                    #if os(tvOS)
+                                    if hold.consumeClick(item) { return }
+                                    #endif
                                     play(item)
                                 } label: {
                                     ContinueWatchingRow(item: item, mode: mode, showsOverflow: false)
                                 }
+                                #if os(tvOS)
+                                .tvHoldOpensDetail(item, $hold, enabled: menuContext == .continueWatching)
+                                #endif
                             } else {
                                 NavigationLink {
                                     ItemDetailView(item: item)
@@ -518,6 +586,9 @@ struct ContinueWatchingListView: View {
         .background(Color.zelefinPage.ignoresSafeArea())
         .zelefinPushedChrome(title: title) { EmptyView() }
         .presentsPlayerFromRoot($playingItem)
+        #if os(tvOS)
+        .tvHeldItemDestination($hold)
+        #endif
         .alert(AppLanguage.string("home.playback", default: "Playback"), isPresented: Binding(
             get: { playbackError != nil },
             set: { if !$0 { playbackError = nil } }

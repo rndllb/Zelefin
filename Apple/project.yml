@@ -18,7 +18,7 @@ settings:
     MARKETING_VERSION: "1.1.0"
     # iOS build number. Lives here so `xcodegen generate` preserves it instead of resetting
     # the number set in Xcode — bump this value when cutting a TestFlight build.
-    CURRENT_PROJECT_VERSION: "26"
+    CURRENT_PROJECT_VERSION: "28"
     # Signing team, kept here so regeneration never strips it from the targets.
     DEVELOPMENT_TEAM: F7YZT72GUX
     GENERATE_INFOPLIST_FILE: YES
@@ -95,6 +95,10 @@ targets:
         embed: true
         copy:
           destination: plugins
+      # Decrypts Evey's push alerts on the device. Apple TV has no notification extensions.
+      - target: ZelefinNotificationService
+        destinationFilters: [iOS, macCatalyst]
+        embed: true
       # Apple TV Home Screen Top Shelf.
       - target: ZelefinTopShelf
         embed: true
@@ -176,6 +180,27 @@ targets:
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+  ZelefinNotificationService:
+    type: app-extension
+    platform: iOS
+    supportedDestinations: [iOS, macCatalyst]
+    sources:
+      - path: ZelefinNotificationService
+        excludes:
+          - Info.plist
+          - "*.entitlements"
+      # The decryption and the Keychain access, shared with the app (which also compiles them via its glob).
+      - path: Zelefin/Core/Evey/WebPush.swift
+      - path: Zelefin/Core/Session/SecretStore.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.zelefin.client.NotificationService
+        INFOPLIST_FILE: ZelefinNotificationService/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ZelefinNotificationService/ZelefinNotificationService.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": ZelefinNotificationService/ZelefinNotificationService-Mac.entitlements
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
   ZelefinTopShelf:
     type: app-extension
     platform: tvOS

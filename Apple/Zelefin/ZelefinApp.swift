@@ -63,7 +63,29 @@ enum MacBridge {
             MainActor.assumeIsolated { titlebarControlFrames() }.map { NSValue(cgRect: $0) }
         }
         instance.setValue(frames, forKey: "titlebarControls")
+        let log: @convention(block) (NSString) -> Void = { ZelefinLog.info("Titlebar", $0 as String) }
+        instance.setValue(log, forKey: "diagnosticLog")
+        let hit: @convention(block) (NSValue) -> NSString = { value in
+            let point = value.cgPointValue
+            return MainActor.assumeIsolated { describeView(at: point) } as NSString
+        }
+        instance.setValue(hit, forKey: "describeHit")
         bridge = instance
+    }
+
+    /// The view UIKit would hand a click at `point` to, and the views around it. Temporary, for the
+    /// header buttons that are dead on macOS 27.
+    @MainActor
+    private static func describeView(at point: CGPoint) -> String {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow) else { return "no key window" }
+        var view = window.hitTest(point, with: nil)
+        var chain: [String] = []
+        while let current = view, chain.count < 8 {
+            chain.append("\(type(of: current)) \(NSCoder.string(for: current.convert(current.bounds, to: nil)))")
+            view = current.superview
+        }
+        return chain.isEmpty ? "nothing" : chain.joined(separator: " < ")
     }
 
     /// Marks behind the controls drawn in the window's title bar strip.

@@ -1,9 +1,9 @@
 #if !os(tvOS)
 import Foundation
 
-/// Evey has no mobile push (its push is browser-only), so Zelefin asks the server for what is new while the app is
-/// open and shows each entry as a local notification, the way Jellyfin's alerts arrive. For administrators it also
-/// watches for server notices and for someone starting a title.
+/// While the app is open, asks an Evey server for what is new and shows each entry as a local notification, the way
+/// Jellyfin's alerts arrive. It covers devices that aren't registered for push, and who starts watching, which
+/// Evey doesn't push.
 @MainActor
 final class EveyAlertMonitor {
     static let shared = EveyAlertMonitor()
@@ -31,23 +31,23 @@ final class EveyAlertMonitor {
 
     private func poll(client: EveyLibraryClient, account: String, userName: String) async {
         var alerts: [LibraryAlert] = []
-        // What push already tells this phone about is not shown a second time when the app is opened. The entries are
-        // still marked seen, so turning push off later does not replay them.
-        let pushed = Set(EveyPushRegistration.saved(for: account)?.categoryIDs ?? [])
+        // Push already delivers the bell's entries to a registered device. They are still marked seen, so turning
+        // push off later does not replay them.
+        let pushed = SessionStore.eveyPushRegistered(accountID: account)
 
         if let entries = try? await client.notifications() {
             let new = fresh(entries, scope: "user", account: account)
-            if !pushed.isSuperset(of: ["library", "requests"]) { alerts += new.map { $0.alert(isAdminFeed: false) } }
+            if !pushed { alerts += new.map { $0.alert(isAdminFeed: false) } }
         }
 
         if await client.isServerAdmin() {
             if Self.adminAlertsOn, let entries = try? await client.adminNotifications() {
                 let new = fresh(entries, scope: "admin", account: account)
-                if !pushed.isSuperset(of: ["adminRequests", "server"]) { alerts += new.map { $0.alert(isAdminFeed: true) } }
+                if !pushed { alerts += new.map { $0.alert(isAdminFeed: true) } }
             }
             if Self.streamAlertsOn {
                 let streams = await streamAlerts(client: client, account: account, userName: userName)
-                if !pushed.contains("playback") { alerts += streams }
+                alerts += streams
             }
         }
 

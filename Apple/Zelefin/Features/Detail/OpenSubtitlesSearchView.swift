@@ -15,6 +15,78 @@ struct OpenSubtitlesSearchView: View {
     @State private var didSave = false
 
     var body: some View {
+        page
+        .task(id: searchKey) { await search() }
+        .alert(AppLanguage.string("player.subtitles", default: "Subtitles"), isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button(AppLanguage.string("common.ok", default: "OK"), role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .alert(AppLanguage.string("ui.subtitles_saved", default: "Subtitles saved"), isPresented: $didSave) {
+            Button(AppLanguage.string("common.ok", default: "OK")) { dismiss() }
+        } message: {
+            Text("\(session.isEmbyServer ? "Emby" : "Jellyfin") stored the file on the server. The subtitle list on this title is updated.")
+        }
+    }
+
+    #if os(tvOS)
+    private var pageTitle: String {
+        session.isEmbyServer ? AppLanguage.string("ui.find_subtitles", default: "Find Subtitles") : AppLanguage.string("search.add_subtitles", default: "Add Subtitles")
+    }
+
+    private var page: some View {
+        TVTitlePage(title: pageTitle, item: item, busy: downloadingID != nil, onClose: { dismiss() }) {
+            TVPageSection(title: AppLanguage.string("settings.language.header", default: "Language")) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 20) {
+                        ForEach(SubtitleSearchLanguage.choices) { choice in
+                            Button(choice.name) { language = choice }
+                                .buttonStyle(TVPageChipStyle(selected: language == choice))
+                                .focusEffectDisabled()
+                        }
+                    }
+                    .padding(12)
+                }
+                .scrollClipDisabled()
+                Button {
+                    perfectMatch.toggle()
+                } label: {
+                    TVPageRowLabel(
+                        title: AppLanguage.string("ui.perfect_match_only", default: "Perfect match only"),
+                        symbol: "number",
+                        checked: perfectMatch
+                    )
+                }
+                .buttonStyle(TVPageRowStyle())
+                .focusEffectDisabled()
+            }
+            TVPageSection(title: AppLanguage.string("ui.results", default: "Results")) {
+                if matches.isEmpty {
+                    TVPageMessage(text: emptyCopy, loading: isSearching)
+                }
+                ForEach(matches) { match in
+                    Button {
+                        Task { await download(match) }
+                    } label: {
+                        TVPageRowLabel(
+                            title: match.title,
+                            detail: match.detail,
+                            symbol: "captions.bubble",
+                            busy: downloadingID == match.id
+                        )
+                    }
+                    .buttonStyle(TVPageRowStyle())
+                    .focusEffectDisabled()
+                    .disabled(downloadingID != nil)
+                }
+            }
+        }
+    }
+    #else
+    private var page: some View {
         List {
             Section {
                 Picker(AppLanguage.string("settings.language.header", default: "Language"), selection: $language) {
@@ -76,21 +148,8 @@ struct OpenSubtitlesSearchView: View {
                 CloseButton { dismiss() }
             }
         }
-        .task(id: searchKey) { await search() }
-        .alert(AppLanguage.string("player.subtitles", default: "Subtitles"), isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button(AppLanguage.string("common.ok", default: "OK"), role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
-        .alert(AppLanguage.string("ui.subtitles_saved", default: "Subtitles saved"), isPresented: $didSave) {
-            Button(AppLanguage.string("common.ok", default: "OK")) { dismiss() }
-        } message: {
-            Text("\(session.isEmbyServer ? "Emby" : "Jellyfin") stored the file on the server. The subtitle list on this title is updated.")
-        }
     }
+    #endif
 
     private var searchKey: String {
         "\(item.id)|\(mediaSourceID ?? "")|\(language.code)|\(perfectMatch)"
@@ -159,7 +218,7 @@ private struct OpenSubtitlesSheet: ViewModifier {
     @Environment(DownloadStore.self) private var downloads
 
     func body(content: Content) -> some View {
-        content.sheet(item: $item) { title in
+        content.zelefinTitlePage(item: $item) { title in
             NavigationStack {
                 OpenSubtitlesSearchView(item: title, mediaSourceID: mediaSourceID)
                     .font(TitleSheetFont.row)

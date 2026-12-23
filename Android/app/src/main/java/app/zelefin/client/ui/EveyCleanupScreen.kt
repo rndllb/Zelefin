@@ -28,6 +28,8 @@ import app.zelefin.client.evey.EveyLibrary
 import app.zelefin.client.evey.EveyPublicItem
 import app.zelefin.client.evey.EveyTrashedFile
 import app.zelefin.client.evey.catalogGaps
+import app.zelefin.client.evey.dismissedFindings
+import app.zelefin.client.evey.saveDismissed
 import app.zelefin.client.evey.duplicates
 import app.zelefin.client.evey.installedPlugins
 import app.zelefin.client.evey.mergeSeries
@@ -208,19 +210,31 @@ private fun Duplicates(library: EveyLibrary, pluginId: String) {
     val context = LocalContext.current
     var groups by remember { mutableStateOf<List<EveyDuplicateGroup>?>(null) }
     var chosen by remember { mutableStateOf(emptyMap<String, String>()) }
-    val changes = rememberChanges { groups = library.duplicates(pluginId) }
+    var dismissed by remember { mutableStateOf(emptySet<String>()) }
+    val changes = rememberChanges {
+        // Read first: saving without it would forget what was set aside elsewhere.
+        dismissed = library.dismissedFindings(pluginId)
+        groups = library.duplicates(pluginId)
+    }
+    fun setAside(keys: Set<String>) = changes.run { library.saveDismissed(keys, pluginId) }
     val scope = rememberCoroutineScope()
     var mergeError by remember { mutableStateOf<String?>(null) }
 
     Status(mergeError ?: changes.status ?: if (groups == null) "Loading…" else null)
-    val found = groups ?: return
+    val all = groups ?: return
+    val found = all.filter { it.dismissalKey !in dismissed }
     if (found.isEmpty()) Status("No duplicates found.")
+    if (dismissed.any { it.startsWith("dup:") }) {
+        SettingsSecondaryButton("Show Set Aside Again", enabled = !changes.busy) { setAside(dismissed.filterNot { it.startsWith("dup:") }.toSet()) }
+    }
     fun size(bytes: Long) = Formatter.formatFileSize(context, bytes)
 
     found.forEach { group ->
         val year = group.entries.first().year.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
         SettingsHeader(group.title + year)
         SettingsCard {
+            SettingsSecondaryButton("Not a Duplicate", enabled = !changes.busy) { setAside(dismissed + group.dismissalKey) }
+            SettingsCardDivider()
             if (group.isSeries) {
                 val target = group.entries.firstOrNull { it.id == chosen[group.id] } ?: group.entries.maxBy { it.episodes }
                 group.entries.forEach { entry ->
@@ -294,6 +308,7 @@ private fun Trash(library: EveyLibrary) {
                 Text(file.name, style = SettingsRowText)
                 Caption(Formatter.formatFileSize(context, file.size))
                 Caption(file.originalPath)
+                if (file.why.isNotEmpty()) Caption(file.why)
             }
             SettingsCardDivider()
             SettingsSecondaryButton("Restore", enabled = !changes.busy) { changes.run { library.restoreTrashed(listOf(file.trashedPath)) } }

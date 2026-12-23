@@ -8,6 +8,26 @@ struct TitleMoreInfoView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("common.more_info", default: "More Info"), item: item, onClose: onClose) {
+            VStack(alignment: .leading, spacing: 18) {
+                if let overview = item.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.system(size: 28))
+                }
+                TitleSpecsRow(item: item)
+                if let note = info.accessibilityNote {
+                    Text(note)
+                        .font(.system(size: 22))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+            }
+            .modifier(TVPageReadingCard())
+            tvFacts(AppLanguage.string("detail.information", default: "Information"), info.information)
+            tvFacts(AppLanguage.string("detail.languages", default: "Languages"), info.languages)
+            tvFacts(AppLanguage.string("detail.file", default: "File"), info.file)
+        }
+        #else
         VStack(spacing: 0) {
             headerBar
             ScrollView(showsIndicators: true) {
@@ -43,7 +63,30 @@ struct TitleMoreInfoView: View {
         }
         .background(Self.sheetBackground.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        #endif
     }
+
+    #if os(tvOS)
+    /// Each fact is focusable so the remote can scroll the page. Links are left out: Apple TV has no browser.
+    @ViewBuilder
+    private func tvFacts(_ title: String, _ rows: [TitleMoreRow]) -> some View {
+        if !rows.isEmpty {
+            TVPageSection(title: title) {
+                ForEach(rows) { row in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(row.label)
+                            .font(.system(size: 22))
+                            .foregroundStyle(.white.opacity(0.55))
+                        Text(row.value)
+                            .font(.system(size: 28))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .modifier(TVPageReadingCard())
+                }
+            }
+        }
+    }
+    #endif
 
     static let sheetBackground = Color(red: 32 / 255, green: 32 / 255, blue: 34 / 255)
 

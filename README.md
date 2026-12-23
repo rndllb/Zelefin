@@ -37,7 +37,7 @@ Your server, direct play, no subscription, no in-app purchase.
 | :--- | :--- |
 | **Jellyfin** | Sign in with a URL and password, or Quick Connect. Admin tools, SyncPlay, Live TV, and alerts through the optional [Zelefin plugin](https://github.com/rndllb/Zelefin-Plugin). |
 | **Emby** | Its own API, not a Jellyfin fallback. Intro and credit skip, scrubbing previews, collections, playlists, admin tools, Live TV, and alerts through Emby's Webhooks. |
-| **Evey** | Requests, Watch Together, per-profile stats, collections, playlists, sessions, and Evey's Weather and Librarian plugins. Alerts, even when the app is closed, through [Zelefin Companion for EVEY](https://github.com/rndllb/zelefin-companion-for-evey). |
+| **Evey** | Requests, Watch Together, per-profile stats, collections, playlists, sessions, and Evey's Weather, Librarian, and Switcher plugins. Encrypted alerts, even when the app is closed, with nothing to set up on the server (Evey 0.1.24 or newer). |
 | **Silo** | Household profiles with PINs, new-episode and request alerts. Runs on Silo's Jellyfin-compatible API, so its address must be reachable wherever you watch. |
 
 Addresses take LAN IPs, `.local` names, Tailscale, and reverse-proxy paths like `example.com/jellyfin`. Without a scheme Zelefin tries HTTPS first; only LAN and Tailscale addresses fall back to HTTP.

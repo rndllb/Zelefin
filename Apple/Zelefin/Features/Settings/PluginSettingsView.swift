@@ -107,6 +107,11 @@ struct PluginSettingsView: View {
             id: eveyPlugins?.librarianID,
             footer: "When this plugin is installed, administrators get Library Cleanup in Settings: missing titles, duplicates, and trash."
         )
+        eveyPluginSection(
+            "Switcher",
+            id: eveyPlugins?.switcherID,
+            footer: "When this plugin is installed, administrators get Import Watch History in Settings: bring history over from Jellyfin or Plex."
+        )
     }
 
     private func eveyPluginSection(_ name: String, id: String?, footer: String) -> some View {

@@ -81,6 +81,38 @@ struct PlaylistPickerSheet: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("ui.add_to_playlist", default: "Add to Playlist"), item: item, onClose: onClose) {
+            if let errorMessage {
+                TVPageMessage(text: errorMessage, isError: true)
+            }
+            TVPageSection(title: AppLanguage.string("ui.new_playlist", default: "New Playlist")) {
+                ZelefinSettingsTextField(AppLanguage.string("ui.name", default: "Name"), text: $newName)
+                    .padding(.horizontal, 28)
+                Button(AppLanguage.string("common.create", default: "Create")) {
+                    Task { await create() }
+                }
+                .buttonStyle(TVPageChipStyle())
+                .focusEffectDisabled()
+                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            TVPageSection(title: AppLanguage.string("ui.playlists", default: "Playlists")) {
+                if playlists.isEmpty {
+                    TVPageMessage(text: AppLanguage.string("ui.no_playlists_yet", default: "No playlists yet."))
+                }
+                ForEach(playlists) { playlist in
+                    Button {
+                        Task { await add(to: playlist) }
+                    } label: {
+                        TVPageRowLabel(title: playlist.name, symbol: "music.note.list")
+                    }
+                    .buttonStyle(TVPageRowStyle())
+                    .focusEffectDisabled()
+                }
+            }
+        }
+        .task { await load() }
+        #else
         TitleSheet(title: AppLanguage.string("ui.add_to_playlist", default: "Add to Playlist"), onClose: onClose) {
             List {
                 if let errorMessage {
@@ -119,6 +151,7 @@ struct PlaylistPickerSheet: View {
             }
             .task { await load() }
         }
+        #endif
     }
 
     private func load() async {
@@ -182,6 +215,49 @@ struct RemoteImagePickerView: View {
     @State private var busyID: String?
 
     var body: some View {
+        #if os(tvOS)
+        TVTitlePage(title: AppLanguage.string("ui.edit_images", default: "Edit Images"), item: item, busy: busyID != nil, onClose: onClose) {
+            TVPageSection(title: AppLanguage.string("ui.type", default: "Type")) {
+                HStack(spacing: 20) {
+                    ForEach(RemoteArtworkKind.allCases) { option in
+                        Button {
+                            kind = option
+                        } label: {
+                            Label(option.title, systemImage: option.systemImage)
+                        }
+                        .buttonStyle(TVPageChipStyle(selected: kind == option))
+                        .focusEffectDisabled()
+                        .disabled(busyID != nil)
+                        .accessibilityAddTraits(kind == option ? .isSelected : [])
+                    }
+                }
+            }
+            TVPageSection(title: kind.title) {
+                if isLoading && images.isEmpty {
+                    TVPageMessage(text: "Loading \(kind.title.lowercased())s", loading: true)
+                } else if images.isEmpty {
+                    TVPageMessage(
+                        text: errorMessage ?? "Jellyfin did not return any \(kind.title.lowercased()) options.",
+                        isError: errorMessage != nil
+                    )
+                } else {
+                    if let errorMessage {
+                        TVPageMessage(text: errorMessage, isError: true)
+                    }
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 36, alignment: .top), count: kind == .poster ? 5 : 3),
+                        alignment: .leading,
+                        spacing: 44
+                    ) {
+                        ForEach(images) { image in
+                            artworkTile(image)
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: kind) { await load() }
+        #else
         TitleSheet(title: AppLanguage.string("ui.edit_images", default: "Edit Images"), closeDisabled: busyID != nil, onClose: onClose) {
             List {
                 heroSection
@@ -190,6 +266,7 @@ struct RemoteImagePickerView: View {
             }
             .task(id: kind) { await load() }
         }
+        #endif
     }
 
     private var heroSection: some View {

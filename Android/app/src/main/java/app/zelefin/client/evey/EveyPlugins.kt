@@ -26,7 +26,7 @@ import okhttp3.Request
 data class EveyPlugins(
     val weatherId: String? = null,
     val librarianId: String? = null,
-    val pushId: String? = null,
+    val switcherId: String? = null,
     val isAdmin: Boolean = false,
 )
 
@@ -40,9 +40,9 @@ suspend fun EveyLibrary.installedPlugins(): EveyPlugins {
     val list = runCatching { api.get("/api/v1/plugins").objects("plugins") }.getOrDefault(emptyList())
     fun id(name: String) = list.firstOrNull { it.str("name")?.lowercase() == name }?.str("id")
     val librarian = id("librarian")
-    val push = id("zelefin-push")
-    val admin = (librarian != null || push != null) && runCatching { api.get("/api/v1/users/me").bool("isAdmin") == true }.getOrDefault(false)
-    return EveyPlugins(id("weather"), librarian, push, admin)
+    val switcher = id("switcher")
+    val admin = (librarian != null || switcher != null) && runCatching { api.get("/api/v1/users/me").bool("isAdmin") == true }.getOrDefault(false)
+    return EveyPlugins(id("weather"), librarian, switcher, admin)
 }
 
 /** What a plugin may read on this user's behalf, such as file paths for an administrator. */
@@ -51,9 +51,19 @@ private suspend fun EveyLibrary.pluginToken(id: String): String =
 
 // MARK: Weather
 
-data class EveyPlace(val city: String, val latitude: Double? = null, val longitude: Double? = null, val fahrenheit: Boolean = false)
+data class EveyPlace(
+    val city: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val fahrenheit: Boolean = false,
+    /** Set when a city is picked from the search; null leaves what the server has. */
+    val region: String? = null,
+    val country: String? = null,
+)
 
-data class EveyCity(val name: String, val latitude: Double, val longitude: Double, val region: String)
+data class EveyCity(val name: String, val latitude: Double, val longitude: Double, val admin1: String, val country: String) {
+    val region: String get() = listOf(admin1, country).filter { it.isNotEmpty() }.joinToString(", ")
+}
 
 data class EveyForecast(val city: String, val temperature: Double, val code: Int, val isDay: Boolean, val fahrenheit: Boolean) {
     val condition: String
@@ -90,7 +100,7 @@ object EveyWeatherService {
             val longitude = (raw["longitude"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
             val city = raw.str("name")
             if (latitude == null || longitude == null || city == null) return@mapNotNull null
-            EveyCity(city, latitude, longitude, listOfNotNull(raw.str("admin1"), raw.str("country")).joinToString(", "))
+            EveyCity(city, latitude, longitude, raw.str("admin1").orEmpty(), raw.str("country").orEmpty())
         }
 
     suspend fun forecast(place: EveyPlace): EveyForecast {
@@ -137,11 +147,14 @@ suspend fun EveyLibrary.weatherPlace(pluginId: String): EveyPlace {
 /** Saved where the web page keeps it, so both show the same city. */
 suspend fun EveyLibrary.saveWeatherPlace(place: EveyPlace, pluginId: String) {
     val token = pluginToken(pluginId)
-    mapOf(
+    listOfNotNull(
         "residence.units" to if (place.fahrenheit) "fahrenheit" else "celsius",
         "residence.city" to place.city,
         "residence.lat" to (place.latitude?.toString() ?: ""),
         "residence.lon" to (place.longitude?.toString() ?: ""),
+        // The plugin's own screens name these beside the city (Weather 1.2.0).
+        place.region?.let { "residence.region" to it },
+        place.country?.let { "residence.country" to it },
     ).forEach { (key, value) ->
         api.plugin("PUT", "/api/v1/plugin-prefs/$key", token, json = buildJsonObject { put("value", value) }.toString())
     }
@@ -225,6 +238,20 @@ data class EveySeriesGap(val title: String, val summary: String)
 
 data class EveyGaps(val sagas: List<EveySagaGap>, val series: List<EveySeriesGap>)
 
+/** What was set aside, which the plugin keeps as a list in its own preferences. */
+suspend fun EveyLibrary.dismissedFindings(pluginId: String): Set<String> {
+    val token = pluginToken(pluginId)
+    // No preference yet answers with an error: nothing has been set aside.
+    val text = runCatching { api.plugin("GET", "/api/v1/plugin-prefs/dismissed", token).json().str("value") }.getOrNull()
+    val list = text?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? JsonArray }.getOrNull() }
+    return list?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet().orEmpty()
+}
+
+suspend fun EveyLibrary.saveDismissed(keys: Set<String>, pluginId: String) {
+    val value = JsonArray(keys.sorted().map { JsonPrimitive(it) }).toString()
+    api.plugin("PUT", "/api/v1/plugin-prefs/dismissed", pluginToken(pluginId), json = buildJsonObject { put("value", value) }.toString())
+}
+
 suspend fun EveyLibrary.catalogGaps(pluginId: String): EveyGaps {
     val raw = api.plugin("GET", "/api/v1/public/catalog-gaps", pluginToken(pluginId)).json()
     val sagas = raw.objects("sagas").map { saga ->
@@ -283,6 +310,9 @@ suspend fun EveyLibrary.requestMissingFilm(tmdbId: Long) = change(
 data class EveyDuplicateGroup(val title: String, val entries: List<EveyPublicItem>) {
     val id: String get() = entries.joinToString("|") { it.id }
     val isSeries: Boolean get() = entries.first().isSeries
+
+    /** Names the group by its copies, as the plugin does: a new copy brings it back. */
+    val dismissalKey: String get() = "dup:" + entries.map { it.id }.sorted().joinToString(",")
 
     /** Films: the copy to keep (the chosen one, else the best) and the spare files. */
     fun plan(chosen: String?): Pair<EveyPublicItem, List<EveyPublicItem>>? {
@@ -391,7 +421,7 @@ suspend fun EveyLibrary.previewMerge(source: String, target: String): Int {
 
 suspend fun EveyLibrary.mergeSeries(source: String, target: String) = change("/api/v1/admin/media/series/merge", mergeBody(source, target))
 
-data class EveyTrashedFile(val trashedPath: String, val originalPath: String, val name: String, val size: Long)
+data class EveyTrashedFile(val trashedPath: String, val originalPath: String, val name: String, val size: Long, val why: String)
 
 suspend fun EveyLibrary.trashedFiles(): List<EveyTrashedFile> = api.get("/api/v1/admin/media/trash").objects("items").mapNotNull { raw ->
     val path = raw.str("trashedPath") ?: return@mapNotNull null
@@ -401,7 +431,14 @@ suspend fun EveyLibrary.trashedFiles(): List<EveyTrashedFile> = api.get("/api/v1
         series.isNotEmpty() -> "$series S${raw.number("season")}E${raw.number("episode")}"
         else -> raw.str("title")?.takeIf { it.isNotEmpty() } ?: original.substringAfterLast('/')
     }
-    EveyTrashedFile(path, original, name, raw.number("size"))
+    val cause = when (raw.str("reason")) {
+        "duplicate" -> "Duplicate"
+        "duplicate_episode" -> "Duplicate episode"
+        "manual" -> "Removed by hand"
+        else -> null
+    }
+    val by = raw.str("trashedBy")?.takeIf { it.isNotEmpty() }?.let { "by $it" }
+    EveyTrashedFile(path, original, name, raw.number("size"), listOfNotNull(cause, by).joinToString(" "))
 }
 
 suspend fun EveyLibrary.restoreTrashed(paths: List<String>) =
