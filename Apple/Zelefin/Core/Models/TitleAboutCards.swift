@@ -79,7 +79,7 @@ enum TitleAboutCards {
     }
 
     private static func synopsisCard(for item: MediaItem) -> TitleAboutCard? {
-        let overview = item.overview?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let overview = item.spoilerSafeOverview?.trimmingCharacters(in: .whitespacesAndNewlines)
         let genres = genreLine(from: item.genres)
         let hasOverview = overview.map { !$0.isEmpty } ?? false
         guard hasOverview || genres != nil else { return nil }

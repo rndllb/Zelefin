@@ -297,7 +297,14 @@ fun PlayerScreen(
     }
     LaunchedEffect(plan.item.id) { StillWatchingSession.onOpened(plan.item.id) }
     var segments by remember(plan.item.id) { mutableStateOf(emptyList<app.zelefin.client.plugins.SkipSegment>()) }
-    LaunchedEffect(plan.item.id) { segments = plugins.skipSegments(plan.item, onLoadItem) }
+    LaunchedEffect(plan.item.id) {
+        val saved = if (plan.streamUrl.startsWith("file:")) {
+            app.zelefin.client.downloads.ZelefinDownloads.savedSkipSegments(plan.item.id)
+        } else {
+            emptyList()
+        }
+        segments = saved.ifEmpty { plugins.skipSegments(plan.item, onLoadItem) }
+    }
     var nextEpisode by remember(plan.item.id) { mutableStateOf<MediaItem?>(null) }
     LaunchedEffect(plan.item.id) {
         if (plan.item.kind == app.zelefin.core.MediaKind.Episode) nextEpisode = runCatching { onLoadNext(plan.item) }.getOrNull()

@@ -591,6 +591,8 @@ struct PlayerView: View {
         ZelefinLog.info("Playback", Self.logLine(for: plan))
         let reporter = session.makePlaybackReporter(for: plan)
         let created = PlayerModel(plan: plan, reporter: reporter, pipelineOverride: pipelineOverride)
+        created.nowPlayingArtworkURL = downloads.localArtworkURL(for: plan.item, account: session.session)
+            ?? session.library?.primaryURL(for: plan.item, maxHeight: 600)
         created.syncPlayGroupNameForRestore = { [session] in
             guard session.syncPlayGroupID != nil else { return nil }
             return session.syncPlayGroupName
@@ -628,15 +630,7 @@ struct PlayerView: View {
             let client = session.client
             let library = session.library
             Task {
-                var segments = plan.skipSegments
-                if segments.isEmpty, let client {
-                    // Checking `/Plugins` first left every non-administrator without skip markers:
-                    // that list is admin-only, so Intro Skipper always looked missing to them.
-                    segments = await IntroSkipperClient(client: client).segments(for: plan.item.id)
-                }
-                if PlaybackPreferences.usesTheIntroDB, !TheIntroDB.coversEveryKind(segments), let library {
-                    segments = TheIntroDB.filling(segments, from: await TheIntroDB.segments(for: plan.item, library: library))
-                }
+                let segments = await TheIntroDB.allSegments(for: plan, client: client, library: library)
                 created.skipSegments = segments
             }
         } else {

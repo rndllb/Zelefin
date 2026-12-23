@@ -17,6 +17,8 @@ struct DownloadedItem: Identifiable, Hashable, Sendable, Codable {
     /// For backends that track downloads server-side, the managed row id
     /// to delete when this download is removed. `nil` for direct downloads.
     var serverDownloadID: String? = nil
+    /// Saved at download time so the skip buttons work with no connection.
+    var skipSegments: [SkipSegment]? = nil
 }
 
 struct DownloadCatalog: Codable, Equatable, Sendable {

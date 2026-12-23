@@ -771,7 +771,7 @@ private fun DetailHero(
                     }
                 }
             }
-            val overview = item.overview?.takeIf { it.isNotBlank() }
+            val overview = spoilerSafeOverview(item)?.takeIf { it.isNotBlank() }
             val showMore = (overview?.length ?: 0) > 90 || moreInfo.hasDetails
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (overview != null) {
@@ -1175,7 +1175,7 @@ private val AboutCardColor = Color(0xFF1C1C1E)
 @Composable
 private fun AboutRow(item: MediaItem, onMore: () -> Unit) {
     val genres = item.genres.filter { it.isNotBlank() }.joinToString(", ") { it.uppercase() }.ifBlank { null }
-    val overview = item.overview?.trim()?.ifEmpty { null }
+    val overview = spoilerSafeOverview(item)?.trim()?.ifEmpty { null }
     val critic = item.criticRating?.takeIf { it > 0 }?.let { kotlin.math.round(it).toInt() }
     val audience = item.communityRating?.takeIf { it > 0 }
     val age = item.ageGateLabel
@@ -1384,7 +1384,7 @@ private fun MoreInfoSheet(item: MediaItem, info: app.zelefin.core.TitleMoreInfo,
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            item.overview?.takeIf { it.isNotBlank() }?.let {
+            spoilerSafeOverview(item)?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color.White, fontFamily = ZelefinFont, fontSize = 16.sp)
             }
             SpecsRow(item)
@@ -1568,7 +1568,7 @@ private fun EpisodeCard(
                 urls = artworkCandidates(item, session, landscape = true),
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().spoilerBlur(item),
             )
             if (item.isWatched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
@@ -1578,7 +1578,7 @@ private fun EpisodeCard(
             }
             Text(item.name, color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                item.overview.orEmpty(),
+                spoilerSafeOverview(item).orEmpty(),
                 color = Color.White.copy(alpha = 0.62f),
                 fontFamily = ZelefinFont,
                 fontSize = 12.sp,

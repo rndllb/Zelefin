@@ -16,6 +16,7 @@ struct DownloadJob: Codable, Sendable {
     var artworkRelativePath: String?
     var showArtworkRelativePath: String?
     var serverDownloadID: String?
+    var skipSegments: [SkipSegment]? = nil
 }
 
 /// Owns the single background `URLSession` that carries downloaded media. A background session

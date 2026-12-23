@@ -1,4 +1,5 @@
 import Foundation
+import JellyfinAPI
 
 /// TheIntroDB's community skip times, for the kinds the server has no markers for: every Emby title,
 /// Jellyfin without a skip plugin, and the recaps or credits Intro Skipper didn't find. Jellyfin's
@@ -41,6 +42,23 @@ enum TheIntroDB {
         let seconds = retryAfter.flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) } ?? 0
         let wait = seconds > 0 ? seconds : fallbackBlock
         defaults.set(now.timeIntervalSince1970 + wait, forKey: blockedUntilKey)
+    }
+
+    /// Everything Zelefin can learn about a title's skip times: the server's own, then Intro Skipper's,
+    /// then TheIntroDB for the kinds still missing. Playback and downloads both use this.
+    static func allSegments(
+        for plan: PlaybackPlan, client: JellyfinClient?, library: (any LibraryServing)?
+    ) async -> [SkipSegment] {
+        var segments = plan.skipSegments
+        if segments.isEmpty, let client {
+            // Checking `/Plugins` first left every non-administrator without skip markers:
+            // that list is admin-only, so Intro Skipper always looked missing to them.
+            segments = await IntroSkipperClient(client: client).segments(for: plan.item.id)
+        }
+        if PlaybackPreferences.usesTheIntroDB, !coversEveryKind(segments), let library {
+            segments = filling(segments, from: await self.segments(for: plan.item, library: library))
+        }
+        return segments
     }
 
     /// Skip segments for `item`. Episodes are looked up by their show plus season and episode, which

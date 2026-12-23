@@ -1,4 +1,5 @@
 import Foundation
+import JellyfinAPI
 import Network
 import Observation
 
@@ -18,6 +19,8 @@ final class DownloadStore {
     /// Supplies the signed-in library so a finished background download can tell the server it
     /// completed. Nil (e.g. during a background relaunch with no UI) simply skips that cleanup.
     var libraryProvider: @MainActor () -> (any LibraryServing)? = { nil }
+    /// For Intro Skipper's skip times, which are asked of the Jellyfin client directly.
+    var clientProvider: @MainActor () -> JellyfinClient? = { nil }
 
     /// The background transfer engine. Only the production (default-directory) store drives it, so a
     /// test store with its own directory never touches the shared session.
@@ -181,7 +184,7 @@ final class DownloadStore {
             return nil
         }
         let playable = record.item.id == item.id ? item : record.item
-        return PlaybackPlan(
+        var plan = PlaybackPlan(
             item: playable,
             streamURL: url,
             playSessionID: nil,
@@ -197,6 +200,8 @@ final class DownloadStore {
             audioTracks: [],
             subtitleTracks: []
         )
+        plan.skipSegments = record.skipSegments ?? []
+        return plan
     }
 
     private func record(
@@ -390,6 +395,9 @@ final class DownloadStore {
         }
         try Task.checkCancellation()
 
+        let skipSegments = await TheIntroDB.allSegments(for: plan, client: clientProvider(), library: library)
+        try Task.checkCancellation()
+
         let job = DownloadJob(
             id: target.id,
             item: target,
@@ -403,7 +411,8 @@ final class DownloadStore {
             serverHost: host,
             artworkRelativePath: artworkPath,
             showArtworkRelativePath: showArtworkPath,
-            serverDownloadID: asset.serverDownloadID
+            serverDownloadID: asset.serverDownloadID,
+            skipSegments: skipSegments
         )
         if usesBackgroundService {
             // Prefer the show poster for an episode's Live Activity; fall back to the episode still.
@@ -449,7 +458,8 @@ final class DownloadStore {
             userID: job.userID,
             serverHost: job.serverHost,
             downloadedAt: Date(),
-            serverDownloadID: job.serverDownloadID
+            serverDownloadID: job.serverDownloadID,
+            skipSegments: job.skipSegments
         )
         records.removeAll {
             $0.item.id == record.item.id && $0.userID == record.userID && $0.serverHost == record.serverHost

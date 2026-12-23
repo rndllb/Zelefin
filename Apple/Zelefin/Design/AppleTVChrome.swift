@@ -444,6 +444,8 @@ struct LandscapeCard: View {
     var body: some View {
         PosterImage(url: downloads.posterURL(for: item, account: session.session, remote: imageURL), aspectRatio: 16 / 9)
             .frame(width: size.width, height: size.height)
+            .spoilerBlur(item)
+            .clipped()
             .overlay(alignment: .bottom) {
                 footer
             }
@@ -680,6 +682,7 @@ struct EpisodeShowcaseCard: View {
                 aspectRatio: 16 / 9
             )
                 .frame(width: size.width, height: imageHeight)
+                .spoilerBlur(item)
                 .clipped()
                 .overlay {
                     DownloadCoverBadge(item: item, padded: false)
@@ -714,7 +717,7 @@ struct EpisodeShowcaseCard: View {
                     .lineLimit(1)
                     .padding(.bottom, 4)
 
-                Text(item.overview ?? " ")
+                Text(item.spoilerSafeOverview ?? " ")
                     #if os(tvOS)
                     // TV Dynamic Type makes `.caption` oversized for this dense blurb.
                     .font(.system(size: 17, weight: .regular))
@@ -1759,7 +1762,7 @@ struct FeaturedHero: View {
             }
             .allowsHitTesting(false)
 
-            if let overview = item.overview, !overview.isEmpty {
+            if let overview = item.spoilerSafeOverview, !overview.isEmpty {
                 Text(overview)
                     .font(.system(size: 24))
                     .foregroundStyle(.white.opacity(0.78))

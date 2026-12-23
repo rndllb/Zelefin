@@ -145,6 +145,11 @@ final class MPVPlayback {
     /// 0–1, as mpv's 0–100 volume.
     func setVolume(_ level: Float) { core.setString("volume", String(format: "%.0f", level * 100)) }
     func selectAudio(_ id: Int) { core.setString("aid", String(id)) }
+    /// Current values of `names`, leaving out any mpv has nothing for yet.
+    func values(of names: [String]) async -> [String: String] { await core.values(of: names) }
+    func setProperties(_ properties: [(String, String)]) {
+        for (name, value) in properties { core.setString(name, value) }
+    }
     func selectSubtitle(_ id: Int?) { core.setString("sid", id.map(String.init) ?? "no") }
     func addSubtitle(_ sidecar: ExternalSubtitleSidecar) { core.addSubtitle(sidecar) }
 
@@ -383,6 +388,22 @@ private final class MPVCore: @unchecked Sendable {
         queue.async { [self] in
             guard let handle, !isShutDown else { return }
             runCommand(handle, args)
+        }
+    }
+
+    func values(of names: [String]) async -> [String: String] {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                var found: [String: String] = [:]
+                if let handle, !isShutDown {
+                    for name in names {
+                        guard let value = mpv_get_property_string(handle, name) else { continue }
+                        found[name] = String(cString: value)
+                        mpv_free(value)
+                    }
+                }
+                continuation.resume(returning: found)
+            }
         }
     }
 

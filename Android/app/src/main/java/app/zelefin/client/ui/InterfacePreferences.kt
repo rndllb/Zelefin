@@ -219,12 +219,15 @@ object PosterBadgePreferences {
         private set
     var showsWatched by mutableStateOf(true)
         private set
+    var hidesSpoilers by mutableStateOf(false)
+        private set
 
     fun load(context: Context) {
         val prefs = prefs(context)
         showsRating = prefs.getBoolean(RATING, true)
         showsQuality = prefs.getBoolean(QUALITY, true)
         showsWatched = prefs.getBoolean(WATCHED, true)
+        hidesSpoilers = prefs.getBoolean("zelefin.hide-spoilers", false)
     }
 
     fun setShowsRating(context: Context, on: Boolean) {
@@ -235,6 +238,11 @@ object PosterBadgePreferences {
     fun setShowsQuality(context: Context, on: Boolean) {
         showsQuality = on
         prefs(context).edit().putBoolean(QUALITY, on).apply()
+    }
+
+    fun setHidesSpoilers(context: Context, on: Boolean) {
+        hidesSpoilers = on
+        prefs(context).edit().putBoolean("zelefin.hide-spoilers", on).apply()
     }
 
     fun setShowsWatched(context: Context, on: Boolean) {
@@ -297,6 +305,7 @@ object HomeLayoutPreferences {
         )
         hidden = HomeRowKind.hidden(prefs.getString(HIDDEN, null) ?: HomeRowKind.defaultHiddenRaw)
         mergeContinueAndNextUp = prefs.getBoolean(MERGE, false)
+        nextUpRecentOnly = prefs.getBoolean("zelefin.next-up.recent-only", false)
         heroContent = FeaturedHeroContent.from(prefs.getString(HERO, null))
         HeroSizePreferences.load(context)
         PosterBadgePreferences.load(context)
@@ -337,6 +346,18 @@ object HomeLayoutPreferences {
     fun setVisible(context: Context, row: HomeRowKind, visible: Boolean) {
         hidden = if (visible) hidden - row else hidden + row
         prefs(context).edit().putString(HIDDEN, HomeRowKind.rawHidden(hidden)).apply()
+    }
+
+    /** Leaves shows nobody has watched for three months out of Next Up. Jellyfin filters these itself. */
+    var nextUpRecentOnly by mutableStateOf(false)
+        private set
+
+    fun nextUpCutoff(): java.time.LocalDateTime? =
+        if (nextUpRecentOnly) java.time.LocalDateTime.now().minusDays(90) else null
+
+    fun setNextUpRecentOnly(context: Context, on: Boolean) {
+        nextUpRecentOnly = on
+        prefs(context).edit().putBoolean("zelefin.next-up.recent-only", on).apply()
     }
 
     fun setMergeContinueAndNextUp(context: Context, on: Boolean) {

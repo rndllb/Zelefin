@@ -733,6 +733,7 @@ private enum AVKitPlaybackSettingsPage: Equatable {
     case subtitleSync
     case chapters
     case sleepTimer
+    case audioAdjust
 }
 
 private struct AVKitPlaybackSettingsMenuButton: View {
@@ -773,6 +774,9 @@ private struct AVKitPlaybackSettingsPanel: View {
     @AppStorage(SubtitleAppearance.colorKey) private var colorRaw = SubtitleAppearance.TextColor.white.rawValue
     @AppStorage(SubtitleAppearance.backgroundKey) private var backgroundRaw = SubtitleAppearance.Background.dropShadow.rawValue
     @AppStorage(SubtitleAppearance.syncKey) private var syncSeconds = 0.0
+    @AppStorage(AudioAdjustments.delayKey) private var audioDelay = 0.0
+    @AppStorage(AudioAdjustments.reduceLoudKey) private var reduceLoud = false
+    @AppStorage(AudioAdjustments.boostVoicesKey) private var boostVoices = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -791,6 +795,7 @@ private struct AVKitPlaybackSettingsPanel: View {
                     case .subtitleSync: subtitleSyncRows
                     case .chapters: chapterRows
                     case .sleepTimer: sleepTimerRows
+                    case .audioAdjust: audioAdjustRows
                     }
                 }
                 .padding(.vertical, 6)
@@ -843,6 +848,7 @@ private struct AVKitPlaybackSettingsPanel: View {
         case .subtitleSync: "Subtitle Sync"
         case .chapters: "Chapters"
         case .sleepTimer: "Sleep Timer"
+        case .audioAdjust: "Audio Adjustments"
         }
     }
 
@@ -877,6 +883,15 @@ private struct AVKitPlaybackSettingsPanel: View {
             systemImage: "waveform"
         ) {
             page = .audio
+        }
+        if model.mpv != nil {
+            settingsRow(
+                title: "Audio Adjustments",
+                value: AudioAdjustments.delayTitle(audioDelay),
+                systemImage: "ear"
+            ) {
+                page = .audioAdjust
+            }
         }
         settingsRow(
             title: AppLanguage.string("player.select_subtitles", default: "Select Subtitles"),
@@ -1138,6 +1153,26 @@ private struct AVKitPlaybackSettingsPanel: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private var audioAdjustRows: some View {
+        choiceRow("Sound Earlier", selected: false) { setAudioDelay(audioDelay - AudioAdjustments.delayStep) }
+        choiceRow("Sound Later", selected: false) { setAudioDelay(audioDelay + AudioAdjustments.delayStep) }
+        choiceRow("Delay: \(AudioAdjustments.delayTitle(audioDelay)) · Reset", selected: false) { setAudioDelay(0) }
+        choiceRow("Reduce Loud Sounds (Dolby audio)", selected: reduceLoud) {
+            reduceLoud.toggle()
+            model.applyAudioAdjustments(reopenAudio: true)
+        }
+        choiceRow("Boost Voices", selected: boostVoices) {
+            boostVoices.toggle()
+            model.applyAudioAdjustments()
+        }
+    }
+
+    private func setAudioDelay(_ seconds: Double) {
+        audioDelay = AudioAdjustments.snapped(seconds)
+        model.applyAudioAdjustments()
     }
 
     private var subtitleSyncRows: some View {

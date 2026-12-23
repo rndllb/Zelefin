@@ -6,6 +6,13 @@
 	<string>Zelefin Downloads</string>
 	<key>CFBundleName</key>
 	<string>ZelefinDownloadsWidget</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Zelefin asks your server who is playing.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

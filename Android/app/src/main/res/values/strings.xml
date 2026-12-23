@@ -184,6 +184,7 @@
     <string name="player_quality">Quality</string>
     <string name="player_sleep_timer">Sleep Timer</string>
     <string name="player_subtitle_style">Subtitle Style</string>
+    <string name="player_audio_adjustments">Audio Adjustments</string>
     <string name="player_subtitle_sync">Subtitle Sync</string>
     <string name="player_version">Version</string>
     <string name="search_no_results_body">Check the spelling or try a new search.</string>

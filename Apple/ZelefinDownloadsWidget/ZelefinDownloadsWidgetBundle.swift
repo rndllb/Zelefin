@@ -5,5 +5,8 @@ import WidgetKit
 struct ZelefinDownloadsWidgetBundle: WidgetBundle {
     var body: some Widget {
         DownloadLiveActivityWidget()
+        ContinueWatchingWidget()
+        StatsWidget()
+        SessionsWidget()
     }
 }

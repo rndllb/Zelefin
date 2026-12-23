@@ -671,7 +671,7 @@ private fun LandscapeHomeCard(
             urls = artworkCandidates(item, session, landscape = true),
             contentDescription = item.continueWatchingTitle,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)),
+            modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)).spoilerBlur(item),
         )
         ItemPosterMarks(item, portrait = false)
         Box(

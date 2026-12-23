@@ -23,7 +23,7 @@ enum TopShelfPublisher {
                 snapshot.entries.append(.init(
                     title: isEpisode ? (item.seriesName ?? item.name) : item.name,
                     subtitle: isEpisode ? item.name : item.year.map(String.init),
-                    summary: item.overview,
+                    summary: item.spoilerSafeOverview,
                     imageURL: image,
                     link: share.zelefinURL
                 ))

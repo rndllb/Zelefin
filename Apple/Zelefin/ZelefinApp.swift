@@ -308,6 +308,7 @@ struct ZelefinApp: App {
                 .task { [session, downloads, sharePlay] in
                     downloads.chosenVersion = { session.launchOptions(for: $0).mediaSourceID }
                     downloads.libraryProvider = { session.library }
+                    downloads.clientProvider = { session.client }
                     // Same Jellyfin/Emby host — not per-user accountID — so friends on the
                     // same server can SharePlay (and so a solo start doesn't false-reject).
                     sharePlay.currentServerId = {

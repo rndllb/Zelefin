@@ -184,6 +184,7 @@ internal enum class PlayerMenuPage(@androidx.annotation.StringRes val titleRes: 
     SubtitleSync(R.string.player_subtitle_sync),
     Chapters(R.string.player_chapters),
     Sleep(R.string.player_sleep_timer),
+    AudioAdjust(R.string.player_audio_adjustments),
 }
 
 internal data class OverlayTrack(
@@ -1601,6 +1602,8 @@ internal fun PlayerMenuPanel(
     showStats: Boolean,
     onToggleStats: () -> Unit,
     onAppearanceChange: () -> Unit = {},
+    /** Set only for the MPV player; the flag asks it to restart the audio track. */
+    onAudioAdjust: ((Boolean) -> Unit)? = null,
     versions: List<MediaVersion> = emptyList(),
     playingVersion: String? = null,
     onVersion: ((MediaVersion) -> Unit)? = null,
@@ -1609,6 +1612,8 @@ internal fun PlayerMenuPanel(
 ) {
     val context = LocalContext.current
     var appearance by remember { mutableStateOf(SubtitleAppearance.current(context)) }
+    var audioDelay by remember { mutableStateOf(app.zelefin.client.AudioAdjustments.delay(context)) }
+    var reduceLoud by remember { mutableStateOf(app.zelefin.client.AudioAdjustments.reducesLoudSounds(context)) }
     val shownVersion = versions.firstOrNull { it.id == playingVersion } ?: versions.firstOrNull()
     val selectedQuality = quality ?: PlaybackPreferences.selectedQuality(context)
     fun updateAppearance(change: () -> Unit) {
@@ -1694,6 +1699,13 @@ internal fun PlayerMenuPanel(
                         ) {
                             onPage(PlayerMenuPage.Audio)
                         }
+                        if (onAudioAdjust != null) {
+                            MenuRow(
+                                stringResource(R.string.player_audio_adjustments),
+                                app.zelefin.client.AudioAdjustments.delayTitle(audioDelay),
+                                Icons.Rounded.GraphicEq,
+                            ) { onPage(PlayerMenuPage.AudioAdjust) }
+                        }
                         MenuRow(
                             stringResource(R.string.player_select_subtitles),
                             subtitles.firstOrNull { it.selected }?.title ?: stringResource(R.string.player_subtitles_off),
@@ -1753,6 +1765,22 @@ internal fun PlayerMenuPanel(
                     PlayerMenuPage.Version -> versions.forEach { version ->
                         ChoiceRow(version.title, selected = version.id == shownVersion?.id, detail = version.detail) {
                             onVersion?.invoke(version)
+                        }
+                    }
+                    PlayerMenuPage.AudioAdjust -> {
+                        val setDelay = { seconds: Double ->
+                            app.zelefin.client.AudioAdjustments.setDelay(context, seconds)
+                            audioDelay = app.zelefin.client.AudioAdjustments.delay(context)
+                            onAudioAdjust?.invoke(false)
+                        }
+                        val step = app.zelefin.client.AudioAdjustments.DELAY_STEP
+                        ChoiceRow("Sound Earlier", selected = false) { setDelay(audioDelay - step) }
+                        ChoiceRow("Sound Later", selected = false) { setDelay(audioDelay + step) }
+                        ChoiceRow("Delay: ${app.zelefin.client.AudioAdjustments.delayTitle(audioDelay)} · Reset", selected = false) { setDelay(0.0) }
+                        ChoiceRow("Reduce Loud Sounds (Dolby audio)", selected = reduceLoud) {
+                            app.zelefin.client.AudioAdjustments.setReducesLoudSounds(context, !reduceLoud)
+                            reduceLoud = !reduceLoud
+                            onAudioAdjust?.invoke(true)
                         }
                     }
                     PlayerMenuPage.Speed -> PlaybackPreferences.speeds.forEach { rate ->

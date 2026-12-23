@@ -156,6 +156,19 @@ class MpvController(private val mpv: MPVLib) {
     fun selectAudio(id: String) = post { mpv.setPropertyString("aid", id) }
     fun selectSubtitle(id: String?) = post { mpv.setPropertyString("sid", id ?: "no") }
 
+    /** [reopenAudio] restarts the audio track, which the decoder needs to pick up a new compression setting. */
+    fun applyAudioAdjustments(delay: Double, reduceLoud: Boolean, reopenAudio: Boolean = false) = post {
+        mpv.setPropertyString("audio-delay", delay.toString())
+        mpv.setPropertyString("ad-lavc-ac3drc", if (reduceLoud) "1" else "0")
+        if (reopenAudio) {
+            val track = mpv.getPropertyString("aid")
+            if (track != null && track != "no") {
+                mpv.setPropertyString("aid", "no")
+                mpv.setPropertyString("aid", track)
+            }
+        }
+    }
+
     fun videoWidth(): Float {
         val display = mpv.getPropertyInt("dwidth") ?: 0
         val raw = mpv.getPropertyInt("video-params/w") ?: 0
@@ -588,6 +601,10 @@ fun MpvPlayerSurface(
         val applied = withContext(MpvCalls) {
             if (engine.released) return@withContext false
             engine.setSpeed(rate)
+            engine.applyAudioAdjustments(
+                app.zelefin.client.AudioAdjustments.delay(context),
+                app.zelefin.client.AudioAdjustments.reducesLoudSounds(context),
+            )
             engine.applySubtitleAppearance(appearance)
             !tracksApplied && engine.applyPlanTracks(plan, preferSdh)
         }
@@ -1021,6 +1038,13 @@ fun MpvPlayerSurface(
             },
             audio = audioTracks,
             audioNote = null,
+            onAudioAdjust = { reopen ->
+                controller?.applyAudioAdjustments(
+                    app.zelefin.client.AudioAdjustments.delay(context),
+                    app.zelefin.client.AudioAdjustments.reducesLoudSounds(context),
+                    reopen,
+                )
+            },
             onAudio = { track ->
                 controller?.selectAudio(track.key)
                 onTrackPicked(TrackPick.Audio(track.language))

@@ -342,7 +342,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         ZelefinUiState(libraryLayout = layoutStore.load(), search = LibrarySearchState(recents = searchHistory.load())),
     )
     private var searchJob: Job? = null
-    val plugins = PluginsController(
+    val plugins: PluginsController = PluginsController(
         application = application,
         scope = viewModelScope,
         session = { _state.value.session },
@@ -429,6 +429,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     init {
         ZelefinDownloads.attach(application, SessionDownloadBackend(), _state.map { it.session })
+        ZelefinDownloads.skipLookup = { item -> plugins.skipSegments(item, ::lookupItem) }
     }
 
     init {

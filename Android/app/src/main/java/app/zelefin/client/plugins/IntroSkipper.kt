@@ -4,8 +4,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.max
 
+@kotlinx.serialization.Serializable
 data class SkipSegment(val kind: Kind, val start: Double, val end: Double) {
     /** The four kinds TheIntroDB and Jellyfin's media segments share. `Outro` is the credits. */
+    @kotlinx.serialization.Serializable
     enum class Kind { Recap, Intro, Outro, Preview }
 
     val title: String

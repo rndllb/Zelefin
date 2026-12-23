@@ -172,13 +172,19 @@ targets:
       - path: ZelefinDownloadsWidget
         excludes:
           - Info.plist
+          - "*.entitlements"
       # The Live Activity contract, shared with the app (which also compiles it via its glob).
       - path: Zelefin/Core/LiveActivities/ZelefinActivityAttributes.swift
+      - path: Zelefin/Core/Widgets/WidgetSnapshot.swift
+      - path: Zelefin/Core/Widgets/StatsSnapshot.swift
+      - path: Zelefin/Core/Widgets/SessionsSnapshot.swift
+      - path: Zelefin/Core/Session/SecretStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.zelefin.client.DownloadsWidget
         INFOPLIST_FILE: ZelefinDownloadsWidget/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Zelefin Downloads
+        CODE_SIGN_ENTITLEMENTS: ZelefinDownloadsWidget/ZelefinDownloadsWidget.entitlements
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1,2"

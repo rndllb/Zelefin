@@ -1264,6 +1264,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
                     enableImages: true,
                     enableImageTypes: ItemMapper.listImageTypes,
                     enableUserData: true,
+                    nextUpDateCutoff: NextUpCutoff.date,
                     enableTotalRecordCount: false
                 )
             )

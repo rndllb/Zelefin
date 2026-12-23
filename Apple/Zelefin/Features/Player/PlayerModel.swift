@@ -166,6 +166,7 @@ final class PlayerModel {
             installResignActivePiPArming()
             onDidStart?()
             RemoteControlHub.shared.attach(self)
+            if mpv != nil { NowPlayingControls.shared.attach(self, artworkURL: nowPlayingArtworkURL) }
             LibraryAlertSettings.beginPlaybackPresence(alertPresence)
         } catch is CancellationError {
             await stop()
@@ -176,6 +177,10 @@ final class PlayerModel {
     }
 
     func stop() async {
+        NowPlayingControls.shared.detach(self)
+        #if os(tvOS)
+        DisplayMatching.reset()
+        #endif
         if let timeObserver, let player {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil
@@ -356,6 +361,8 @@ final class PlayerModel {
     /// Fired when the user changes speed locally — SharePlay forwards it to peers.
     var onPlaybackRateChange: ((Float) -> Void)?
     var onDidStart: (() -> Void)?
+    /// Cover for the Lock Screen; set by the view, which knows the library and the downloads.
+    var nowPlayingArtworkURL: URL?
     var onRemoteSeekApplied: ((TimeInterval) -> Void)?
     @ObservationIgnored private var isApplyingRemote = false
 
@@ -815,6 +822,19 @@ final class PlayerModel {
         applySubtitleSelection(id)
     }
 
+    /// `reopenAudio` restarts the audio track, which the decoder needs to pick up a new compression setting.
+    func applyAudioAdjustments(reopenAudio: Bool = false) {
+        guard let mpv else { return }
+        mpv.setProperties(AudioAdjustments.mpvProperties(
+            delay: AudioAdjustments.delay,
+            reduceLoud: AudioAdjustments.reducesLoudSounds,
+            boostVoices: AudioAdjustments.boostsVoices
+        ))
+        if reopenAudio, let id = selectedAudioID {
+            mpv.setProperties([("aid", "no"), ("aid", String(id))])
+        }
+    }
+
     func applySubtitleAppearance() {
         player?.currentItem?.textStyleRules = SubtitleAppearance.textStyleRules()
         mpv?.setSubtitleStyle(SubtitleAppearance.mpvProperties())
@@ -1015,6 +1035,7 @@ final class PlayerModel {
 
     private func startMPV() {
         guard let mpv else { return }
+        applyAudioAdjustments()
         var headers = PlaybackHTTPHeaders.fields(for: plan.streamURL)
         for (name, value) in plan.extraHTTPHeaders {
             headers[name] = value
@@ -1049,6 +1070,9 @@ final class PlayerModel {
             Task { await reportProgress(at: seconds, isPaused: isPaused) }
         case .duration(let seconds):
             duration = seconds
+            #if os(tvOS)
+            if let mpv { Task { await DisplayMatching.apply(for: mpv) } }
+            #endif
         case .paused(let paused):
             isPaused = paused
         case .buffering(let buffering):

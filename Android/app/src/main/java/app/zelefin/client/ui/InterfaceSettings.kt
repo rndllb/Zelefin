@@ -150,6 +150,12 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
             model.pushDisplayPreferences()
             model.refreshLibrary()
         })
+        if (!state.isEveyServer && !state.isEmbyServer && !state.isSiloServer) {
+            SettingsToggleRow("Next Up: only shows watched in the last 3 months", HomeLayoutPreferences.nextUpRecentOnly, onChange = { on ->
+                HomeLayoutPreferences.setNextUpRecentOnly(context, on)
+                model.refreshLibrary()
+            })
+        }
     }
     SettingsFooter(
         if (merged) {
@@ -194,6 +200,9 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
         })
         SettingsToggleRow(stringResource(R.string.settings_watched_mark), PosterBadgePreferences.showsWatched, onChange = { on ->
             PosterBadgePreferences.setShowsWatched(context, on)
+        })
+        SettingsToggleRow("Hide spoilers for unwatched episodes", PosterBadgePreferences.hidesSpoilers, onChange = { on ->
+            PosterBadgePreferences.setHidesSpoilers(context, on)
         })
     }
     SettingsFooter(stringResource(R.string.settings_poster_badges_footer))

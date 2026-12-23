@@ -1,8 +1,8 @@
 import Foundation
 
-struct SkipSegment: Hashable, Sendable {
+struct SkipSegment: Hashable, Sendable, Codable {
     /// The four kinds TheIntroDB and Jellyfin's media segments share. `outro` is the credits.
-    enum Kind: String, Hashable, Sendable, CaseIterable {
+    enum Kind: String, Hashable, Sendable, CaseIterable, Codable {
         case recap
         case intro
         case outro

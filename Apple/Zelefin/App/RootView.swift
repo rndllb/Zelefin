@@ -245,6 +245,16 @@ private struct RootSessionLifecycleModifier: ViewModifier {
             .onChange(of: session.homeLayout) { _, _ in TopShelfPublisher.publish(session: session) }
             .onChange(of: session.isSignedIn) { _, _ in TopShelfPublisher.publish(session: session) }
             #endif
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .onChange(of: session.homeLayout) { _, _ in
+                WidgetPublisher.publish(session: session)
+                ExtraWidgetsPublisher.publish(session: session)
+            }
+            .onChange(of: session.isSignedIn) { _, _ in
+                WidgetPublisher.publish(session: session)
+                ExtraWidgetsPublisher.publish(session: session)
+            }
+            #endif
     }
 
     private func consumePendingNotificationDestination() {

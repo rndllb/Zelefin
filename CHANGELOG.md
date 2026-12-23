@@ -8,6 +8,13 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 
 - **Subtitles on your own device, on every server.** Anyone can now use Add Subtitles: search with your own OpenSubtitles.com account, or import an SRT, VTT or ASS file (not on Apple TV). The file stays on your device and follows the title across Jellyfin, Emby, Silo and Evey. You get a warning if a file ends long before the video does. People allowed to manage subtitles can still save to a Jellyfin or Emby server. (iPhone, iPad, Mac, Apple TV, Android)
 - **Wider player controls in landscape.** The timeline now stretches to the edges of the screen, and the top buttons sit in the corners. (iPhone, iPad, Android)
+- **Lock Screen and Control Center controls.** Play, pause, skip and scrub from outside the app, with headphones, or with Mac media keys, in the default player too. (iPhone, iPad, Mac)
+- **Audio adjustments.** Move the sound earlier or later, reduce loud sounds in Dolby audio, and boost voices (Apple devices). MPV player. (iPhone, iPad, Mac, Apple TV, Android)
+- **Hide spoilers.** Optionally blur unwatched episodes and hide their descriptions. (iPhone, iPad, Mac, Apple TV, Android)
+- **Next Up cutoff.** Optionally show only shows watched in the last three months, on Jellyfin. (iPhone, iPad, Mac, Apple TV, Android)
+- **Home Screen widgets:** Continue Watching, Watch Stats, and Now Watching. (iPhone, iPad)
+- **Matching frame rate and HDR** in the MPV player, when Match Content is on. (Apple TV)
+- **Skip buttons on downloads.** Skip times are saved with each new download, so Skip Intro, Recap, Credits and Preview work offline. Download a title again to add them to an older one. (iPhone, iPad, Mac, Android)
 - **Import watch history on Evey.** With the Switcher plugin, administrators get Settings → Import Watch History: add a Jellyfin or Plex server, choose who each person is in Evey, preview the changes, then import. (iPhone, iPad, Mac, Apple TV, Android)
 - **Match Artwork accent color.** A new accent choice: the interface takes the primary color of the title you're on, and a focused poster is ringed in its own color. On Home, the featured banner and the dock follow the featured title. (Apple TV)
 - **More button on the details page.** It opens sideways into one wide pill with every action as an icon, and Play makes room while it is open. (Apple TV)

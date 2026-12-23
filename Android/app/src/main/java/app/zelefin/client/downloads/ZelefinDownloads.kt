@@ -62,6 +62,8 @@ data class DownloadedItem(
     val userId: String,
     val serverHost: String,
     val downloadedAt: Long,
+    /** Saved at download time so the skip buttons work with no connection. */
+    val skipSegments: List<app.zelefin.client.plugins.SkipSegment> = emptyList(),
 )
 
 @Serializable
@@ -467,6 +469,12 @@ object ZelefinDownloads {
         row.records.forEach { remove(it.item.id) }
     }
 
+    /** How a new download learns its skip times; set by the app's model. */
+    var skipLookup: suspend (MediaItem) -> List<app.zelefin.client.plugins.SkipSegment> = { emptyList() }
+
+    fun savedSkipSegments(itemId: String): List<app.zelefin.client.plugins.SkipSegment> =
+        _state.value.record(itemId)?.skipSegments.orEmpty()
+
     fun localPlayback(item: MediaItem): LocalPlayback {
         val app = appContext ?: return LocalPlayback.None
         val record = _state.value.record(item.id) ?: return LocalPlayback.None
@@ -579,6 +587,9 @@ object ZelefinDownloads {
                 userId = account.userId,
                 serverHost = host(account.serverUrl),
                 downloadedAt = System.currentTimeMillis(),
+                skipSegments = runCatching { skipLookup(target) }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrDefault(emptyList()),
             )
             synchronized(lock) {
                 _state.update { state ->

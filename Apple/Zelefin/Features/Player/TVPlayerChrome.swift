@@ -5,6 +5,9 @@ import SwiftUI
 /// Focus-first Apple TV playback chrome for MPV and native. Living-room transport,
 /// scrubber, skip CTA, and track panels — not the phone overlay.
 struct TVPlayerChrome: View {
+    @AppStorage(AudioAdjustments.delayKey) private var audioDelay = 0.0
+    @AppStorage(AudioAdjustments.reduceLoudKey) private var reduceLoud = false
+    @AppStorage(AudioAdjustments.boostVoicesKey) private var boostVoices = false
     var model: PlayerModel
     let title: String
     var episodeLine: String? = nil
@@ -43,6 +46,7 @@ struct TVPlayerChrome: View {
         case chapters
         case version
         case quality
+        case audioAdjust
     }
 
     @FocusState private var focused: FocusTarget?
@@ -659,6 +663,7 @@ struct TVPlayerChrome: View {
         case .chapters: AppLanguage.string("player.chapters", default: "Chapters")
         case .version: AppLanguage.string("player.version", default: "Version")
         case .quality: AppLanguage.string("player.quality", default: "Quality")
+        case .audioAdjust: "Audio Adjustments"
         }
     }
 
@@ -699,6 +704,18 @@ struct TVPlayerChrome: View {
             }
         case .more:
             moreRows
+        case .audioAdjust:
+            panelChoice("Sound Earlier", selected: false, focusIndex: 0) { setAudioDelay(AudioAdjustments.delay - AudioAdjustments.delayStep) }
+            panelChoice("Sound Later", selected: false, focusIndex: 1) { setAudioDelay(AudioAdjustments.delay + AudioAdjustments.delayStep) }
+            panelChoice("Delay: \(AudioAdjustments.delayTitle(audioDelay)) · Reset", selected: false, focusIndex: 2) { setAudioDelay(0) }
+            panelChoice("Reduce Loud Sounds (Dolby audio)", selected: reduceLoud, focusIndex: 3) {
+                reduceLoud.toggle()
+                model.applyAudioAdjustments(reopenAudio: true)
+            }
+            panelChoice("Boost Voices", selected: boostVoices, focusIndex: 4) {
+                boostVoices.toggle()
+                model.applyAudioAdjustments()
+            }
         case .speed:
             ForEach(Array(AVKitPlaybackSpeed.options.enumerated()), id: \.offset) { index, rate in
                 panelChoice(
@@ -804,6 +821,12 @@ struct TVPlayerChrome: View {
             model.togglePlaybackStats()
             closePanel()
         }
+        if model.mpv != nil {
+            panelNav("Audio Adjustments", value: AudioAdjustments.delayTitle(audioDelay), focusIndex: 7) {
+                panel = .audioAdjust
+                focused = .panelRow(0)
+            }
+        }
         if let onNext {
             panelChoice(
                 AppLanguage.string("player.next_episode", default: "Next Episode"),
@@ -814,6 +837,11 @@ struct TVPlayerChrome: View {
                 closePanel()
             }
         }
+    }
+
+    private func setAudioDelay(_ seconds: Double) {
+        audioDelay = AudioAdjustments.snapped(seconds)
+        model.applyAudioAdjustments()
     }
 
     private func panelChoice(

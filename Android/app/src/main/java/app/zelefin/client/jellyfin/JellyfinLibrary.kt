@@ -290,6 +290,7 @@ class JellyfinLibrary(
         val nextUp = items(userId, PlaybackQueueKind.NextUp) {
             api.tvShowsApi.getNextUp(
                 GetNextUpRequest(
+                    nextUpDateCutoff = app.zelefin.client.ui.HomeLayoutPreferences.nextUpCutoff(),
                     userId = userId,
                     limit = 20,
                     fields = listFields,

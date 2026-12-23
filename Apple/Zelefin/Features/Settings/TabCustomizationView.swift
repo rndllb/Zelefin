@@ -10,6 +10,7 @@ struct TabCustomizationView: View {
     #endif
     @AppStorage(AppTab.orderStorageKey) private var tabOrderRaw = AppTab.defaultOrderRaw
     @AppStorage(HomeLayoutPreferences.mergeContinueAndNextUpKey) private var mergeContinueAndNextUp = false
+    @AppStorage(NextUpCutoff.key) private var nextUpRecentOnly = false
     @AppStorage(HomeRowKind.orderStorageKey) private var homeRowOrder = HomeRowKind.defaultOrderRaw
     @AppStorage(HomeRowKind.hiddenStorageKey) private var homeRowHidden = HomeRowKind.defaultHiddenRaw
     @AppStorage(FeaturedHeroContent.storageKey) private var featuredHeroContent = FeaturedHeroContent.recentlyAdded.rawValue
@@ -17,6 +18,7 @@ struct TabCustomizationView: View {
     @AppStorage(PosterBadgePreferences.ratingKey) private var showsPosterRating = true
     @AppStorage(PosterBadgePreferences.qualityKey) private var showsPosterQuality = true
     @AppStorage(PosterBadgePreferences.watchedKey) private var showsPosterWatched = true
+    @AppStorage(SpoilerProtection.key) private var hidesSpoilers = false
     @AppStorage(AppTab.showsTitlesStorageKey) private var showsTabNames = true
     @AppStorage(AppTab.dockLibrariesStorageKey) private var dockLibraryIDsRaw = ""
     @AppStorage(AppTab.startTabStorageKey) private var startTabRaw = AppTab.home.rawValue
@@ -69,6 +71,9 @@ struct TabCustomizationView: View {
 
             Section {
                 Toggle(AppLanguage.string("settings.combine_continue", default: "Combine Continue Watching and Next Up"), isOn: gatedMergeBinding)
+                if !session.isEveyServer, !session.isEmbyServer, !session.isSiloServer {
+                    Toggle("Next Up: Only Shows Watched in the Last 3 Months", isOn: $nextUpRecentOnly)
+                }
             } footer: {
                 Text(homeFooterCopy)
             }
@@ -96,6 +101,7 @@ struct TabCustomizationView: View {
                 Toggle(AppLanguage.string("settings.community_rating", default: "Community Rating"), isOn: $showsPosterRating)
                 Toggle(AppLanguage.string("settings.quality_badges", default: "Quality Badges"), isOn: $showsPosterQuality)
                 Toggle(AppLanguage.string("settings.watched_mark", default: "Watched Mark"), isOn: $showsPosterWatched)
+                Toggle("Hide Spoilers for Unwatched Episodes", isOn: $hidesSpoilers)
             } header: {
                 Text(AppLanguage.string("settings.poster_badges", default: "Poster Badges"))
             } footer: {
@@ -263,6 +269,9 @@ struct TabCustomizationView: View {
             }
         }
         #endif
+        .onChange(of: nextUpRecentOnly) {
+            Task { await session.refreshHome() }
+        }
         .onChange(of: mergeContinueAndNextUp) {
             Task {
                 await session.refreshHome()
