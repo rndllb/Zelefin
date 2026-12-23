@@ -19,8 +19,8 @@ enum WidgetPublisher {
         if session.isSignedIn, !session.isReviewDemo, let current = session.library, let url = session.session?.serverURL {
             library = current
             serverURL = url
-            for item in session.homeLayout.sections.flatMap(\.items)
-            where items.count < limit && item.queueKind != nil && seen.insert(item.id).inserted {
+            for item in session.homeLayout.sections.filter({ $0.id == "continue" || $0.id == "next-up" }).flatMap(\.items)
+            where items.count < limit && seen.insert(item.id).inserted {
                 items.append(item)
             }
         }

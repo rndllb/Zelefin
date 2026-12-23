@@ -42473,6 +42473,7 @@
       }
     },
     "ui.operating_system" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {

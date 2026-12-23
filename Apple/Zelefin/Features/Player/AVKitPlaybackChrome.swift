@@ -1355,10 +1355,11 @@ private struct AVKitTimelineChrome: View {
     }
 }
 
-private struct TrickplayTilePreview: View {
+struct TrickplayTilePreview: View {
     let url: URL
     let info: TrickplayInfo
     let time: TimeInterval
+    var width: CGFloat = 160
 
     var body: some View {
         let cell = info.cell(at: time)
@@ -1366,7 +1367,7 @@ private struct TrickplayTilePreview: View {
         let thumbH = CGFloat(max(info.thumbnailHeight, 1))
         let tileW = thumbW * CGFloat(max(info.tileWidth, 1))
         let tileH = thumbH * CGFloat(max(info.tileHeight, 1))
-        let previewW: CGFloat = 160
+        let previewW = width
         let previewH = previewW * (thumbH / thumbW)
         AsyncImage(url: url) { image in
             image
@@ -1393,9 +1394,10 @@ private struct TrickplayTilePreview: View {
 }
 
 /// One frame cut from an Emby BIF. Nothing shows when the server has not generated thumbnails.
-private struct BIFFramePreview: View {
+struct BIFFramePreview: View {
     let url: URL
     let time: TimeInterval
+    var width: CGFloat = 160
     @State private var image: UIImage?
 
     var body: some View {
@@ -1405,7 +1407,7 @@ private struct BIFFramePreview: View {
                     .resizable()
                     .interpolation(.low)
                     .scaledToFit()
-                    .frame(width: 160)
+                    .frame(width: width)
                     .clipShape(PosterMetrics.tagShape)
                     .overlay {
                         PosterMetrics.tagShape

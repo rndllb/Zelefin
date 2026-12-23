@@ -413,6 +413,32 @@ final class SessionStore {
             password: password,
             serverType: current.isEveyServer ? .evey : current.isEmbyServer ? .emby : .jellyfin
         )
+        try await openPendingEveyProfile()
+    }
+
+    /// Whether this device can show a code that another signed-in user approves. Silo has no Quick Connect, and
+    /// Jellyfin and Emby administrators can turn it off.
+    func canAddUserWithQuickConnect() async -> Bool {
+        guard let current = session, !isSiloServer else { return false }
+        if current.isEveyServer { return true }
+        if current.isEmbyServer {
+            return (try? await EmbyAPI.quickConnectEnabled(at: current.serverURL, deviceID: DeviceIdentity.deviceID())) == true
+        }
+        guard let client else { return false }
+        return (try? await QuickConnectClient.isEnabled(on: client)) == true
+    }
+
+    func addUserUsingQuickConnect(presentCode: @escaping @MainActor @Sendable (String) -> Void) async throws {
+        guard let current = session else { throw ZelefinError.missingUser }
+        try await connectUsingQuickConnect(
+            serverAddress: current.serverURL.absoluteString,
+            serverType: current.isEveyServer ? .evey : current.isEmbyServer ? .emby : .jellyfin,
+            presentCode: presentCode
+        )
+        try await openPendingEveyProfile()
+    }
+
+    private func openPendingEveyProfile() async throws {
         // The profile picker only exists on the sign-in screen, so a signed-in app opens the account's
         // main profile; the others are one tap away in Profile.
         if let pending = pendingEveySignIn {

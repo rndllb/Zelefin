@@ -117,7 +117,7 @@ struct RootView: View {
         } else if session.isSignedIn {
             MainTabView()
                 .fullScreenCover(isPresented: Binding(
-                    get: { session.needsFirstRunSetup },
+                    get: { session.needsFirstRunSetup && !AddUserPopup.shared.isUp },
                     set: { if !$0 { session.completeFirstRunSetup() } }
                 )) {
                     FirstRunSetupView()

@@ -311,6 +311,11 @@ sealed interface PlayerDirective {
 data class AddAccountState(
     val busy: Boolean = false,
     val message: String? = null,
+    /** A Quick Connect attempt is on screen; [code] arrives once the server issues it. */
+    val quickConnect: Boolean = false,
+    val code: String? = null,
+    /** The user was added, or a profile picker took over: the pop-up can close. */
+    val added: Boolean = false,
 )
 
 private class PendingEveySignIn(
@@ -378,6 +383,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     private var lastReported = 0.0
     private var localPlan: PlaybackPlan? = null
     private var quickConnectJob: Job? = null
+    private var addAccountJob: Job? = null
     /** A Silo sign-in waiting on the "Who's watching?" pick. */
     private var siloPending: PendingSiloSignIn? = null
     private var siloJob: Job? = null
@@ -2373,25 +2379,28 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetAddAccount() {
+        addAccountJob?.cancel()
+        addAccountJob = null
         _state.update { it.copy(addAccount = AddAccountState()) }
     }
 
     /** Signs in another user without dropping the current one (iOS `AddAccountView`). */
     fun addAccount(rawUrl: String, username: String, password: String) {
         _state.update { it.copy(addAccount = AddAccountState(busy = true)) }
-        viewModelScope.launch {
+        addAccountJob?.cancel()
+        addAccountJob = viewModelScope.launch {
             runCatching {
                 val url = ServerAddress.resolve(rawUrl)
                 val name = username.trim()
                 if (name.isEmpty()) throw ZelefinException.server("Enter a username.")
                 if (isSiloSignIn(url, name)) {
                     openSiloPicker(url, name, password)
-                    _state.update { it.copy(addAccount = AddAccountState()) }
+                    _state.update { it.copy(addAccount = AddAccountState(added = true)) }
                     return@runCatching
                 }
                 if (_state.value.isEveyServer || EveyApi.detect(url) != null) {
                     openEveyPicker(url, name, password)
-                    _state.update { it.copy(addAccount = AddAccountState()) }
+                    _state.update { it.copy(addAccount = AddAccountState(added = true)) }
                     return@runCatching
                 }
                 if (isEmbyAddress(url, required = false)) {
@@ -2399,27 +2408,75 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                     val session = embySession(url, library, library.login(name, password), name)
                     vault.save(session)
                     activate(session)
+                    _state.update { it.copy(addAccount = AddAccountState(added = true)) }
                     return@runCatching
                 }
                 val library = JellyfinLibrary(getApplication(), url)
-                val result = library.login(name, password)
-                val user = result.user ?: throw ZelefinException.missingUser()
-                val isSilo = library.detectSiloServer() == true
-                val session = SavedSession(
-                    serverUrl = url,
-                    accessToken = result.accessToken.orEmpty(),
-                    userId = user.id.toString(),
-                    userName = SavedSession.displayName(user.name ?: name, isSilo),
-                    deviceId = vault.deviceId,
-                    userImageTag = user.primaryImageTag,
-                    serverName = user.serverName,
-                    isSiloServer = isSilo,
-                )
-                vault.save(session)
-                activate(session)
+                addJellyfinUser(url, library, library.login(name, password), name)
             }.onFailure { error ->
                 if (error is CancellationException) throw error
                 _state.update { it.copy(addAccount = it.addAccount.copy(busy = false, message = error.message ?: "Something went wrong.")) }
+            }
+        }
+    }
+
+    private suspend fun addJellyfinUser(url: String, library: JellyfinLibrary, result: org.jellyfin.sdk.model.api.AuthenticationResult, fallbackName: String) {
+        val user = result.user ?: throw ZelefinException.missingUser()
+        val isSilo = library.detectSiloServer() == true
+        val session = SavedSession(
+            serverUrl = url,
+            accessToken = result.accessToken.orEmpty(),
+            userId = user.id.toString(),
+            userName = SavedSession.displayName(user.name ?: fallbackName, isSilo),
+            deviceId = vault.deviceId,
+            userImageTag = user.primaryImageTag,
+            serverName = user.serverName,
+            isSiloServer = isSilo,
+        )
+        vault.save(session)
+        activate(session)
+        _state.update { it.copy(addAccount = AddAccountState(added = true)) }
+    }
+
+    /** Whether the signed-in server lets a new user sign in here with a code approved on another device. */
+    suspend fun canAddUserWithQuickConnect(): Boolean {
+        val session = _state.value.session ?: return false
+        if (_state.value.isSiloServer || session.isEmbyServer) return false
+        if (session.isEveyServer) return true
+        return runCatching { jellyfinClient().quickConnectEnabled() }.getOrDefault(false)
+    }
+
+    /** Add User by Quick Connect: shows a code and waits for the new user to approve it where they are signed in. */
+    fun addAccountWithQuickConnect() {
+        val current = _state.value.session ?: return
+        addAccountJob?.cancel()
+        _state.update { it.copy(addAccount = AddAccountState(busy = true, quickConnect = true)) }
+        addAccountJob = viewModelScope.launch {
+            runCatching {
+                val url = current.serverUrl
+                if (current.isEveyServer) {
+                    val handshake = EveyApi.quickConnectInitiate(url)
+                    _state.update { it.copy(addAccount = it.addAccount.copy(code = handshake.code)) }
+                    val deadline = System.currentTimeMillis() + 5 * 60_000
+                    while (System.currentTimeMillis() < deadline) {
+                        val login = EveyApi.quickConnectCheck(url, handshake.secret)
+                        if (login != null) {
+                            openEveyPicker(url, login)
+                            _state.update { it.copy(addAccount = AddAccountState(added = true)) }
+                            return@runCatching
+                        }
+                        delay(2000)
+                    }
+                    throw ZelefinException.quickConnectExpired()
+                }
+                // A library of its own: the signed-in one stays as it is until the new user is in.
+                val library = JellyfinLibrary(getApplication(), url)
+                val handshake = library.startQuickConnect()
+                _state.update { it.copy(addAccount = it.addAccount.copy(code = handshake.code)) }
+                addJellyfinUser(url, library, library.waitForQuickConnect(handshake), "Jellyfin")
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                _state.update { it.copy(addAccount = AddAccountState(message = error.message ?: "Something went wrong.")) }
             }
         }
     }

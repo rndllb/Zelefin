@@ -890,6 +890,8 @@ private fun DeviceAccountsTopic(state: ZelefinUiState) {
     val session = state.session
     val silo = state.isSiloServer
     val addTitle = if (silo) "Add Account" else "Add User"
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddUserDialog { adding = false }
     SettingsCard {
         session?.let { current ->
             DeviceAccountRow(current, subtitle = "Signed in", current = true, onClick = null)
@@ -908,10 +910,7 @@ private fun DeviceAccountsTopic(state: ZelefinUiState) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = SettingsRowHeight)
-                .clickable {
-                    model.resetAddAccount()
-                    model.openSettingsTopic(AddAccountTopicId)
-                }
+                .clickable { adding = true }
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1174,61 +1173,6 @@ private fun AccountPinField(value: String, onChange: (String) -> Unit, placehold
     )
 }
 
-/** iOS `AddAccountView`: sign in another user on the server already in use. */
-@Composable
-private fun AddAccountTopic(state: ZelefinUiState) {
-    val model: ZelefinModel = viewModel()
-    val add = state.addAccount
-    val serverUrl = state.session?.serverUrl.orEmpty()
-    val serverLabel = state.session?.displayServer?.takeIf { it.isNotBlank() } ?: "Jellyfin"
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    DisposableEffect(Unit) { onDispose { model.resetAddAccount() } }
-    SettingsHeader(stringResource(R.string.settings_server))
-    SettingsCard {
-        InfoLine(stringResource(R.string.settings_server), serverLabel)
-    }
-    SettingsFooter(
-        if (state.isSiloServer) "Sign in as username#profile to add another household profile on this Silo server."
-        else "New users are added on the server you’re already using.",
-    )
-    SettingsHeader(stringResource(R.string.connect_sign_in))
-    val canSubmit = serverUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty() && !add.busy
-    SettingsCard {
-        SettingsTextField(
-            label = "",
-            value = username,
-            icon = Icons.Outlined.Person,
-            onChange = { username = it },
-            placeholder = if (state.isSiloServer) "username#profile" else "Username",
-            keyboard = KeyboardType.Text,
-            ime = ImeAction.Next,
-        )
-        CardDivider()
-        SettingsTextField(
-            label = "",
-            value = password,
-            icon = Icons.Outlined.Lock,
-            onChange = { password = it },
-            placeholder = "Password",
-            password = true,
-            keyboard = KeyboardType.Password,
-            ime = ImeAction.Go,
-            onIme = { if (canSubmit) model.addAccount(serverUrl, username, password) },
-        )
-        SettingsCardDivider()
-        SettingsButton(if (state.isSiloServer) "Add Account" else "Add User", primary = true, destructive = false, enabled = canSubmit, busy = add.busy) {
-            model.addAccount(serverUrl, username, password)
-        }
-        add.message?.let { AddAccountMessage(it) }
-    }
-}
-
-@Composable
-private fun AddAccountMessage(text: String) {
-    Text(text, color = IOSColors.red, fontFamily = ZelefinFont, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
-}
-
 @Composable
 fun SettingsTopicScreen(
     id: String,
@@ -1266,7 +1210,6 @@ fun SettingsTopicScreen(
         "activity" -> "Activity Log"
         "backups" -> "Backups"
         "branding" -> "Branding"
-        AddAccountTopicId -> if (state.isSiloServer) "Add Account" else "Add User"
         else -> when {
             id.startsWith("user:") -> "User"
             id.startsWith("scheduled-task:") -> "Task"
@@ -1329,7 +1272,6 @@ fun SettingsTopicScreen(
             "metadata" -> MetadataTopic()
             "sessions" -> SessionsTopic(state)
             "about" -> AboutTopic()
-            AddAccountTopicId -> AddAccountTopic(state)
             "notifications" -> NotificationsTopic(state, plugins)
             "plugins" -> PluginsTopic(state, plugins)
             "network" -> NetworkTopic(state)

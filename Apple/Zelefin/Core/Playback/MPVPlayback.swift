@@ -204,7 +204,7 @@ final class MPVPlayback {
 
     private func applyDrawableSize(_ size: CGSize) {
         #if targetEnvironment(macCatalyst)
-        guard let metal = displayLayer as? MPVMetalLayer else { return }
+        let metal = displayLayer
         let scale = max(metal.contentsScale, 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

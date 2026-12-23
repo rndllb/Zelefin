@@ -29,7 +29,7 @@ enum DeviceIdentity {
         if size > 0 {
             var model = [CChar](repeating: 0, count: size)
             sysctlbyname("hw.model", &model, &size, nil, 0)
-            let value = String(cString: model)
+            let value = String(decoding: model.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
             if !value.isEmpty { return value }
         }
         #endif

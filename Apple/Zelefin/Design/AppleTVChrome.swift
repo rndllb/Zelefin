@@ -2479,6 +2479,7 @@ enum PosterGridLayout {
     /// The width grids size themselves against: the measured page when there is one. Apple TV
     /// pages carried no measured layout, so they fell back to a phone width and every catalog
     /// grid clamped to its three-column minimum with posters stretched across the TV.
+    @MainActor
     static func resolvedWidth(for layout: ZelefinSidebarLayout) -> CGFloat {
         if layout.expandedWidth > 1 {
             return layout.expandedWidth
@@ -2493,6 +2494,7 @@ enum PosterGridLayout {
         #endif
     }
 
+    @MainActor
     static func columns(for layout: ZelefinSidebarLayout) -> [GridItem] {
         #if targetEnvironment(macCatalyst)
         // Adaptive columns size from the grid's own width, so a page opened from another page gets
@@ -2517,6 +2519,7 @@ enum PosterGridLayout {
         return max(1, Int((inner + PosterMetrics.rowSpacing) / cell))
     }
 
+    @MainActor
     static func landscapeColumns(for layout: ZelefinSidebarLayout) -> [GridItem] {
         let count = landscapeColumnCount(expandedWidth: resolvedWidth(for: layout))
         return Array(repeating: GridItem(.flexible(), spacing: PosterMetrics.rowSpacing), count: count)
@@ -2529,6 +2532,7 @@ enum PosterGridLayout {
         return max(2, Int((inner + PosterMetrics.rowSpacing) / cell))
     }
 
+    @MainActor
     static func squareColumns(for layout: ZelefinSidebarLayout) -> [GridItem] {
         let count = squareColumnCount(expandedWidth: resolvedWidth(for: layout))
         return Array(repeating: GridItem(.flexible(), spacing: 18), count: count)

@@ -19,8 +19,8 @@ struct DeviceAccountsView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                NavigationLink {
-                    AddAccountView()
+                Button {
+                    AddUserPopup.present(session)
                 } label: {
                     Label(addUserTitle, systemImage: "person.badge.plus")
                 }

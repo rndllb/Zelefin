@@ -697,10 +697,10 @@ final class PlayerModel {
         // Scrubber / progress follow the TV playhead while AirPlaying.
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         airPlayRelayTimeObserver = relay.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            guard let self, self.isAirPlayingExternally else { return }
             let seconds = time.seconds
             guard seconds.isFinite else { return }
             Task { @MainActor in
+                guard let self, self.isAirPlayingExternally else { return }
                 self.currentTime = seconds
                 self.isPaused = self.airPlayRelay?.rate == 0
             }

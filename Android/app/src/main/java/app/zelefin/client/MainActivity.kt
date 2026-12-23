@@ -64,7 +64,6 @@ import app.zelefin.client.ui.SiloPinDialog
 import app.zelefin.client.ui.SiloProfilePickerScreen
 import app.zelefin.client.ui.PlayerScreen
 import app.zelefin.client.ui.ProfileScreen
-import app.zelefin.client.ui.AddAccountTopicId
 import app.zelefin.client.ui.SettingsBarAction
 import app.zelefin.client.ui.SettingsScreen
 import app.zelefin.client.ui.SettingsTopicScreen
@@ -462,6 +461,7 @@ class MainActivity : AppCompatActivity() {
                     if (state.busy && state.screen == Screen.Connect) {
                         CircularProgressIndicator(color = ZelefinCyan, modifier = Modifier.align(Alignment.Center))
                     }
+                    app.zelefin.client.ui.SubtitleSetupPrompt(state)
                     state.siloPicker?.let { picker ->
                         SiloProfilePickerScreen(picker, onChoose = model::chooseSiloProfile, onCancel = model::cancelSiloPicker)
                     }
@@ -752,7 +752,6 @@ private fun Screen.settingsBar(): SettingsBarAction = when (this) {
     is Screen.Settings -> SettingsBarAction.Done
     is Screen.Profile -> if (returnTo.isPageSheet()) SettingsBarAction.Back else SettingsBarAction.Done
     is Screen.SettingsTopic -> when {
-        !backTo.isPageSheet() && id == AddAccountTopicId -> SettingsBarAction.Cancel
         !backTo.isPageSheet() -> SettingsBarAction.Done
         else -> SettingsBarAction.Back
     }

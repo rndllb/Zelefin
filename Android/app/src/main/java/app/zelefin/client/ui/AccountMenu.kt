@@ -76,7 +76,6 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-const val AddAccountTopicId = "add-account"
 const val DeviceAccountsTopicId = "device-accounts"
 
 private val Destructive = Color(0xFFFF453A)
@@ -97,6 +96,8 @@ fun AccountAvatarMenu(
     val appState by model.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     var quickConnect by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddUserDialog { adding = false }
     if (quickConnect && session != null) {
         QuickConnectDialog(session.userName, text = appState.isEveyServer) { quickConnect = false }
     }
@@ -161,8 +162,7 @@ fun AccountAvatarMenu(
                 },
                 onAdd = {
                     open = false
-                    model.resetAddAccount()
-                    model.openSettingsTopic(AddAccountTopicId)
+                    adding = true
                 },
                 onSettings = {
                     open = false

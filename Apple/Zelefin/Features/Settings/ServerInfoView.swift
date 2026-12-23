@@ -14,7 +14,6 @@ struct ServerInfoView: View {
                 LabeledContent(AppLanguage.string("ui.server_name", default: "Server name"), value: display(snapshot.serverName))
                 LabeledContent(AppLanguage.string("ui.product", default: "Product"), value: display(snapshot.product))
                 LabeledContent("Version", value: display(snapshot.version))
-                LabeledContent(AppLanguage.string("ui.operating_system", default: "Operating system"), value: display(snapshot.operatingSystem))
                 LabeledContent(AppLanguage.string("ui.active_url", default: "Active URL"), value: display(snapshot.activeURL))
                 LabeledContent(AppLanguage.string("ui.local_address", default: "Local address"), value: display(snapshot.localAddress))
             } footer: {
@@ -54,7 +53,6 @@ struct ServerInfoView: View {
             serverName: session.serverName ?? session.session?.serverName,
             product: productLabel(productName: nil),
             version: session.session?.serverVersion,
-            operatingSystem: nil,
             activeURL: session.activeServerURL?.absoluteString,
             localAddress: nil
         )
@@ -82,7 +80,6 @@ struct ServerInfoView: View {
                 next.serverName = nonEmpty(info.serverName) ?? next.serverName
                 next.version = nonEmpty(info.version) ?? next.version
                 next.product = productLabel(productName: info.productName)
-                next.operatingSystem = nonEmpty(info.operatingSystem)
                 next.localAddress = nonEmpty(info.localAddress)
             }
 
@@ -91,10 +88,6 @@ struct ServerInfoView: View {
                     next.serverName = nonEmpty(system.serverName) ?? next.serverName
                     next.version = nonEmpty(system.version) ?? next.version
                     next.product = productLabel(productName: system.productName)
-                    next.operatingSystem =
-                        nonEmpty(system.operatingSystemDisplayName)
-                        ?? nonEmpty(system.operatingSystem)
-                        ?? next.operatingSystem
                     next.localAddress = nonEmpty(system.localAddress) ?? next.localAddress
                 }
             }
@@ -122,7 +115,6 @@ private struct ServerInfoSnapshot: Equatable {
     var serverName: String?
     var product: String?
     var version: String?
-    var operatingSystem: String?
     var activeURL: String?
     var localAddress: String?
 
@@ -130,7 +122,6 @@ private struct ServerInfoSnapshot: Equatable {
         serverName: nil,
         product: nil,
         version: nil,
-        operatingSystem: nil,
         activeURL: nil,
         localAddress: nil
     )

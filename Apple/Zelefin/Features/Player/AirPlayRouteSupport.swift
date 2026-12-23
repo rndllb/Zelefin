@@ -22,6 +22,7 @@ enum AirPlayExternalMetadata {
         return items
     }
 
+    @MainActor
     static func apply(to playerItem: AVPlayerItem, item: MediaItem) {
         playerItem.externalMetadata = items(for: item)
     }

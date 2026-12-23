@@ -905,7 +905,6 @@ enum ProfileSheet: String, Identifiable {
     case syncplay
     case scheduledTasks
     case settings
-    case addUser
     case weather
 
     var id: String { rawValue }
@@ -1024,7 +1023,7 @@ enum ProfilePresentation {
         }
     }
 
-    private static func topViewController() -> UIViewController? {
+    static func topViewController() -> UIViewController? {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
@@ -1113,7 +1112,7 @@ struct ProfileMenu: View {
                         ? { ProfilePresentation.show(.scheduledTasks) }
                         : nil,
                     onWeather: showsPill ? { ProfilePresentation.show(.weather) } : nil,
-                    onAddUser: { ProfilePresentation.show(.addUser) },
+                    onAddUser: { [session] in AddUserPopup.present(session) },
                     onSettings: { ProfilePresentation.show(.settings) },
                     onSignOut: { Task { await session.signOut() } },
                     onSwitchTo: { account in
@@ -1527,9 +1526,6 @@ struct ProfileSheetContainer: View {
                     WeatherCityView(pluginID: pluginID)
                         .onDisappear { Task { await EveyWeatherStore.shared.load(session, force: true) } }
                 }
-            case .addUser:
-                AddAccountView()
-                    .profileSheetToolbar(AppLanguage.string("common.cancel", default: "Cancel")) { ProfilePresentation.dismiss() }
             }
         }
     }

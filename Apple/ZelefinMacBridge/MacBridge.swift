@@ -35,13 +35,12 @@ final class ZelefinMacBridge: NSObject {
             object: nil
         )
         // Launch has no events yet, so the first few seconds are covered by a timer too.
-        var remaining = 25
+        let timerEnd = Date().addingTimeInterval(5)
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 NSApp.windows.forEach { self?.apply(to: $0) }
             }
-            remaining -= 1
-            if remaining <= 0 { timer.invalidate() }
+            if Date() >= timerEnd { timer.invalidate() }
         }
         // Opening a page shows the sidebar button again without a window event to catch it on, so
         // the toolbar is checked when it gains an item and a few times a second. That only reads a

@@ -2,8 +2,7 @@ import MediaPlayer
 import UIKit
 
 /// Lock Screen, Control Center, headphone and media-key controls for the MPV player. AVKit playback
-/// publishes its own. Left out on Apple TV, where the player already handles the remote's buttons and
-/// these commands would act on the same press a second time.
+/// publishes its own. On Apple TV this is also what puts the player on a nearby iPhone's Lock Screen.
 @MainActor
 final class NowPlayingControls {
     static let shared = NowPlayingControls()
@@ -12,9 +11,20 @@ final class NowPlayingControls {
     private var updates: Task<Void, Never>?
     private var artwork: MPMediaItemArtwork?
     private var targets: [(MPRemoteCommand, Any)] = []
+    private var lastPlayPause: (fromSiriRemote: Bool, at: Date)?
+
+    /// On Apple TV one press of the Siri Remote reaches both the player's controls and these commands,
+    /// so whichever hears it second stands down. Repeated presses from one place all count.
+    func acceptPlayPause(fromSiriRemote: Bool) -> Bool {
+        let now = Date()
+        if let last = lastPlayPause, last.fromSiriRemote != fromSiriRemote, now.timeIntervalSince(last.at) < 0.6 {
+            return false
+        }
+        lastPlayPause = (fromSiriRemote, now)
+        return true
+    }
 
     func attach(_ player: PlayerModel, artworkURL: URL?) {
-        #if !os(tvOS)
         clear()
         self.player = player
         addCommands()
@@ -34,7 +44,6 @@ final class NowPlayingControls {
             artwork = Self.artwork(from: image)
             publish()
         }
-        #endif
     }
 
     /// Ignored unless `player` is the one being shown, so a finished episode can't clear the next one.
@@ -82,9 +91,15 @@ final class NowPlayingControls {
         let center = MPRemoteCommandCenter.shared()
         center.skipForwardCommand.preferredIntervals = [NSNumber(value: PlaybackPreferences.skipForward)]
         center.skipBackwardCommand.preferredIntervals = [NSNumber(value: PlaybackPreferences.skipBackward)]
-        add(center.playCommand) { player, _ in if player.isPaused { player.togglePlayPause() } }
-        add(center.pauseCommand) { player, _ in if !player.isPaused { player.togglePlayPause() } }
-        add(center.togglePlayPauseCommand) { player, _ in player.togglePlayPause() }
+        add(center.playCommand) { [weak self] player, _ in
+            if player.isPaused, self?.acceptPlayPause(fromSiriRemote: false) == true { player.togglePlayPause() }
+        }
+        add(center.pauseCommand) { [weak self] player, _ in
+            if !player.isPaused, self?.acceptPlayPause(fromSiriRemote: false) == true { player.togglePlayPause() }
+        }
+        add(center.togglePlayPauseCommand) { [weak self] player, _ in
+            if self?.acceptPlayPause(fromSiriRemote: false) == true { player.togglePlayPause() }
+        }
         add(center.skipForwardCommand) { player, _ in player.skip(by: PlaybackPreferences.skipForward) }
         add(center.skipBackwardCommand) { player, _ in player.skip(by: -PlaybackPreferences.skipBackward) }
         add(center.changePlaybackPositionCommand) { player, position in
