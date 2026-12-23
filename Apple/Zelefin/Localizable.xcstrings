@@ -116,6 +116,9 @@
     "%@ plugin" : {
 
     },
+    "%@ Server" : {
+
+    },
     "%@ stored the file on the server. The subtitle list on this title is updated." : {
       "localizations" : {
         "ar" : {
@@ -9371,6 +9374,7 @@
 
     },
     "Downloads from Open Subtitles onto this Jellyfin server. Perfect match uses the file hash." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14574,6 +14578,9 @@
     "On Now" : {
 
     },
+    "On This Device" : {
+
+    },
     "Only one skip plugin can be enabled at a time. %@ is enabled." : {
       "localizations" : {
         "ar" : {
@@ -18247,6 +18254,9 @@
         }
       }
     },
+    "Saved on This Device" : {
+
+    },
     "Saved recordings from this server will show up here." : {
 
     },
@@ -19313,6 +19323,9 @@
 
     },
     "Seasons" : {
+
+    },
+    "Select one to remove it." : {
 
     },
     "Separate genres and tags with commas." : {
@@ -30536,6 +30549,9 @@
       }
     },
     "This Connection" : {
+
+    },
+    "This Device" : {
 
     },
     "This server can push lock-screen alerts while Zelefin is open or closed. Restart Jellyfin after you install or remove the plugin." : {
@@ -51842,6 +51858,9 @@
           }
         }
       }
+    },
+    "Use your OpenSubtitles.com account (username, not email). It sets how many subtitles you can download a day, and is saved in this device's Keychain." : {
+
     },
     "Waiting for approval." : {
 

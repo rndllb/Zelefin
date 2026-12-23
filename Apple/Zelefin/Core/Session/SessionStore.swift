@@ -104,9 +104,15 @@ final class SessionStore {
         )
     }
 
+    /// Anyone can add a subtitle for their own device.
     func shouldShowAddSubtitles(for item: MediaItem) -> Bool {
-        // Silo's Jellyfin-compatible API delivers subtitles but has no remote subtitle search.
-        guard !isSiloServer else { return false }
+        item.supportsRemoteSubtitles && !item.isYouTube
+    }
+
+    /// Saving onto the server, for everyone who uses it, still takes the server's permission.
+    func canSaveSubtitlesToServer(for item: MediaItem) -> Bool {
+        // Evey has no such search. Silo's Jellyfin-compatible API delivers subtitles but has no remote subtitle search.
+        guard !isSiloServer, !isEveyServer else { return false }
         return RemoteSubtitleOffer.shouldShowAddSubtitles(
             canManageSubtitles: canManageSubtitles,
             pluginAvailable: openSubtitlesAvailable,

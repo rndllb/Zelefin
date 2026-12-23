@@ -28,6 +28,10 @@ settings:
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+# Optional keys kept out of git: put OPENSUBTITLES_API_KEY = ... in Secrets.xcconfig.
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
 packages:
   JellyfinAPI:
     url: https://github.com/jellyfin/jellyfin-sdk-swift.git
@@ -121,6 +125,7 @@ targets:
     info:
       path: Zelefin/Info.plist
       properties:
+        OpenSubtitlesAPIKey: $(OPENSUBTITLES_API_KEY)
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
             CFBundleURLName: app.zelefin.client

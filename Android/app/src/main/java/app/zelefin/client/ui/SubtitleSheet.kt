@@ -1,6 +1,13 @@
 package app.zelefin.client.ui
 
 import app.zelefin.client.R
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import app.zelefin.client.plugins.DeviceSubtitles
+import app.zelefin.client.plugins.OpenSubtitlesAccount
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,12 +64,48 @@ internal fun OpenSubtitlesSheet(
     var saved by remember(item.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val emby = plugins.state.value.isEmbyServer
+    val context = LocalContext.current
+    val account = remember { OpenSubtitlesAccount(context) }
+    val serverName = if (emby) "Emby" else "Jellyfin"
+    val serverAllowed = plugins.state.value.canSaveSubtitlesToServer(item.kind)
+    var onDevice by remember(item.id) { mutableStateOf(true) }
+    var accountRevision by remember { mutableIntStateOf(0) }
+    var kept by remember(item.id) { mutableStateOf(DeviceSubtitles.entries(context, item)) }
+    var shortWarning by remember(item.id) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(item.id, language.code, perfectMatch) {
+    fun keep(data: ByteArray, format: String, name: String) {
+        DeviceSubtitles.add(context, data, format, name, language.code, item)
+        shortWarning = DeviceSubtitles.earlyEnd(data, item.runtime)?.let { end ->
+            fun clock(seconds: Double) = android.text.format.DateUtils.formatElapsedTime(seconds.toLong())
+            "Saved, but the last line is at ${clock(end)} and this video runs ${clock(item.runtime!!)}. " +
+                "It may be for a short or an extra. If so, remove it here and pick another result."
+        }
+        kept = DeviceSubtitles.entries(context, item)
+        saved = true
+        onSaved()
+    }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: uri.lastPathSegment.orEmpty()
+            val data = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+            keep(data, name.substringAfterLast('.', ""), name.substringBeforeLast('.'))
+        } catch (failure: Exception) {
+            error = failure.message ?: "That file didn’t open."
+        }
+    }
+
+    LaunchedEffect(item.id, language.code, perfectMatch, onDevice, accountRevision) {
         searching = true
         matches = emptyList()
         try {
-            matches = plugins.searchSubtitles(item.id, language.code, perfectMatch)
+            matches = when {
+                !onDevice -> plugins.searchSubtitles(item.id, language.code, perfectMatch)
+                account.apiKey != null -> account.search(item, language.code)
+                else -> emptyList()
+            }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (failure: Throwable) {
@@ -76,9 +119,13 @@ internal fun OpenSubtitlesSheet(
         downloadingId = match.id
         scope.launch {
             try {
-                plugins.downloadSubtitle(item.id, match.id)
-                saved = true
-                onSaved()
+                if (onDevice) {
+                    keep(account.download(match.id), "srt", match.title)
+                } else {
+                    plugins.downloadSubtitle(item.id, match.id)
+                    saved = true
+                    onSaved()
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Throwable) {
@@ -110,11 +157,19 @@ internal fun OpenSubtitlesSheet(
                         languageOpen = false
                     },
                 )
-                SheetGroupDivider()
-                SheetToggleRow("Perfect match only", perfectMatch, enabled = true) { perfectMatch = it }
+                if (serverAllowed) {
+                    SheetGroupDivider()
+                    SheetToggleRow("Save on the $serverName server", !onDevice, enabled = true) { onDevice = !it }
+                }
+                if (!onDevice) {
+                    SheetGroupDivider()
+                    SheetToggleRow("Perfect match only", perfectMatch, enabled = true) { perfectMatch = it }
+                }
             }
             Text(
-                if (emby) {
+                if (onDevice) {
+                    "Kept on this device only. Nothing changes on your server."
+                } else if (emby) {
                     "Searches this Emby server’s subtitle providers and saves the file onto the server. Perfect match uses the file hash."
                 } else {
                     stringResource(R.string.ui_downloads_from_open_subtitles_onto_this_jellyfin)
@@ -124,6 +179,19 @@ internal fun OpenSubtitlesSheet(
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
+            if (onDevice) {
+                OpenSubtitlesAccountSection { accountRevision += 1 }
+                Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill).padding(horizontal = 16.dp)) {
+                    SettingsActionRow("Import a Subtitle File") { importer.launch(arrayOf("*/*")) }
+                    kept.forEach { entry ->
+                        SettingsActionRow("Remove ${entry.name}", destructive = true) {
+                            DeviceSubtitles.remove(context, entry)
+                            kept = DeviceSubtitles.entries(context, item)
+                            onSaved()
+                        }
+                    }
+                }
+            }
             Text(
                 stringResource(R.string.ui_results),
                 color = SubtitleCaption,
@@ -137,7 +205,7 @@ internal fun OpenSubtitlesSheet(
                         CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     }
                     matches.isEmpty() -> Text(
-                        if (perfectMatch) "No hash match for this file in ${language.name}." else "No ${language.name} subtitles for this title.",
+                        if (onDevice && account.apiKey == null) "Sign in to OpenSubtitles to search." else if (perfectMatch && !onDevice) "No hash match for this file in ${language.name}." else "No ${language.name} subtitles for this title.",
                         color = SubtitleCaption,
                         fontFamily = ZelefinFont,
                         fontSize = 16.sp,
@@ -182,8 +250,12 @@ internal fun OpenSubtitlesSheet(
         } else {
             ZelefinGlassAlert(
                 hazeState = hazeState,
-                title = "Subtitles saved",
-                message = "Jellyfin stored the file on the server. The subtitle list on this title is updated.",
+                title = if (onDevice && shortWarning != null) "These subtitles may not match" else "Subtitles saved",
+                message = if (onDevice) {
+                    shortWarning ?: "Saved on this device only. Zelefin uses it whenever you play this title here."
+                } else {
+                    "$serverName stored the file on the server. The subtitle list on this title is updated."
+                },
                 onDismiss = {
                     saved = false
                     onClose()

@@ -1313,6 +1313,11 @@ struct PlaybackPlan: Hashable, Sendable {
     let audioTracks: [MediaTrack]
     let subtitleTracks: [MediaTrack]
     var externalSubtitles: [ExternalSubtitleSidecar] = []
+    /// The stream index of the device subtitle to start on, if any.
+    var deviceSubtitleStart: Int? = nil
+    /// Server subtitles the player can't see in the stream, fetched only once picked. Their stream index
+    /// is the server's own.
+    var onDemandSubtitles: [ExternalSubtitleSidecar] = []
     /// The server's `MediaStream.Index` for each stream inside the file, in file order. The server
     /// numbers external subtitles among them (often first), so a file's own stream number is not the
     /// server's. Empty when the stream is not the file itself.

@@ -74,6 +74,11 @@ struct AVKitPlaybackChrome: View {
 
     var body: some View {
         GeometryReader { geo in
+            // Sideways, the controls reach past the safe area toward the screen's corners. The island
+            // sits halfway down the side, clear of both the top buttons and the timeline.
+            let landscape = geo.size.width > geo.size.height
+            let sidePadding = landscape ? 24 : horizontalPadding
+            let pastSafeArea: Edge.Set = landscape ? .horizontal : []
             let panelCeiling = min(420, max(180, geo.size.height - 58 - (controlsVisible ? 88 : 16)))
             ZStack {
                 PlayerGestureOverlay(
@@ -110,25 +115,28 @@ struct AVKitPlaybackChrome: View {
                             model.setControlsTop(top)
                         }
                     }
-                    .padding(.horizontal, horizontalPadding)
+                    .padding(.horizontal, sidePadding)
                     .padding(.top, controlsTopPadding)
                     .padding(.bottom, controlsBottomPadding)
+                    .ignoresSafeArea(.container, edges: pastSafeArea)
                     .transition(.opacity)
                 }
 
                 if let onSkipCinema {
                     skipIntro("Skip", action: onSkipCinema)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .padding(.trailing, horizontalPadding)
+                        .padding(.trailing, sidePadding)
                         .padding(.bottom, controlsVisible ? (64 + controlsBottomPadding) : (10 + controlsBottomPadding))
+                        .ignoresSafeArea(.container, edges: pastSafeArea)
                 } else if let title = model.skipPrompt?.title {
                     skipIntro(title, action: {
                         model.skipCurrentSegment()
                         revealControls()
                     })
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .padding(.trailing, horizontalPadding)
+                        .padding(.trailing, sidePadding)
                         .padding(.bottom, controlsVisible ? (64 + controlsBottomPadding) : (10 + controlsBottomPadding))
+                        .ignoresSafeArea(.container, edges: pastSafeArea)
                 }
 
                 if settingsOpen {

@@ -264,6 +264,11 @@ struct PlaybackLaunchOptions: Hashable, Sendable {
         return subtitleIndex
     }
 
+    /// The pick to ask the server for. A file on this device isn't one of its tracks.
+    var serverSubtitleIndex: Int? {
+        subtitleStreamIndex.map { $0 >= DeviceSubtitleStore.firstStreamIndex ? -1 : $0 }
+    }
+
     /// Plays from another of the title's files. Stream numbers belong to one file, so an audio or
     /// subtitle pick made on the old version doesn't carry over.
     mutating func chooseVersion(_ id: String) {

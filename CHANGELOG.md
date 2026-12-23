@@ -6,6 +6,8 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 
 ### Features
 
+- **Subtitles on your own device, on every server.** Anyone can now use Add Subtitles: search with your own OpenSubtitles.com account, or import an SRT, VTT or ASS file (not on Apple TV). The file stays on your device and follows the title across Jellyfin, Emby, Silo and Evey. You get a warning if a file ends long before the video does. People allowed to manage subtitles can still save to a Jellyfin or Emby server. (iPhone, iPad, Mac, Apple TV, Android)
+- **Wider player controls in landscape.** The timeline now stretches to the edges of the screen, and the top buttons sit in the corners. (iPhone, iPad, Android)
 - **Import watch history on Evey.** With the Switcher plugin, administrators get Settings → Import Watch History: add a Jellyfin or Plex server, choose who each person is in Evey, preview the changes, then import. (iPhone, iPad, Mac, Apple TV, Android)
 - **Match Artwork accent color.** A new accent choice: the interface takes the primary color of the title you're on, and a focused poster is ringed in its own color. On Home, the featured banner and the dock follow the featured title. (Apple TV)
 - **More button on the details page.** It opens sideways into one wide pill with every action as an icon, and Play makes room while it is open. (Apple TV)
@@ -22,6 +24,7 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 
 ### Bug fixes
 
+- **Subtitles missing on converted videos.** When Jellyfin, Emby or Evey converted a video, or an Evey subtitle was a file beside it, the MPV player had no subtitle to show. The chosen one is now downloaded and loaded; the first time can take a minute on a large file. (iPhone, iPad, Mac, Apple TV)
 - **No way out of the player.** Every state now leads out: each Back press closes one layer, then leaves the player, and there is a Close button. (Apple TV)
 - **Sort & Filter showed on title pages** with the top dock turned on. (Apple TV)
 - **Header buttons did nothing on macOS 27.** Clicks are handed to the app the way version 1.0.2 did it. (Mac)

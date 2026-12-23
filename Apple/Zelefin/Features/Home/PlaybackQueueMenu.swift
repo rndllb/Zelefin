@@ -326,7 +326,24 @@ struct TitlePlaybackMenus: View {
                         Text(AppLanguage.string("player.subtitles_off", default: "Off"))
                     }
                 }
-                if subtitles.isEmpty {
+                let device = DeviceSubtitleStore.sidecars(for: item)
+                ForEach(device, id: \.streamIndex) { sidecar in
+                    Button {
+                        session.updateLaunchOptions(for: item.id) { current in
+                            current.subtitlesDisabled = false
+                            current.subtitleIndex = sidecar.streamIndex
+                        }
+                    } label: {
+                        if !options.subtitlesDisabled,
+                           options.subtitleIndex == sidecar.streamIndex
+                            || (options.subtitleIndex == nil && sidecar.streamIndex == device.first?.streamIndex) {
+                            Label(sidecar.name, systemImage: "checkmark")
+                        } else {
+                            Text(sidecar.name)
+                        }
+                    }
+                }
+                if subtitles.isEmpty, device.isEmpty {
                     Text(didLoadTracks ? AppLanguage.string("ui.no_subtitles", default: "No subtitles") : AppLanguage.string("common.loading", default: "Loading…"))
                 } else {
                     ForEach(subtitles) { track in
@@ -337,7 +354,7 @@ struct TitlePlaybackMenus: View {
                             }
                         } label: {
                             if !options.subtitlesDisabled,
-                               options.subtitleIndex == track.id || (options.subtitleIndex == nil && track.isSelected) {
+                               options.subtitleIndex == track.id || (options.subtitleIndex == nil && track.isSelected && device.isEmpty) {
                                 Label(track.title, systemImage: "checkmark")
                             } else {
                                 Text(track.title)
@@ -355,6 +372,9 @@ struct TitlePlaybackMenus: View {
         .task(id: "\(item.id)-\(streamRevision)-\(localRevision)-\(options.mediaSourceID ?? "")") {
             await reloadTracks()
             await session.loadVersions(for: item.id)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zelefinDeviceSubtitleAdded)) { _ in
+            localRevision += 1
         }
         .onReceive(NotificationCenter.default.publisher(for: .zelefinSubtitlesSaved)) { notification in
             guard let savedID = notification.userInfo?[SubtitleCatalogRefresh.itemIDKey] as? String,

@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -995,7 +997,9 @@ internal fun PlayerChrome(
     onTimelineTop: (Float) -> Unit = {},
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val horizontal = if (wide) 28.dp else 16.dp
+    // Sideways, the controls reach past the side insets toward the screen's corners.
+    val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    val horizontal = if (landscape) 24.dp else if (wide) 28.dp else 16.dp
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.align(Alignment.Center)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 64.dp else 40.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1024,7 +1028,9 @@ internal fun PlayerChrome(
         Column(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(
+                    if (landscape) WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical) else WindowInsets.safeDrawing,
+                )
                 .padding(horizontal = horizontal)
                 .padding(top = 8.dp, bottom = 8.dp),
         ) {

@@ -119,8 +119,12 @@ data class PluginsUiState(
 
     val canManageRequests: Boolean get() = seerrUser?.canManageRequests == true
 
-    /** Jellyfin and Emby both search through their Open Subtitles plugin. */
+    /** Anyone can add a subtitle for their own device. */
     fun showsAddSubtitles(kind: app.zelefin.core.MediaKind): Boolean =
+        RemoteSubtitleOffer.supportsRemoteSubtitles(kind)
+
+    /** Saving onto the server goes through its Open Subtitles plugin and takes its permission. */
+    fun canSaveSubtitlesToServer(kind: app.zelefin.core.MediaKind): Boolean =
         (runsJellyfinPlugins || isEmbyServer) &&
             RemoteSubtitleOffer.shouldShowAddSubtitles(
                 canManageSubtitles,

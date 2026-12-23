@@ -1090,7 +1090,7 @@ final class EmbyLibraryClient: @unchecked Sendable {
         let rawChapters = extras?.chapters ?? []
         let runtime = (extras?.runTimeTicks ?? source.runTimeTicks.map(Int64.init)).map { TickClock.seconds(from: $0) }
             ?? item.runtime
-        return PlaybackPlan(
+        var plan = PlaybackPlan(
             item: item,
             streamURL: url,
             playSessionID: response.playSessionID,
@@ -1117,6 +1117,11 @@ final class EmbyLibraryClient: @unchecked Sendable {
             clientOwnsPlayhead: true,
             sourceVideo: ItemMapper.sourceVideoFacts(from: mediaStreams)
         )
+        // A converted video carries no subtitle MPV can read; see `onDemandSubtitles`.
+        if !isLive, url.path.hasSuffix(".m3u8") {
+            plan.onDemandSubtitles = streams.onDemandSubtitles(itemID: item.id, source: source)
+        }
+        return plan
     }
 
     func streamTracks(for itemID: String, mediaSourceID: String?) async -> (audio: [MediaTrack], subtitles: [MediaTrack]) {

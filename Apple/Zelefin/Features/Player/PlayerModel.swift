@@ -75,6 +75,10 @@ final class PlayerModel {
     private var didAttemptDeferredResume = false
     private var isRestoringForeground = false
     private var mpvTracks: [MPVPlayback.Track] = []
+    /// Menu numbers from here up are subtitles not downloaded yet.
+    private static let onDemandID = 200_000
+    private var fetchedSubtitles: Set<Int> = []
+    private var subtitleFetch: Task<Void, Never>?
     private var nativePictureInPictureActive = false
     private var stopWhenPictureInPictureEnds = false
     /// Bumped after background return so SwiftUI detaches and reattaches the layer.
@@ -851,7 +855,38 @@ final class PlayerModel {
     }
 
     private func applySubtitleSelection(_ id: Int?) {
-        mpv?.selectSubtitle(id)
+        subtitleFetch?.cancel()
+        guard let id, id >= Self.onDemandID else {
+            mpv?.selectSubtitle(id)
+            return
+        }
+        guard let sidecar = plan.onDemandSubtitles.first(where: { $0.streamIndex == id - Self.onDemandID }) else { return }
+        mpv?.selectSubtitle(nil)
+        subtitleFetch = Task { await fetchSubtitle(sidecar) }
+    }
+
+    /// Downloads the track here rather than letting MPV do it: Evey can take a minute to take the
+    /// text out of a large file, and playback mustn't wait on it.
+    private func fetchSubtitle(_ sidecar: ExternalSubtitleSidecar) async {
+        do {
+            let request = URLRequest(url: sidecar.url, timeoutInterval: 180)
+            let (data, response) = try await JellyfinNetworking.apiData(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw ZelefinError.server("The server answered \((response as? HTTPURLResponse)?.statusCode ?? 0).")
+            }
+            try Task.checkCancellation()
+            let file = URL.temporaryDirectory.appending(path: "subtitle-\(UUID().uuidString).vtt")
+            try data.write(to: file)
+            fetchedSubtitles.insert(sidecar.streamIndex)
+            mpv?.addSubtitle(ExternalSubtitleSidecar(
+                url: file, name: sidecar.name, language: sidecar.language, formatHint: "vtt",
+                isForced: sidecar.isForced, isHearingImpaired: sidecar.isHearingImpaired, streamIndex: sidecar.streamIndex
+            ))
+        } catch {
+            guard !Task.isCancelled else { return }
+            ZelefinLog.warning("Playback", "Couldn't get the subtitle \"\(sidecar.name)\": \(error.localizedDescription)")
+            selectedSubtitleID = nil
+        }
     }
 
     func setPlaybackRate(_ rate: Float) {
@@ -1054,7 +1089,10 @@ final class PlayerModel {
         let audio = tracks.filter { $0.kind == .audio }
         let subtitles = tracks.filter { $0.kind == .subtitle }
         let audioMenu = audio.map { PlaybackTrackOption(id: $0.id, title: MPVTrackMatch.title(for: $0)) }
-        let subtitleMenu = subtitles.map { PlaybackTrackOption(id: $0.id, title: MPVTrackMatch.title(for: $0)) }
+        var subtitleMenu = subtitles.map { PlaybackTrackOption(id: $0.id, title: MPVTrackMatch.title(for: $0)) }
+        subtitleMenu += plan.onDemandSubtitles
+            .filter { !fetchedSubtitles.contains($0.streamIndex) }
+            .map { PlaybackTrackOption(id: Self.onDemandID + $0.streamIndex, title: $0.name) }
         if audioOptions != audioMenu { audioOptions = audioMenu }
         if subtitleOptions != subtitleMenu { subtitleOptions = subtitleMenu }
 
@@ -1077,6 +1115,16 @@ final class PlayerModel {
         let externalCount = subtitles.filter(\.isExternal).count
         if !startedOnServerSubtitle, !tracks.isEmpty, externalCount >= plan.externalSubtitles.count {
             startedOnServerSubtitle = true
+            if let added = plan.externalSubtitles.first(where: { $0.streamIndex == plan.deviceSubtitleStart }),
+               let track = subtitles.first(where: { $0.isExternal && $0.title == added.name }) {
+                selectedSubtitleID = track.id
+                mpv.selectSubtitle(track.id)
+                return
+            }
+            if let wanted = serverSubtitleID, plan.onDemandSubtitles.contains(where: { $0.streamIndex == wanted }) {
+                selectSubtitle(id: Self.onDemandID + wanted)
+                return
+            }
             guard serverSubtitleID != nil else {
                 selectedSubtitleID = nil
                 mpv.selectSubtitle(nil)
@@ -1094,6 +1142,14 @@ final class PlayerModel {
             selectedSubtitleID = target?.id
             mpv.selectSubtitle(target?.id)
         }
+    }
+
+    /// Shows a subtitle added during playback. False means this player can't load files, so the
+    /// title has to be started again.
+    func addDeviceSubtitle(_ sidecar: ExternalSubtitleSidecar) -> Bool {
+        guard let mpv else { return false }
+        mpv.addSubtitle(sidecar)
+        return true
     }
 
     /// How the server numbers the file's own streams, when mpv is playing that file as-is. Other
@@ -1131,6 +1187,13 @@ final class PlayerModel {
 
     func subtitlePick(id: Int) -> (serverIndex: Int?, choice: TrackChoice?) {
         if mpv != nil {
+            // A downloaded-on-demand track, waiting or loaded, keeps the server's number.
+            let loaded = mpvTracks.first { $0.kind == .subtitle && $0.id == id && $0.isExternal }
+            if let sidecar = plan.onDemandSubtitles.first(where: {
+                Self.onDemandID + $0.streamIndex == id || (loaded != nil && loaded?.title == $0.name)
+            }) {
+                return (sidecar.streamIndex, TrackChoice(language: sidecar.language, title: sidecar.name, isForced: sidecar.isForced))
+            }
             guard let track = mpvTracks.first(where: { $0.kind == .subtitle && $0.id == id }) else { return (nil, nil) }
             let choice = TrackChoice(language: track.language, title: track.title, isForced: track.isForced)
             guard plan.method == .directPlay else { return (nil, choice) }

@@ -212,6 +212,19 @@ struct PlayerView: View {
             Task { await advanceOrDismiss() }
         }
         .openSubtitlesSearch(item: $subtitleSearchItem, mediaSourceID: subtitleSearchFileID)
+        .onReceive(NotificationCenter.default.publisher(for: .zelefinDeviceSubtitleAdded)) { notification in
+            guard notification.userInfo?["itemID"] as? String == activeItem.id,
+                  let sidecar = notification.userInfo?["sidecar"] as? ExternalSubtitleSidecar,
+                  let model else { return }
+            if !model.addDeviceSubtitle(sidecar) {
+                resumeOverride = model.currentTime
+                Task {
+                    await model.stop()
+                    self.model = nil
+                    await prepareAndStart()
+                }
+            }
+        }
         .task(id: activeItem.id) {
             guard activeItem.kind == .movie || activeItem.kind == .episode else { return }
             await session.loadVersions(for: activeItem.id)
@@ -333,7 +346,7 @@ struct PlayerView: View {
                 try await library.playbackPlan(
                     for: target,
                     audioIndex: launch.audioIndex,
-                    subtitleIndex: launch.subtitleStreamIndex,
+                    subtitleIndex: launch.serverSubtitleIndex,
                     maxBitrate: maxBitrate,
                     startTime: featureStart,
                     mediaSourceID: launch.mediaSourceID
@@ -380,7 +393,7 @@ struct PlayerView: View {
                         plan = try await library.playbackPlan(
                             for: target,
                             audioIndex: launch.audioIndex,
-                            subtitleIndex: launch.subtitleStreamIndex,
+                            subtitleIndex: launch.serverSubtitleIndex,
                             maxBitrate: maxBitrate,
                             startTime: featureStart,
                             mediaSourceID: launch.mediaSourceID
@@ -389,6 +402,7 @@ struct PlayerView: View {
                 }
             }
             resumeOverride = nil
+            // A file on this device needs the MPV player, just as a server sidecar does.
             if PlaybackPipelineResolver.needsServerRemuxForNativePlayer(
                 url: plan.streamURL,
                 method: plan.method,
@@ -396,13 +410,13 @@ struct PlayerView: View {
                 videoCodec: plan.videoCodec,
                 usesNativePlayer: PlaybackPipelineResolver.prefersNativePlayer(
                     preference: PlaybackPreferences.useNativeVideoPlayer,
-                    hasSidecarSubtitles: !plan.externalSubtitles.isEmpty
+                    hasSidecarSubtitles: !plan.addingDeviceSubtitles(launch).externalSubtitles.isEmpty
                 )
             ) {
                 plan = try await library.playbackPlan(
                     for: activeItem,
                     audioIndex: isCinemaBumper ? nil : launch.audioIndex,
-                    subtitleIndex: isCinemaBumper ? nil : launch.subtitleStreamIndex,
+                    subtitleIndex: isCinemaBumper ? nil : launch.serverSubtitleIndex,
                     allowDirectPlay: false,
                     maxBitrate: maxBitrate,
                     startTime: plan.startTime,
@@ -570,6 +584,7 @@ struct PlayerView: View {
         skipSegments: [SkipSegment]? = nil,
         pipelineOverride: PlaybackPipeline? = nil
     ) async {
+        let plan = plan.addingDeviceSubtitles(session.launchOptions(for: plan.item.id))
         await waitForPresentation()
         // Restarts run in unstructured tasks that outlive the view; never start after close.
         guard !Task.isCancelled, isOnScreen else { return }
@@ -981,6 +996,7 @@ struct PlayerView: View {
     private func rememberedTracks(for item: MediaItem, in plan: PlaybackPlan, launch: PlaybackLaunchOptions) -> (audio: Int?, subtitle: Int?) {
         guard item.kind == .episode, let seriesID = item.seriesID, let accountID = session.session?.accountID,
               launch.audioIndex == nil, launch.subtitleIndex == nil, !launch.subtitlesDisabled,
+              DeviceSubtitleStore.entries(for: item).isEmpty,
               let memory = SeriesTrackMemory.saved(accountID: accountID, seriesID: seriesID) else { return (nil, nil) }
         return memory.indices(in: plan)
     }
@@ -1224,7 +1240,8 @@ struct PlayerView: View {
         do {
             let plan = try await castPlaybackPlan(from: model)
             let poster = session.library?.primaryURL(for: activeItem, maxHeight: 720)
-            let subtitleTracks = plan.externalSubtitles.map { track in
+            // A Chromecast can't read files on this device.
+            let subtitleTracks = plan.externalSubtitles.filter { !DeviceSubtitleStore.isDevice($0) }.map { track in
                 CastManager.SubtitleTrack(
                     id: track.streamIndex,
                     url: track.url,
@@ -1267,7 +1284,7 @@ struct PlayerView: View {
         return try await library.playbackPlan(
             for: activeItem,
             audioIndex: isCinemaBumper ? nil : launch.audioIndex,
-            subtitleIndex: isCinemaBumper ? nil : launch.subtitleStreamIndex,
+            subtitleIndex: isCinemaBumper ? nil : launch.serverSubtitleIndex,
             allowDirectPlay: false,
             maxBitrate: streamingBitrate(for: launch),
             startTime: model.currentTime,
@@ -1334,7 +1351,7 @@ struct PlayerView: View {
         return try await library.playbackPlan(
             for: activeItem,
             audioIndex: isCinemaBumper ? nil : launch.audioIndex,
-            subtitleIndex: isCinemaBumper ? nil : launch.subtitleStreamIndex,
+            subtitleIndex: isCinemaBumper ? nil : launch.serverSubtitleIndex,
             allowDirectPlay: false,
             maxBitrate: streamingBitrate(for: launch),
             startTime: model.currentTime,
@@ -1744,5 +1761,23 @@ struct NativePlayerContainer: UIViewControllerRepresentable {
                 button?.configuration?.title = title
             }
         }
+    }
+}
+
+private extension PlaybackPlan {
+    /// With the subtitles saved on this device for the title.
+    func addingDeviceSubtitles(_ options: PlaybackLaunchOptions) -> PlaybackPlan {
+        var plan = self
+        plan.externalSubtitles.removeAll(where: DeviceSubtitleStore.isDevice)
+        let added = DeviceSubtitleStore.sidecars(for: item)
+        plan.externalSubtitles += added
+        if options.subtitlesDisabled {
+            plan.deviceSubtitleStart = nil
+        } else if let pick = options.subtitleIndex {
+            plan.deviceSubtitleStart = added.first { $0.streamIndex == pick }?.streamIndex
+        } else {
+            plan.deviceSubtitleStart = added.first?.streamIndex
+        }
+        return plan
     }
 }

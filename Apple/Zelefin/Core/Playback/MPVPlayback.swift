@@ -146,6 +146,7 @@ final class MPVPlayback {
     func setVolume(_ level: Float) { core.setString("volume", String(format: "%.0f", level * 100)) }
     func selectAudio(_ id: Int) { core.setString("aid", String(id)) }
     func selectSubtitle(_ id: Int?) { core.setString("sid", id.map(String.init) ?? "no") }
+    func addSubtitle(_ sidecar: ExternalSubtitleSidecar) { core.addSubtitle(sidecar) }
 
     func setSubtitleStyle(_ properties: [(name: String, value: String)]) {
         for property in properties {
@@ -559,12 +560,26 @@ private final class MPVCore: @unchecked Sendable {
         }
     }
 
+    /// Adds a file while the title is playing, and switches to it.
+    func addSubtitle(_ sidecar: ExternalSubtitleSidecar) {
+        queue.async { [self] in
+            guard let handle else { return }
+            runCommand(handle, ["sub-add", Self.address(sidecar.url), "select", sidecar.name, sidecar.language ?? ""])
+        }
+    }
+
+    /// A file on this device goes in as a plain path, spaces and all.
+    private static func address(_ url: URL) -> String {
+        url.isFileURL ? url.path(percentEncoded: false) : url.absoluteString
+    }
+
     private func addPendingSubtitles(on handle: OpaquePointer) {
         let sidecars = pendingSubtitles
         pendingSubtitles = []
         for sidecar in sidecars {
             // "auto" adds the track without switching to it; Zelefin picks the track afterwards.
-            runCommand(handle, ["sub-add", sidecar.url.absoluteString, "auto", sidecar.name, sidecar.language ?? ""])
+            let result = runCommand(handle, ["sub-add", Self.address(sidecar.url), "auto", sidecar.name, sidecar.language ?? ""])
+            ZelefinLog.info("Subtitle", "Added \"\(sidecar.name)\": \(result < 0 ? String(cString: mpv_error_string(result)) : "ok")")
         }
     }
 
@@ -603,14 +618,15 @@ private final class MPVCore: @unchecked Sendable {
         mpv_observe_property(handle, id.rawValue, name, format)
     }
 
-    private func runCommand(_ handle: OpaquePointer, _ args: [String]) {
+    @discardableResult
+    private func runCommand(_ handle: OpaquePointer, _ args: [String]) -> Int32 {
         var cStrings = args.map { strdup($0) }
         cStrings.append(nil)
         defer { cStrings.forEach { free($0) } }
-        cStrings.withUnsafeMutableBufferPointer { buffer in
+        return cStrings.withUnsafeMutableBufferPointer { buffer in
             buffer.baseAddress?.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
-                _ = mpv_command(handle, $0)
-            }
+                mpv_command(handle, $0)
+            } ?? -1
         }
     }
 
@@ -761,6 +777,8 @@ enum MPVTrackMatch {
         mpvTracks: [MPVPlayback.Track],
         embeddedStreamIndices: [Int] = []
     ) -> Int? {
+        // A file kept on this device has no number on the server.
+        if track.isExternal, track.title?.hasPrefix("On Device: ") == true { return nil }
         if !track.isExternal, let index = serverIndex(forFileStream: track.streamIndex, embeddedStreamIndices: embeddedStreamIndices) {
             return index
         }

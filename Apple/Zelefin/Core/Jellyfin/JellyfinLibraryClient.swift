@@ -1194,7 +1194,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
             forcedByUser: resolvedSubtitle != nil
         )
 
-        return PlaybackPlan(
+        var plan = PlaybackPlan(
             item: item,
             streamURL: url,
             playSessionID: response.playSessionID,
@@ -1225,6 +1225,11 @@ class JellyfinLibraryClient: @unchecked Sendable {
             clientOwnsPlayhead: true,
             sourceVideo: ItemMapper.sourceVideoFacts(from: streams)
         )
+        // A converted video carries no subtitle MPV can read; see `onDemandSubtitles`.
+        if !isLive, url.path.hasSuffix(".m3u8") {
+            plan.onDemandSubtitles = self.streams.onDemandSubtitles(itemID: item.id, source: source)
+        }
+        return plan
     }
 
     private func resolvedResumePosition(requested: TimeInterval?, item: MediaItem) -> TimeInterval {

@@ -92,7 +92,20 @@ enum EveyPlayback {
             ])
         ))?.id
         _ = runtime
-        return PlaybackPlan(
+        // MPV ignores the subtitle playlists in Evey's HLS, and a file beside the video isn't in the
+        // video at all. Bitmap subtitles have no text form, so only direct play shows those.
+        let onDemand: [ExternalSubtitleSidecar] = streams.filter(\.isSubtitle).enumerated().compactMap { offset, stream in
+            guard !directPlay || stream.isExternal == true, !StreamURLBuilder.isBitmapSubtitle(stream.codec), offset < subtitleTracks.count,
+                  let address = api.url("/api/v1/media/\(item.id)/subtitle/\(offset)", query: [("token", token)])
+            else { return nil }
+            let track = subtitleTracks[offset]
+            return ExternalSubtitleSidecar(
+                url: address, name: track.title, language: track.language, formatHint: "vtt",
+                isForced: stream.isForced == true, isHearingImpaired: stream.isHearingImpaired == true,
+                streamIndex: offset
+            )
+        }
+        var plan = PlaybackPlan(
             item: item,
             streamURL: url,
             playSessionID: sessionID,
@@ -119,6 +132,8 @@ enum EveyPlayback {
             clientOwnsPlayhead: !directPlay,
             sourceVideo: nil
         )
+        plan.onDemandSubtitles = onDemand
+        return plan
     }
 
     private static func chapters(api: EveyAPI, itemID: String, token: String) async -> [MediaChapter] {

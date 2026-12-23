@@ -282,6 +282,9 @@ fun PlayerScreen(
     onCatchUp: (() -> Unit)? = null,
 ) {
     val pluginState by plugins.state.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // With the subtitles saved on this device for the title.
+    val plan = remember(plan) { app.zelefin.client.plugins.DeviceSubtitles.apply(context, plan) }
     var subtitleSearchAt by remember(plan.streamUrl) { mutableStateOf<Double?>(null) }
     var subtitleSaved by remember(plan.streamUrl) { mutableStateOf(false) }
     val subtitleSheet = rememberZelefinSheet(subtitleSearchAt)

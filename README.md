@@ -50,6 +50,7 @@ Addresses take LAN IPs, `.local` names, Tailscale, and reverse-proxy paths like 
 - Direct play whenever the device can decode, transcode only when it can't. HDR, Dolby Vision, and Atmos.
 - MPV by default with every audio and subtitle track in the file. ExoPlayer on Android, Apple's player and AetherEngine on Apple devices.
 - Skip Recap, Intro, Credits, and Preview, each with its own auto-skip. Styled anime subtitles with your size, color, and position.
+- Add missing subtitles from OpenSubtitles or a file, kept on your own device, on every server (from 1.1.0, build 28).
 - Pick between versions or debrid sources per movie or episode.
 - SyncPlay on Jellyfin and Watch Together on Evey, including with the official web client.
 

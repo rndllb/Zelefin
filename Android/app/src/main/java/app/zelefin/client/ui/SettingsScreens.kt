@@ -1321,7 +1321,10 @@ fun SettingsTopicScreen(
         CompositionLocalProvider(LocalSettingsChrome provides chrome) {
         when (topicId) {
             "playback" -> PlaybackTopic(state)
-            "subtitles" -> SubtitleAppearanceTopic()
+            "subtitles" -> {
+                SubtitleAppearanceTopic()
+                OpenSubtitlesAccountSection()
+            }
             "cache" -> CacheTopic()
             "metadata" -> MetadataTopic()
             "sessions" -> SessionsTopic(state)

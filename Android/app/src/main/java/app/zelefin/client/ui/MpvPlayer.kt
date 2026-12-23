@@ -268,7 +268,10 @@ class MpvController(private val mpv: MPVLib) {
                 track.title.contains("hearing", true)
         }
         val match = when {
-            externalId != null -> subs.firstOrNull { it.title.contains(externalId, true) }
+            externalId != null -> {
+                val name = plan.externalSubtitles.firstOrNull { it.id == externalId }?.title
+                subs.firstOrNull { it.title.contains(externalId, true) || (name != null && it.title.contains(name, true)) }
+            }
             preferSdh -> subs.firstOrNull { sdh(it) && PlaybackLanguage.matchesLabel(it.title, it.language, language) }
                 ?: subs.firstOrNull(sdh)
                 ?: subs.getOrNull(ordinal)
@@ -469,7 +472,9 @@ private class MpvSession(
         }
         lib.command(arrayOf("loadfile", plan.streamUrl))
         plan.externalSubtitles.forEach { subtitle ->
-            lib.command(arrayOf("sub-add", subtitle.url, "auto", subtitle.title, subtitle.language.orEmpty()))
+            // A file on this device goes in as a plain path.
+            val address = subtitle.url.takeUnless { it.startsWith("file:") } ?: android.net.Uri.parse(subtitle.url).path.orEmpty()
+            lib.command(arrayOf("sub-add", address, "auto", subtitle.title, subtitle.language.orEmpty()))
         }
         if (plan.subtitlesOff) lib.setPropertyString("sid", "no")
     }

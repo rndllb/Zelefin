@@ -554,8 +554,13 @@ private fun TitleMorePanel(
                                 dismissOnClick = false,
                                 detail = audioTitle,
                             )
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val device = app.zelefin.client.plugins.DeviceSubtitles.entries(context, request.item)
+                            val deviceChoice = app.zelefin.client.plugins.DeviceSubtitles.choices[request.item.id]
+                            val deviceShown = device.firstOrNull { it.id == deviceChoice } ?: device.firstOrNull().takeIf { deviceChoice != "" }
                             val subtitleTitle = when {
                                 options.subtitlesDisabled -> "Off"
+                                deviceShown != null -> "On Device: ${deviceShown.name}"
                                 else -> subtitleTracks.firstOrNull {
                                     it.index == options.subtitleIndex || (options.subtitleIndex == null && it.isSelected)
                                 }?.title?.ifBlank { null } ?: if (tracksLoaded && subtitleTracks.isEmpty()) "No subtitles" else "Off"
@@ -609,27 +614,46 @@ private fun TitleMorePanel(
                     }
                     TitleMorePage.Subtitles -> {
                         val offSelected = options.subtitlesDisabled
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val device = app.zelefin.client.plugins.DeviceSubtitles.entries(context, request.item)
+                        val choices = app.zelefin.client.plugins.DeviceSubtitles.choices
+                        val deviceChoice = choices[request.item.id]
+                        val deviceShown = device.firstOrNull { it.id == deviceChoice } ?: device.firstOrNull().takeIf { deviceChoice != "" }
                         MoreRow(
                             "Off",
                             if (offSelected) Icons.Outlined.Check else null,
                             onClick = {
+                                choices[request.item.id] = ""
                                 commit(options.copy(subtitlesDisabled = true, subtitleIndex = null))
                                 page = TitleMorePage.Root
                             },
                             dismissOnClick = false,
                         )
+                        device.forEach { entry ->
+                            MoreRow(
+                                "On Device: ${entry.name}",
+                                if (!offSelected && deviceShown?.id == entry.id) Icons.Outlined.Check else null,
+                                onClick = {
+                                    choices[request.item.id] = entry.id
+                                    commit(options.copy(subtitlesDisabled = false, subtitleIndex = null))
+                                    page = TitleMorePage.Root
+                                },
+                                dismissOnClick = false,
+                            )
+                        }
                         if (!tracksLoaded) {
                             MoreRow("Loading…", null, onClick = {}, dismissOnClick = false)
-                        } else if (subtitleTracks.isEmpty()) {
+                        } else if (subtitleTracks.isEmpty() && device.isEmpty()) {
                             MoreRow("No subtitles", null, onClick = {}, dismissOnClick = false)
                         } else {
                             subtitleTracks.forEach { track ->
-                                val selected = !options.subtitlesDisabled &&
+                                val selected = !options.subtitlesDisabled && deviceShown == null &&
                                     (options.subtitleIndex == track.index || (options.subtitleIndex == null && track.isSelected))
                                 MoreRow(
                                     track.title.ifBlank { "Track ${track.index}" },
                                     if (selected) Icons.Outlined.Check else null,
                                     onClick = {
+                                        choices[request.item.id] = ""
                                         commit(options.copy(subtitlesDisabled = false, subtitleIndex = track.index))
                                         page = TitleMorePage.Root
                                     },

@@ -1,3 +1,4 @@
+import java.util.Properties
 import groovy.json.JsonSlurper
 
 plugins {
@@ -50,6 +51,11 @@ android {
         val firebase = firebaseValues(applicationId!!)
         firebase?.forEach { (name, value) -> resValue("string", name, value) }
         buildConfigField("boolean", "PUSH_CONFIGURED", (firebase != null).toString())
+
+        // Kept out of git: opensubtitles.apiKey=... in Android/local.properties.
+        val secrets = Properties()
+        rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(secrets::load)
+        buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"${secrets.getProperty("opensubtitles.apiKey", "")}\"")
     }
 
     // Release APKs are signed with the key `scripts/release-android.sh` hands over in these variables.

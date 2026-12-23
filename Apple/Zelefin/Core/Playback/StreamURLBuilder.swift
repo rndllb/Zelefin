@@ -65,6 +65,36 @@ struct StreamURLBuilder: Sendable {
         }
     }
 
+    /// Text subtitles inside a video the server is converting. They're only in the HLS subtitle
+    /// playlists, which MPV ignores, so they're fetched as files once picked.
+    func onDemandSubtitles(itemID: String, source: MediaSourceInfo) -> [ExternalSubtitleSidecar] {
+        guard let sourceID = source.id, !sourceID.isEmpty else { return [] }
+        return (source.mediaStreams ?? []).compactMap { stream in
+            guard stream.type == .subtitle, let index = stream.index, !Self.isExternalStream(stream),
+                  !Self.isBitmapSubtitle(stream.codec),
+                  let url = Self.subtitleURL(
+                      itemID: itemID, mediaSourceID: sourceID, index: index, format: "vtt",
+                      deliveryPath: nil, base: serverURL, token: accessToken
+                  )
+            else { return nil }
+            return ExternalSubtitleSidecar(
+                url: url,
+                name: stream.displayTitle ?? stream.title ?? stream.language ?? "Subtitle",
+                language: stream.language,
+                formatHint: "vtt",
+                isForced: stream.isForced == true,
+                isHearingImpaired: stream.isHearingImpaired == true,
+                streamIndex: index
+            )
+        }
+    }
+
+    /// Pictures rather than text, so there is no file to make from them.
+    static func isBitmapSubtitle(_ codec: String?) -> Bool {
+        let codec = (codec ?? "").lowercased()
+        return ["pgs", "vobsub", "dvdsub", "dvd_sub", "dvb", "xsub"].contains { codec.contains($0) }
+    }
+
     /// Server stream indices of the streams inside the file itself, in file order. Sidecar subtitles
     /// take indices of their own (usually the first ones), which shifts every embedded stream.
     static func embeddedStreamIndices(source: MediaSourceInfo) -> [Int] {

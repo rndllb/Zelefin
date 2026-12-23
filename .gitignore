@@ -14,3 +14,4 @@ build/
 
 # Built by Apple/scripts/build-mpv.sh (too large for git)
 Apple/Packages/ZelefinMPV/ZelefinMPV.xcframework/
+Apple/Secrets.xcconfig
