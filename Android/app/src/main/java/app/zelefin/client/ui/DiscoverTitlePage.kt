@@ -192,9 +192,7 @@ internal fun DiscoverTitlePage(
                     item(key = "information") { FactsBlock("Information", loaded.facts) }
                 }
                 loading -> item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = ZelefinCyan)
-                    }
+                    SkeletonLines(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp))
                 }
                 else -> error?.let { message ->
                     item(key = "error") {

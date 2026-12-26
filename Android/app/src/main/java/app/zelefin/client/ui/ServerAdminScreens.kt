@@ -189,7 +189,7 @@ internal fun SyncPlayTopic(state: ZelefinUiState) {
     SettingsCard {
         when {
             loading && groups.isEmpty() -> Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                IOSSpinner(Modifier.size(22.dp))
+                SkeletonList()
             }
             groups.isEmpty() -> Text(stringResource(R.string.ui_no_syncplay_groups_are_running), color = AdminSecondary, fontFamily = ZelefinFont, fontSize = 16.sp)
             else -> groups.forEachIndexed { index, group ->
@@ -239,7 +239,7 @@ internal fun UsersTopic() {
     }
     when {
         loading && users.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            IOSSpinner(Modifier.size(24.dp))
+            SkeletonList()
         }
         users.isEmpty() -> SettingsCard {
             SettingsUnavailable("No Users", error ?: "This server did not return any users.")
@@ -405,7 +405,7 @@ internal fun UserEditorTopic(userId: String, state: ZelefinUiState) {
     if (current == null || policy == null) {
         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             if (status?.second == true) Text(status?.first.orEmpty(), color = AdminError, fontFamily = ZelefinFont, fontSize = 14.sp)
-            else IOSSpinner(Modifier.size(24.dp))
+            else SkeletonList()
         }
         return
     }
@@ -592,7 +592,7 @@ internal fun ScheduledTasksTopic() {
 
     when {
         loading && tasks.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            IOSSpinner(Modifier.size(24.dp))
+            SkeletonList()
         }
         tasks.isEmpty() -> SettingsCard {
             SettingsUnavailable("No Scheduled Tasks", error ?: "This server did not return any scheduled tasks.")
@@ -689,7 +689,7 @@ internal fun ScheduledTaskDetailTopic(taskId: String) {
             SettingsCard { SettingsUnavailable("Can’t Load Task", error.orEmpty()) }
         } else {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                IOSSpinner(Modifier.size(24.dp))
+                SkeletonList()
             }
         }
         return
@@ -755,7 +755,7 @@ internal fun ActivityLogTopic() {
     }
     when {
         loading && entries.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            IOSSpinner(Modifier.size(24.dp))
+            SkeletonList()
         }
         entries.isEmpty() -> SettingsCard {
             SettingsUnavailable("No Activity", error ?: "This server has not logged any recent activity.")
@@ -816,7 +816,7 @@ internal fun BackupsTopic() {
 
     if (loading && backups.isEmpty() && error == null) {
         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            IOSSpinner(Modifier.size(24.dp))
+            SkeletonList()
         }
         return
     }

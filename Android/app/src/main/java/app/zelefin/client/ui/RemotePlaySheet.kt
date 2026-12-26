@@ -106,7 +106,7 @@ internal fun RemotePlaySheet(
             Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill)) {
                 when {
                     loading && targets.isEmpty() -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        SkeletonList(3)
                     }
                     targets.isEmpty() -> Text(
                         stringResource(R.string.detail_no_devices),

@@ -29,7 +29,7 @@ struct EveySwitcherView: View {
                         }
                     }
                 } else if error == nil {
-                    ProgressView()
+                    SkeletonList()
                 }
                 NavigationLink("Add a Server") {
                     EveyAddSourceView(pluginID: pluginID)
@@ -233,7 +233,7 @@ private struct EveyImportView: View {
                 Button("Preview Import") { Task { await startPreview() } }
                     .disabled(mapping.isEmpty)
             } else if error == nil {
-                ProgressView()
+                SkeletonList()
             }
         } header: {
             Text("Who Is Who")

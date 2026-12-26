@@ -248,13 +248,13 @@ struct ItemDetailView: View {
             let heroSize = detailHeroSize(in: geo)
             Group {
                 if isLoading {
-                    ProgressView().tint(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    SkeletonDetail()
                 } else if let item, item.isYouTube {
                     YouTubeDetailPage(
                         item: item,
                         channel: channel,
                         videos: episodes,
+                        isLoadingVideos: !hasLoadedDetail,
                         onPlay: { playingItem = $0 },
                         onChangeItem: { self.item = $0 },
                         onChangeChannel: { channel = $0 },
@@ -278,6 +278,10 @@ struct ItemDetailView: View {
                                 seasonsSection
                                     .padding(.top, 4)
                                     .padding(.bottom, 20)
+                            } else if item.kind == .series, !hasLoadedDetail {
+                                SkeletonEpisodes(width: wideCardWidth)
+                                    .padding(.top, 4)
+                                    .padding(.bottom, 20)
                             }
 
                             if !additionalParts.isEmpty {
@@ -293,6 +297,12 @@ struct ItemDetailView: View {
 
                             if !extras.isEmpty {
                                 extrasSection(for: item)
+                                    .padding(.bottom, 20)
+                            }
+
+                            // Related titles and cast aren't known yet.
+                            if !hasLoadedDetail, !downloadsOnly, related.isEmpty, credits.isEmpty {
+                                SkeletonPosterRow()
                                     .padding(.bottom, 20)
                             }
 
@@ -512,6 +522,8 @@ struct ItemDetailView: View {
                         .lineLimit(3)
                         .frame(width: 860, alignment: .leading)
                         .allowsHitTesting(false)
+                } else if !hasLoadedDetail {
+                    SkeletonLines(width: 860)
                 }
 
                 // Same stack as Home's featured banner so the art reads the same size.
@@ -677,6 +689,9 @@ struct ItemDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
+                    if !hasLoadedDetail {
+                        SkeletonLines()
+                    }
                     TitleSpecsRow(item: item)
                     TitleDirectorsLine(people: credits, itemKind: item.kind)
                     if moreInfo.hasDetails {
@@ -936,7 +951,7 @@ struct ItemDetailView: View {
                                         width: wideCardWidth
                                     )
                                 }
-                                .zelefinPosterButton()
+                                .zelefinPosterButton(artworkAspect: 16 / 9)
 
                                 #if !os(tvOS)
                                 PlaybackQueueOverflowButton(

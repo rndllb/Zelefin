@@ -332,7 +332,7 @@ struct AddUserPanel: View {
                 .tracking(6)
                 .accessibilityLabel(String(format: AppLanguage.string("connect.qc_code_a11y", default: "Quick Connect code %@"), code))
         } else {
-            ProgressView()
+            SkeletonBlock(width: 180, height: 34)
         }
     }
 

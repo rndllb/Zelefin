@@ -743,11 +743,7 @@ fun ProfileScreen(state: ZelefinUiState, onBack: () -> Unit, bar: SettingsBarAct
         }
         if (loadingOverview && overview == null) {
             SettingsCard {
-                Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IOSSpinner()
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.ui_loading_account), color = IOSColors.secondaryLabel, fontFamily = ZelefinFont, fontSize = 16.sp)
-                }
+                SkeletonList(2)
             }
         }
         if (overviewError != null && overview == null) {
@@ -1836,7 +1832,7 @@ private fun WebhookNotificationsTopic(state: ZelefinUiState, pluginState: Plugin
     if (pluginState.detecting && !pluginState.webhooksAvailable) {
         SettingsCard {
             Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                IOSSpinner()
+                SkeletonList()
             }
         }
         return
@@ -2813,7 +2809,7 @@ private fun ServerInfoTopic(state: ZelefinUiState) {
     val waiting = loading && snapshot.serverName.isNullOrBlank() && snapshot.activeUrl.isNullOrBlank() && snapshot.version.isNullOrBlank()
     if (waiting) {
         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            IOSSpinner(Modifier.size(24.dp))
+            SkeletonList()
         }
         return
     }

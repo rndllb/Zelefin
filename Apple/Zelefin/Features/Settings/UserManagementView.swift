@@ -14,7 +14,7 @@ struct UserManagementView: View {
     var body: some View {
         Group {
             if isLoading && users.isEmpty {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if users.isEmpty {
                 ContentUnavailableView(

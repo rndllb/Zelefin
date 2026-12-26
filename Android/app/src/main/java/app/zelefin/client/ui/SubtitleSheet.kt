@@ -202,7 +202,7 @@ internal fun OpenSubtitlesSheet(
             Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill)) {
                 when {
                     searching && matches.isEmpty() -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        SkeletonList(4)
                     }
                     matches.isEmpty() -> Text(
                         if (onDevice && account.apiKey == null) "Sign in to OpenSubtitles to search." else if (perfectMatch && !onDevice) "No hash match for this file in ${language.name}." else "No ${language.name} subtitles for this title.",

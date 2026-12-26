@@ -126,7 +126,7 @@ struct SeerrDiscoverHomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             if isLoading && home.isEmpty {
-                ProgressView()
+                SkeletonGrid()
                     .frame(maxWidth: .infinity)
                     .padding(.top, 40)
             }
@@ -243,7 +243,7 @@ struct SeerrDiscoverGridView: View {
     var body: some View {
         ScrollView(showsIndicators: true) {
             if isLoading && titles.isEmpty {
-                ProgressView()
+                SkeletonGrid()
                     .frame(maxWidth: .infinity)
                     .padding(.top, 40)
             } else if let errorMessage, titles.isEmpty {

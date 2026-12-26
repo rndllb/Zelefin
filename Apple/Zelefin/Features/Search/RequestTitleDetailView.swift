@@ -68,7 +68,7 @@ struct RequestTitleDetailView: View {
                                 .padding(.bottom, 20)
                         }
                     } else if isLoading {
-                        ProgressView()
+                        SkeletonList()
                             .tint(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 24)

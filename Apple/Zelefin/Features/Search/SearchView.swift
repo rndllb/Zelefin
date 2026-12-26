@@ -927,9 +927,7 @@ private struct SearchPage: View {
         if trimmedTerm.isEmpty {
             recentsSection
         } else if isLoadingResults && hits.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
+            SkeletonGrid()
         } else if hits.isEmpty {
             ContentUnavailableView.search(text: trimmedTerm)
                 .padding(.top, 24)
@@ -973,9 +971,7 @@ private struct SearchPage: View {
                 markRequested(title)
             }
         } else if isLoadingResults && seerrResults.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
+            SkeletonGrid()
         } else if let discoverError {
             ContentUnavailableView(
                 AppLanguage.string("search.couldnt_search", default: "Couldn’t Search"),

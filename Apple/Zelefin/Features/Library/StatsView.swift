@@ -159,7 +159,7 @@ struct StatsView: View {
                     }
                     .padding(.top, 40)
                 } else if !loader.hasLoaded {
-                    ProgressView()
+                    SkeletonList()
                         .tint(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 80)

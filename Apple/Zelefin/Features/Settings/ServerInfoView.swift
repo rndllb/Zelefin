@@ -31,7 +31,7 @@ struct ServerInfoView: View {
         .zelefinSettingsChrome(title: AppLanguage.string("settings.server_info", default: "Server Info"), systemImage: "server.rack")
         .overlay {
             if isLoading, snapshot == .empty {
-                ProgressView()
+                SkeletonList()
             }
         }
         .task { await refresh() }

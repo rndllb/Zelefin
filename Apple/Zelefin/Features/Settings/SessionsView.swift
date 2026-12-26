@@ -15,7 +15,7 @@ struct SessionsView: View {
     var body: some View {
         Group {
             if isLoading && sessions.isEmpty {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if sessions.isEmpty {
                 List {

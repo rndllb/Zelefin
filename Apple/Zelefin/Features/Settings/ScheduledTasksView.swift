@@ -21,7 +21,7 @@ struct ScheduledTasksView: View {
     var body: some View {
         Group {
             if isLoading && tasks.isEmpty {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if tasks.isEmpty {
                 ContentUnavailableView(
@@ -269,7 +269,7 @@ struct ScheduledTaskDetailView: View {
                     description: Text(errorMessage ?? "")
                 )
             } else {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

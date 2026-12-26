@@ -133,7 +133,7 @@ internal fun StatsPage(
             failed -> Box(Modifier.fillMaxSize().padding(32.dp).clickable { attempt++ }, contentAlignment = Alignment.Center) {
                 Text("Couldn't load your stats. Tap to try again.", color = ZelefinMuted, fontSize = 16.sp)
             }
-            loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SkeletonList() }
             loaded.first.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text("No watch history yet. Watch something and your stats will show up here.", color = ZelefinMuted, fontSize = 16.sp)
             }

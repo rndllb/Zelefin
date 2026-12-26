@@ -196,7 +196,7 @@ struct OpenSubtitlesSearchView: View {
                 if isSearching && matches.isEmpty {
                     HStack {
                         Spacer(minLength: 0)
-                        ProgressView()
+                        SkeletonList()
                         Spacer(minLength: 0)
                     }
                 } else if matches.isEmpty {

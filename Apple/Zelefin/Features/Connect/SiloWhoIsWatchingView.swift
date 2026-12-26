@@ -529,6 +529,7 @@ struct HouseholdProfileAvatar: View {
     var profile: SiloProfile
     var size: CGFloat
     @State private var remoteImage: UIImage?
+    @State private var failed = false
 
     var body: some View {
         Group {
@@ -546,6 +547,7 @@ struct HouseholdProfileAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .skeletonPulse(remoteImage == nil && profile.avatarURL != nil && !failed)
         .task(id: profile.avatarURL?.absoluteString) {
             await load()
         }
@@ -573,10 +575,11 @@ struct HouseholdProfileAvatar: View {
 
     private func load() async {
         remoteImage = nil
+        failed = false
         guard let url = profile.avatarURL else { return }
-        if let loaded = await ArtworkCache.shared.load(from: url, persist: false) {
-            guard !Task.isCancelled else { return }
-            remoteImage = loaded
-        }
+        let loaded = await ArtworkCache.shared.loadRetrying(from: url, persist: false)
+        guard !Task.isCancelled else { return }
+        remoteImage = loaded
+        failed = loaded == nil
     }
 }

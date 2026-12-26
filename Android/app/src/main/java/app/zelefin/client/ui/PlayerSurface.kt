@@ -1154,14 +1154,18 @@ private fun TrickplayPreview(image: Any, info: app.zelefin.core.TrickplayInfo, t
     val thumbW = info.thumbnailWidth.coerceAtLeast(1)
     val thumbH = info.thumbnailHeight.coerceAtLeast(1)
     val previewH = previewW * thumbH / thumbW
+    var previewLoading by remember(image) { mutableStateOf(true) }
     Box(
         Modifier
             .size(previewW, previewH)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black),
+            .background(Color.Black)
+            .skeleton(previewLoading),
     ) {
         coil.compose.AsyncImage(
             model = image,
+            onSuccess = { previewLoading = false },
+            onError = { previewLoading = false },
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier

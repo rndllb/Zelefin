@@ -44,7 +44,7 @@ struct SyncPlayView: View {
             .zelefinRowBackground()
             Section {
                 if isLoading && groups.isEmpty {
-                    ProgressView()
+                    SkeletonList()
                         .frame(maxWidth: .infinity)
                 } else if groups.isEmpty {
                     SettingsStackedRow(title: AppLanguage.string("ui.no_syncplay_groups_are_running", default: "No SyncPlay groups are running."))

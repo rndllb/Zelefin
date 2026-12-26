@@ -120,6 +120,17 @@ final class ArtworkCache: @unchecked Sendable {
         }
     }
 
+    /// Tries a slow or failed fetch again, so a skeleton only gives up when there is nothing to show.
+    func loadRetrying(from url: URL, persist: Bool = true) async -> UIImage? {
+        for delay in [0, 2, 5, 10] {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if Task.isCancelled { return nil }
+            if let image = await load(from: url, persist: persist) { return image }
+            if persist, isSettled(for: url) { return nil }
+        }
+        return nil
+    }
+
     private func imageFromNetwork(_ url: URL, persist: Bool) async -> UIImage? {
         let outcome = await fetchCoalesced(url, serviceType: .responsiveData, timeout: nil)
         switch outcome {

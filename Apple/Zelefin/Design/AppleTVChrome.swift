@@ -257,8 +257,7 @@ struct PosterImage: View {
                     .aspectRatio(contentMode: contentMode)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if isLoading {
-                ProgressView()
-                    .tint(progressTint)
+                SkeletonBlock(cornerRadius: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,31 +289,18 @@ struct PosterImage: View {
         }
         image = nil
         isLoading = true
-        if let loaded = await ArtworkCache.shared.load(from: url) {
-            guard !Task.isCancelled else { return }
-            image = loaded
-        }
+        let loaded = await ArtworkCache.shared.loadRetrying(from: url)
+        // A card scrolled away mid-fetch keeps its skeleton for when it comes back.
+        guard !Task.isCancelled else { return }
+        image = loaded
         isLoading = false
     }
 }
 
-/// Lives in the scroll content under the header so it stays at the top of the page
-/// and leaves the screen when you scroll.
-/// The spinner a scrolling page shows before its first titles arrive. On the Mac it is the large
-/// system spinner in a fixed-height band: sizing it to the scroll view it sits in fed back into
-/// that scroll view's layout and locked the page up.
+/// What a scrolling page shows before its first titles arrive.
 struct PageLoadingIndicator: View {
     var body: some View {
-        ProgressView()
-            .tint(.white)
-            #if targetEnvironment(macCatalyst)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
-            .frame(height: 360)
-            #else
-            .frame(maxWidth: .infinity)
-            .padding(.top, 80)
-            #endif
+        SkeletonGrid()
     }
 }
 
@@ -693,6 +679,7 @@ struct EpisodeShowcaseCard: View {
                             .padding(markPadding)
                     }
                 }
+                .posterCard()
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.episodeOrdinalLabel ?? " ")
@@ -768,21 +755,17 @@ struct EpisodeShowcaseCard: View {
                 .foregroundStyle(.white.opacity(0.84))
             }
             #if os(tvOS)
-            .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 12)
             #else
-            .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 10)
             #endif
             .frame(width: size.width, height: size.height - imageHeight, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        // Neutral, like Android, so the accent color doesn't tint episode cards.
-        .background(Color.white.opacity(0.08))
-        .posterCard()
-        .clipped()
+        // No card behind the text, so the whole area has to be made tappable.
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityCaption)
         .accessibilityAddTraits(.isButton)
@@ -1345,6 +1328,8 @@ struct TitleLogo: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxHeight: maxHeight)
+            } else if session.library?.logoURL(for: item) != nil, !failed {
+                SkeletonBlock(width: maxHeight * 2.4, height: maxHeight * 0.6)
             } else {
                 Text(item.name)
                     .font(fallbackFont)
@@ -1401,6 +1386,7 @@ struct HeroArtwork: View {
     var size: CGSize? = nil
     @Environment(\.libraryArtworkRevision) private var artworkRevision
     @State private var image: UIImage?
+    @State private var failed = false
 
     var body: some View {
         Group {
@@ -1424,6 +1410,8 @@ struct HeroArtwork: View {
             if let shown {
                 FillingImageView(image: shown)
                     .frame(width: size.width, height: size.height)
+            } else if url != nil, !failed {
+                SkeletonBlock(cornerRadius: 0)
             } else {
                 Color.black
             }
@@ -1437,10 +1425,14 @@ struct HeroArtwork: View {
         image = url.flatMap { ArtworkCache.shared.image(for: $0) }
         if image != nil { return }
         image = placeholderURL.flatMap { ArtworkCache.shared.image(for: $0) }
+        failed = false
         guard let url else { return }
-        if let loaded = await ArtworkCache.shared.load(from: url) {
-            guard !Task.isCancelled else { return }
+        let loaded = await ArtworkCache.shared.loadRetrying(from: url)
+        guard !Task.isCancelled else { return }
+        if let loaded {
             image = loaded
+        } else {
+            failed = true
         }
     }
 }
@@ -2581,10 +2573,11 @@ extension View {
         #endif
     }
 
-    func zelefinPosterButton(cornerRadius: CGFloat = PosterMetrics.cornerRadius) -> some View {
+    /// `artworkAspect` keeps the Apple TV focus ring on the picture of a card with text below it.
+    func zelefinPosterButton(cornerRadius: CGFloat = PosterMetrics.cornerRadius, artworkAspect: CGFloat? = nil) -> some View {
         #if os(tvOS)
         self
-            .buttonStyle(TVPosterButtonStyle(cornerRadius: cornerRadius))
+            .buttonStyle(TVPosterButtonStyle(cornerRadius: cornerRadius, artworkAspect: artworkAspect))
             .focusEffectDisabled()
         #else
         self.buttonStyle(.plain)
@@ -2596,6 +2589,7 @@ extension View {
 private struct TVPosterButtonBody: View {
     let configuration: ButtonStyleConfiguration
     var cornerRadius: CGFloat
+    var artworkAspect: CGFloat?
     @Environment(\.isFocused) private var isFocused
     @Environment(\.zelefinArtworkLocked) private var artworkLocked
 
@@ -2605,12 +2599,16 @@ private struct TVPosterButtonBody: View {
                 let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 let width: CGFloat = isFocused ? 5 : 0
                 // With Match Artwork the ring takes the poster's own color.
-                if let own = hex.flatMap({ AccentPreferences.color(fromHex: $0) }) {
-                    shape.strokeBorder(own, lineWidth: width)
-                        .modifier(TVFollowArtwork(hex: hex, focused: isFocused && !artworkLocked))
-                } else {
-                    shape.strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: width)
+                Group {
+                    if let own = hex.flatMap({ AccentPreferences.color(fromHex: $0) }) {
+                        shape.strokeBorder(own, lineWidth: width)
+                            .modifier(TVFollowArtwork(hex: hex, focused: isFocused && !artworkLocked))
+                    } else {
+                        shape.strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: width)
+                    }
                 }
+                .aspectRatio(artworkAspect, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
@@ -2638,9 +2636,10 @@ struct TVTextLinkButtonStyle: ButtonStyle {
 
 struct TVPosterButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = PosterMetrics.cornerRadius
+    var artworkAspect: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        TVPosterButtonBody(configuration: configuration, cornerRadius: cornerRadius)
+        TVPosterButtonBody(configuration: configuration, cornerRadius: cornerRadius, artworkAspect: artworkAspect)
     }
 }
 #endif
@@ -3654,3 +3653,213 @@ struct TVResumePlayButton<PlayLabel: View>: View {
     }
 }
 #endif
+
+// MARK: - Loading skeletons
+
+/// The pulsing grey shapes shown where artwork and text are still loading.
+struct SkeletonBlock: View {
+    var width: CGFloat?
+    var height: CGFloat?
+    var cornerRadius: CGFloat = 8
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(Color.white.opacity(0.13))
+            .frame(width: width, height: height)
+            .skeletonPulse()
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    func skeletonPulse(_ active: Bool = true) -> some View { modifier(SkeletonPulse(active: active)) }
+}
+
+private struct SkeletonPulse: ViewModifier {
+    var active = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion || !active {
+            content
+        } else {
+            content.phaseAnimator([false, true]) { view, dim in
+                view.opacity(dim ? 0.4 : 1)
+            } animation: { _ in
+                .easeInOut(duration: 0.85)
+            }
+        }
+    }
+}
+
+private enum SkeletonMetrics {
+    #if os(tvOS)
+    static let inset: CGFloat = 79
+    static let poster = CGSize(width: 250, height: 375)
+    static let wide = CGSize(width: 420, height: 236)
+    static let line: CGFloat = 24
+    static let hero: CGFloat = 620
+    static let spacing: CGFloat = 36
+    #else
+    static let inset: CGFloat = 16
+    static let poster = CGSize(width: 120, height: 180)
+    static let wide = CGSize(width: 232, height: 131)
+    static let line: CGFloat = 13
+    static let hero: CGFloat = 380
+    static let spacing: CGFloat = 14
+    #endif
+}
+
+/// Lines of text that haven't arrived, the last one short like the end of a paragraph.
+struct SkeletonLines: View {
+    var count = 3
+    var width: CGFloat?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SkeletonMetrics.line * 0.6) {
+            ForEach(0..<count, id: \.self) { index in
+                SkeletonBlock(height: SkeletonMetrics.line, cornerRadius: 5)
+                    .padding(.trailing, index == count - 1 && count > 1 ? 96 : 0)
+            }
+        }
+        .frame(maxWidth: width ?? .infinity, alignment: .leading)
+    }
+}
+
+private struct SkeletonCard: View {
+    var size: CGSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SkeletonBlock(width: size.width, height: size.height, cornerRadius: PosterMetrics.cornerRadius)
+            SkeletonBlock(width: size.width * 0.8, height: SkeletonMetrics.line, cornerRadius: 5)
+            SkeletonBlock(width: size.width * 0.45, height: SkeletonMetrics.line * 0.85, cornerRadius: 5)
+        }
+    }
+}
+
+private struct SkeletonRow: View {
+    var size: CGSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SkeletonBlock(width: size.width * 1.4, height: SkeletonMetrics.line * 1.4, cornerRadius: 6)
+            HStack(spacing: SkeletonMetrics.spacing) {
+                ForEach(0..<12, id: \.self) { _ in SkeletonCard(size: size) }
+            }
+            // Runs off the trailing edge, like a real row, without widening the page.
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
+        }
+        .padding(.leading, SkeletonMetrics.inset)
+    }
+}
+
+/// A show's episode cards before the episodes arrive.
+struct SkeletonEpisodes: View {
+    var width: CGFloat?
+
+    var body: some View {
+        let width = width ?? SkeletonMetrics.wide.width
+        SkeletonRow(size: CGSize(width: width, height: (width * 9 / 16).rounded()))
+    }
+}
+
+/// A row of posters, such as related titles, before it arrives.
+struct SkeletonPosterRow: View {
+    var body: some View {
+        SkeletonRow(size: SkeletonMetrics.poster)
+    }
+}
+
+/// A YouTube channel's full-width video cards before they arrive.
+struct SkeletonVideos: View {
+    var count = 3
+
+    var body: some View {
+        VStack(spacing: 20) {
+            ForEach(0..<count, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 12) {
+                    SkeletonBlock(cornerRadius: 12)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                    HStack(alignment: .top, spacing: 12) {
+                        SkeletonBlock(width: 36, height: 36, cornerRadius: 18)
+                        SkeletonLines(count: 2)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+}
+
+/// A list of rows, such as users or scheduled tasks, before it arrives.
+struct SkeletonList: View {
+    var rows = 6
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ForEach(0..<rows, id: \.self) { _ in
+                HStack(spacing: 14) {
+                    SkeletonBlock(width: 44, height: 44, cornerRadius: 10)
+                    SkeletonLines(count: 2)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Home before the first rows arrive.
+struct SkeletonHome: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                SkeletonBlock(height: SkeletonMetrics.hero, cornerRadius: 0)
+                SkeletonRow(size: SkeletonMetrics.wide)
+                SkeletonRow(size: SkeletonMetrics.poster)
+            }
+        }
+        .scrollDisabled(true)
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// A grid of titles before it arrives. Sizes are fixed on purpose: measuring the scroll view it
+/// sits in fed back into that view's layout and locked the page up on the Mac.
+struct SkeletonGrid: View {
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: SkeletonMetrics.poster.width), spacing: SkeletonMetrics.spacing)],
+            spacing: 20
+        ) {
+            ForEach(0..<18, id: \.self) { _ in SkeletonCard(size: SkeletonMetrics.poster) }
+        }
+        .padding(.horizontal, SkeletonMetrics.inset)
+        .padding(.top, 12)
+    }
+}
+
+/// A title's page before anything about it is known.
+struct SkeletonDetail: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                SkeletonBlock(height: SkeletonMetrics.hero, cornerRadius: 0)
+                VStack(alignment: .leading, spacing: 14) {
+                    SkeletonBlock(width: SkeletonMetrics.wide.width, height: SkeletonMetrics.line * 2)
+                    SkeletonBlock(width: SkeletonMetrics.wide.width * 0.7, height: SkeletonMetrics.line, cornerRadius: 5)
+                    SkeletonLines(count: 3, width: 860)
+                }
+                .padding(.horizontal, SkeletonMetrics.inset)
+                SkeletonRow(size: SkeletonMetrics.poster)
+            }
+        }
+        .scrollDisabled(true)
+        .ignoresSafeArea(edges: .top)
+    }
+}

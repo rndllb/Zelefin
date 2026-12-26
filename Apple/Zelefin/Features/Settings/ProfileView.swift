@@ -62,7 +62,7 @@ struct ProfileView: View {
             if isLoadingOverview, overview == nil {
                 Section {
                     HStack {
-                        ProgressView()
+                        SkeletonList()
                         Text(AppLanguage.string("ui.loading_account", default: "Loading account…"))
                             .foregroundStyle(.secondary)
                     }
@@ -573,7 +573,10 @@ struct UserAvatarView: View {
     var diameter: CGFloat = 45
     @State private var remoteImage: UIImage?
 
-    private var displayed: UIImage? { localImage ?? remoteImage }
+    /// The memory cache is read while the view is built, so a page that makes a new avatar
+    /// shows the face at once instead of flashing the placeholder.
+    @State private var failed = false
+    private var displayed: UIImage? { localImage ?? remoteImage ?? url.flatMap(ArtworkCache.shared.image(for:)) }
 
     var body: some View {
         Group {
@@ -591,6 +594,7 @@ struct UserAvatarView: View {
         .frame(width: diameter, height: diameter)
         .background(Color.white.opacity(0.08))
         .clipShape(Circle())
+        .skeletonPulse(displayed == nil && url != nil && !failed)
         .task(id: url?.absoluteString) {
             // Drop the previous face immediately so a failed reload can't leave the old user up.
             remoteImage = nil
@@ -601,9 +605,11 @@ struct UserAvatarView: View {
     private func load() async {
         guard localImage == nil else { return }
         guard let url else { return }
-        guard let loaded = await ArtworkCache.shared.load(from: url, persist: false) else { return }
+        failed = false
+        let loaded = await ArtworkCache.shared.loadRetrying(from: url, persist: false)
         guard !Task.isCancelled else { return }
         remoteImage = loaded
+        failed = loaded == nil
     }
 }
 

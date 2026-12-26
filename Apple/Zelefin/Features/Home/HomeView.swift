@@ -35,9 +35,7 @@ struct HomeView: View {
             ZStack(alignment: .top) {
                 Group {
                     if session.isLoadingHome && !hasHomeCatalog {
-                        ProgressView()
-                            .tint(.white)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        SkeletonHome()
                     } else if let errorMessage = session.homeError, !hasHomeCatalog {
                         ContentUnavailableView(
                             AppLanguage.string("home.couldnt_load", default: "Couldn’t Load Home"),

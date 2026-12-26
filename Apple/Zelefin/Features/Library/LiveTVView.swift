@@ -57,7 +57,7 @@ struct LiveTVView: View {
     @ViewBuilder
     private var liveTVBody: some View {
         if isLoading && channels.isEmpty && recordings.isEmpty {
-            ProgressView().tint(.white)
+            SkeletonList().tint(.white)
         } else if let errorMessage, channels.isEmpty, recordings.isEmpty {
             ContentUnavailableView(
                 "No Live TV",
@@ -222,7 +222,7 @@ struct LiveTVView: View {
     private var guidePage: some View {
         Group {
             if isLoadingGuide && guide.isEmpty {
-                ProgressView().tint(.white)
+                SkeletonList().tint(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if guide.isEmpty {
                 ContentUnavailableView(

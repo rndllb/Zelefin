@@ -50,7 +50,7 @@ struct IdentifySheet: View {
                 Section {
                     if loading {
                         HStack(spacing: 12) {
-                            ProgressView()
+                            SkeletonList()
                             Text(AppLanguage.string("ui.searching", default: "Searching…")).foregroundStyle(.secondary)
                         }
                     } else if let errorMessage {

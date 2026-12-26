@@ -497,6 +497,7 @@ internal fun MiniPlayerRow(
         modifier.padding(start = leading, end = trailing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        var artLoading by remember(item.id) { mutableStateOf(true) }
         AsyncImage(
             model = artwork(item, session, landscape = false),
             contentDescription = null,
@@ -504,7 +505,10 @@ internal fun MiniPlayerRow(
             modifier = Modifier
                 .size(art)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .background(Color.White.copy(alpha = 0.08f))
+                .skeleton(artLoading),
+            onSuccess = { artLoading = false },
+            onError = { artLoading = false },
         )
         Spacer(Modifier.width(spacing))
         Column(Modifier.weight(1f)) {

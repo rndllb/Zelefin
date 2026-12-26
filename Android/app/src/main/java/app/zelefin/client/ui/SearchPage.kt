@@ -380,12 +380,7 @@ private fun SearchHome(
                 onClear = onClearRecents,
             )
             term.trim().length < SearchMinimumLength -> NoResults(term, headerHeight)
-            search.hits.isEmpty() && search.loading -> Box(
-                Modifier.fillMaxWidth().padding(top = headerHeight + 40.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                CircularProgressIndicator(color = ZelefinCyan)
-            }
+            search.hits.isEmpty() && search.loading -> SkeletonGrid(Modifier.besideSidebar().padding(top = headerHeight + 16.dp))
             search.hits.isEmpty() -> NoResults(term, headerHeight)
             else -> HitList(
                 hits = search.hits,
@@ -669,9 +664,7 @@ private fun GenreGrid(
 ) {
     if (genres.isEmpty()) {
         if (loading) {
-            Box(Modifier.fillMaxWidth().padding(top = topInset + 40.dp), contentAlignment = Alignment.TopCenter) {
-                CircularProgressIndicator(color = ZelefinCyan)
-            }
+            SkeletonGrid(Modifier.besideSidebar().padding(top = topInset + 16.dp))
         }
         return
     }

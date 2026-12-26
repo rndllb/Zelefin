@@ -195,7 +195,7 @@ internal fun SyncPlaySheet(
             Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill)) {
                 when {
                     loading && groups.isEmpty() -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        SkeletonList(3)
                     }
                     groups.isEmpty() -> Text(
                         stringResource(R.string.ui_no_groups_yet_create_one_to_watch_together),

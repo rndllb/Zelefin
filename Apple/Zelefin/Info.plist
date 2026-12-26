@@ -2,20 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
-	<key>CFBundleExecutable</key>
-	<string>$(EXECUTABLE_NAME)</string>
-	<key>CFBundleIdentifier</key>
-	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-	<key>CFBundleInfoDictionaryVersion</key>
-	<string>6.0</string>
-	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -29,25 +15,11 @@
 			</array>
 		</dict>
 	</array>
-	<key>CFBundleVersion</key>
-	<string>1</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Zelefin does not use the camera. A video library built into its player can capture from a camera, so iOS asks apps that include it to explain why; Zelefin never turns it on.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Zelefin connects to Jellyfin, Seerr, and Ombi servers on your home network.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Zelefin does not use the microphone. A video library built into its player can record audio, so iOS asks apps that include it to explain why; Zelefin never turns it on.</string>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
 	<key>OpenSubtitlesAPIKey</key>
 	<string>$(OPENSUBTITLES_API_KEY)</string>
 	<key>UIApplicationSceneManifest</key>
@@ -67,7 +39,5 @@
 		<key>UIImageName</key>
 		<string>LaunchLogo</string>
 	</dict>
-	<key>UIRequiresFullScreen</key>
-	<false/>
 </dict>
 </plist>

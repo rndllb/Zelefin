@@ -1383,6 +1383,7 @@ struct TrickplayTilePreview: View {
         } placeholder: {
             Color.white.opacity(0.12)
                 .frame(width: previewW, height: previewH)
+                .skeletonPulse()
         }
         .clipShape(PosterMetrics.tagShape)
         .overlay {

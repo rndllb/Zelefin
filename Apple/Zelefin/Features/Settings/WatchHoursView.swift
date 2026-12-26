@@ -17,7 +17,7 @@ struct WatchHoursView: View {
             }
             Section {
                 if isLoading {
-                    ProgressView()
+                    SkeletonList()
                         .frame(maxWidth: .infinity)
                 } else if profiles.isEmpty, errorMessage == nil {
                     SettingsStackedRow(title: "No kids profiles", subtitle: "Add one in Evey to set when it can watch.")
@@ -107,7 +107,7 @@ private struct ProfileWatchHoursView: View {
                 }
                 .zelefinRowBackground()
             } else if status == nil {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity)
                     .zelefinRowBackground()
             }

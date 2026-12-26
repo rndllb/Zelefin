@@ -88,6 +88,7 @@ struct YouTubeDetailPage: View {
     let item: MediaItem
     var channel: MediaItem?
     var videos: [MediaItem]
+    var isLoadingVideos = false
     var onPlay: (MediaItem) -> Void
     var onChangeItem: (MediaItem) -> Void
     var onChangeChannel: (MediaItem) -> Void
@@ -107,6 +108,7 @@ struct YouTubeDetailPage: View {
                     YouTubeChannelPage(
                         channel: item,
                         videos: videos,
+                        isLoadingVideos: isLoadingVideos,
                         sort: $sort,
                         onPlay: onPlay,
                         onChangeChannel: onChangeItem,
@@ -117,6 +119,7 @@ struct YouTubeDetailPage: View {
                         video: item,
                         channel: channel,
                         videos: videos,
+                        isLoadingVideos: isLoadingVideos,
                         onPlay: onPlay,
                         onChangeVideo: onChangeItem,
                         onChangeChannel: onChangeChannel,
@@ -137,6 +140,7 @@ struct YouTubeDetailPage: View {
 private struct YouTubeChannelPage: View {
     let channel: MediaItem
     var videos: [MediaItem]
+    var isLoadingVideos = false
     @Binding var sort: YouTubeVideoSort
     var onPlay: (MediaItem) -> Void
     var onChangeChannel: (MediaItem) -> Void
@@ -155,7 +159,9 @@ private struct YouTubeChannelPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if sorted.isEmpty {
+            if sorted.isEmpty, isLoadingVideos {
+                SkeletonVideos()
+            } else if sorted.isEmpty {
                 Text(sort == .unwatched ? AppLanguage.string("ui.youve_watched_every_video", default: "You’ve watched every video.") : AppLanguage.string("ui.no_videos_yet", default: "No videos yet."))
                     .font(.subheadline)
                     .foregroundStyle(YouTubeText.muted)
@@ -254,6 +260,7 @@ private struct YouTubeVideoPage: View {
     let video: MediaItem
     var channel: MediaItem?
     var videos: [MediaItem]
+    var isLoadingVideos = false
     var onPlay: (MediaItem) -> Void
     var onChangeVideo: (MediaItem) -> Void
     var onChangeChannel: (MediaItem) -> Void
@@ -403,6 +410,11 @@ private struct YouTubeVideoPage: View {
                 }
             }
             .padding(.horizontal, 16)
+
+            if isLoadingVideos, others.isEmpty {
+                SkeletonVideos(count: 2)
+                    .padding(.top, 24)
+            }
 
             if let channel, !others.isEmpty {
                 Text("More from \(channel.name)")

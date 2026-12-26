@@ -125,7 +125,7 @@ internal fun DiscoverPane(
             discover.hits.isEmpty() && (discover.searching || discover.term != term) -> Box(
                 Modifier.fillMaxWidth().padding(top = topInset + 40.dp),
                 contentAlignment = Alignment.TopCenter,
-            ) { CircularProgressIndicator(color = ZelefinCyan) }
+            ) { SkeletonGrid() }
             discover.hits.isEmpty() -> DiscoverEmpty("No Results for “$term”", "Check the spelling or try a new search.", topInset)
             else -> {
                 val listState = rememberLazyListState()
@@ -148,7 +148,7 @@ internal fun DiscoverPane(
         discover.sections.isEmpty() && discover.loading -> Box(
             Modifier.fillMaxWidth().padding(top = topInset + 40.dp),
             contentAlignment = Alignment.TopCenter,
-        ) { CircularProgressIndicator(color = ZelefinCyan) }
+        ) { SkeletonGrid() }
         discover.sections.isEmpty() && discover.message != null ->
             DiscoverEmpty("Couldn’t Load Discover", discover.message, topInset)
         discover.sections.isEmpty() && app.zelefin.client.plugins.PluginSettings.eveyRequests != null ->
@@ -403,7 +403,7 @@ internal fun DiscoverGridPage(
             grid.titles.isEmpty() && grid.loading -> Box(
                 Modifier.fillMaxWidth().padding(top = headerHeight + 40.dp),
                 contentAlignment = Alignment.TopCenter,
-            ) { CircularProgressIndicator(color = ZelefinCyan) }
+            ) { SkeletonGrid() }
             grid.titles.isEmpty() && grid.message != null ->
                 DiscoverEmpty("Couldn’t Load ${query.title}", grid.message, headerHeight)
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -604,7 +604,7 @@ internal fun SeerrRequestSheet(
             when {
                 current.availability == SeerrTitle.Availability.Available -> Unit
                 loading -> Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZelefinCyan)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(44.dp))
                 }
                 awaitingApproval && !canManage -> Text(stringResource(R.string.ui_waiting_for_approval), color = Color.White.copy(alpha = 0.7f), fontFamily = ZelefinFont, fontSize = 15.sp)
                 !awaitingApproval && alreadyRequested -> Text(

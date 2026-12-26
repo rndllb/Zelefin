@@ -117,7 +117,7 @@ struct PluginSettingsView: View {
     private func eveyPluginSection(_ name: String, id: String?, footer: String) -> some View {
         Section {
             if eveyPlugins == nil {
-                LabeledContent(name) { ProgressView() }
+                LabeledContent(name) { SkeletonBlock(width: 70, height: 14, cornerRadius: 5) }
             } else {
                 pluginStatusRow(name, installed: id != nil)
             }

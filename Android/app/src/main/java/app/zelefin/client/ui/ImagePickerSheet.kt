@@ -127,7 +127,7 @@ internal fun ImagePickerSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                SkeletonList()
                 Text("Loading ${kind.title.lowercase()}s", color = PickerCaption, fontFamily = ZelefinFont, fontSize = 14.sp)
             }
             choices.isEmpty() -> Text(

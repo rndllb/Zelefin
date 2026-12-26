@@ -234,8 +234,16 @@ fun CachedArtwork(
         return
     }
     val cacheKey = ArtworkDiskKey.key(url)
+    var attempt by remember(key) { mutableIntStateOf(0) }
+    var failures by remember(key) { mutableIntStateOf(0) }
+    LaunchedEffect(key, failures) {
+        if (failures in 1..3) {
+            kotlinx.coroutines.delay(failures * 3_000L)
+            attempt += 1
+        }
+    }
     LaunchedEffect(cacheKey) { ArtworkKindIndex.note(context, cacheKey) }
-    val request = remember(url, crossfade) {
+    val request = remember(url, crossfade, attempt) {
         ImageRequest.Builder(context)
             .data(url)
             .diskCacheKey(cacheKey)
@@ -243,15 +251,23 @@ fun CachedArtwork(
             // Drawn before the size resolves, so artwork already in memory never flashes blank on re-entry.
             .placeholderMemoryCacheKey(cacheKey)
             .crossfade(crossfade)
+            // Coil only loads again when the request differs.
+            .setParameter("attempt", attempt, memoryCacheKey = null)
             .build()
     }
+    var loading by remember(key) { mutableStateOf(true) }
     AsyncImage(
         model = request,
         contentDescription = contentDescription,
         contentScale = contentScale,
-        modifier = modifier,
+        modifier = modifier.skeleton(loading),
+        onSuccess = { loading = false },
         onError = {
-            if (index < urls.lastIndex) index += 1
+            when {
+                index < urls.lastIndex -> index += 1
+                failures < 3 -> failures += 1
+                else -> loading = false
+            }
         },
     )
 }

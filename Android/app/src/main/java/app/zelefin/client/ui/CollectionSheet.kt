@@ -196,7 +196,7 @@ fun CollectionSheet(
                     Text(it, color = Color(0xFFFF453A), fontFamily = ZelefinFont, fontSize = 14.sp)
                 }
                 when {
-                    loading && editor == null -> CircularProgressIndicator(color = ZelefinCyan, modifier = Modifier.size(28.dp))
+                    loading && editor == null -> SkeletonList()
                     editor?.collections.isNullOrEmpty() -> Text(
                         if (playlists) "No playlists yet." else stringResource(R.string.detail_no_collections),
                         color = Color.White.copy(alpha = 0.55f),

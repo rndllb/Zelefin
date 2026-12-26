@@ -393,7 +393,7 @@ private struct WebhookAlertSections: View {
             } else if isAvailable == true {
                 availableSections
             } else {
-                Section { ProgressView() }.zelefinRowBackground()
+                Section { SkeletonList() }.zelefinRowBackground()
             }
         }
         .task { await load() }

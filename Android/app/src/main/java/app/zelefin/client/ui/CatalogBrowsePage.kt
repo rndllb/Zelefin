@@ -267,9 +267,7 @@ private fun CatalogGrid(
     ) {
         when {
             items.isEmpty() && loading -> {
-                Box(Modifier.fillMaxSize().padding(top = headerHeight), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZelefinCyan)
-                }
+                SkeletonGrid(Modifier.besideSidebar().padding(top = headerHeight))
             }
             items.isEmpty() -> {
                 Column(

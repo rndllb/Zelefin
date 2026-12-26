@@ -24,7 +24,7 @@ struct EveyServerStatsView: View {
                     Button("Try Again") { Task { await load() } }
                 }
             } else {
-                ProgressView()
+                SkeletonList()
                     .tint(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 80)
@@ -141,7 +141,7 @@ struct EveyMyStatsView: View {
                     Button(AppLanguage.string("common.retry", default: "Try Again")) { Task { await load() } }
                 }
             } else {
-                ProgressView()
+                SkeletonList()
                     .tint(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 80)

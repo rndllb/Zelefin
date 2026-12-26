@@ -79,10 +79,7 @@ fun IdentifySheet(
             SheetSectionTitle("Matches for ${item.name}")
             Column(Modifier.fillMaxWidth().clip(SheetGroupShape).background(SheetGroupFill)) {
                 when {
-                    loading -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(color = ZelefinCyan, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.ui_searching), color = ZelefinMuted, fontFamily = ZelefinFont, fontSize = 16.sp)
-                    }
+                    loading -> SkeletonList(4)
                     error != null -> Text(error!!, color = ErrorRed, fontFamily = ZelefinFont, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
                     hits.isEmpty() -> Text(stringResource(R.string.ui_no_matches_found), color = ZelefinMuted, fontFamily = ZelefinFont, fontSize = 16.sp, modifier = Modifier.padding(16.dp))
                     else -> hits.forEachIndexed { index, hit ->

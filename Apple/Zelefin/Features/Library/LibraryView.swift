@@ -66,9 +66,7 @@ struct LibraryView: View {
     var body: some View {
         Group {
             if isLoading {
-                ProgressView()
-                    .tint(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView { SkeletonGrid() }
             } else if let errorMessage, libraries.isEmpty {
                 ContentUnavailableView(
                     AppLanguage.string("alert.couldnt_load_library", default: "Couldn’t Load Library"),

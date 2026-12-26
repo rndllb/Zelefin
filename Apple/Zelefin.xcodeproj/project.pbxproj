@@ -408,7 +408,7 @@
 		176FE00937DB22A24CE1C30D /* TitleAboutCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleAboutCards.swift; sourceTree = "<group>"; };
 		1B24E8FADBBBCD16273C11EE /* PlaybackHTTPHeaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackHTTPHeaders.swift; sourceTree = "<group>"; };
 		1B9F3D712FB881C88405D128 /* CatalogBrowseQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowseQuery.swift; sourceTree = "<group>"; };
-		1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZelefinTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BDF616BD6D87C9D7EC60CFB /* ZelefinTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ZelefinTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopShelfSnapshot.swift; sourceTree = "<group>"; };
 		1D5715C9C8329E2D253C199A /* CacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheTests.swift; sourceTree = "<group>"; };
 		1D661E425FF1506216E78899 /* DeviceVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVolume.swift; sourceTree = "<group>"; };
@@ -492,7 +492,7 @@
 		4E5E802541E0099E218AA1D7 /* ZelefinError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZelefinError.swift; sourceTree = "<group>"; };
 		4EB149618554E68DACFC0809 /* Zelefin.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Zelefin.icon; sourceTree = "<group>"; };
 		4EFFB00A3412B2338103E08D /* PushNotificationCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCenter.swift; sourceTree = "<group>"; };
-		50A15815C057CE45878100BC /* Zelefin.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zelefin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		50A15815C057CE45878100BC /* Zelefin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zelefin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		52F6473A39AADF9EEFBB2882 /* TickClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickClock.swift; sourceTree = "<group>"; };
 		533892AF69D1B7A279174A72 /* SeerrDiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeerrDiscoverView.swift; sourceTree = "<group>"; };
 		553FADF6F3C90EFC2BCED684 /* CatalogBrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowseView.swift; sourceTree = "<group>"; };
@@ -501,7 +501,7 @@
 		56AA28FBDD57FE579C318883 /* StreamURLBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamURLBuilder.swift; sourceTree = "<group>"; };
 		5805350706516F04641A26B4 /* MPVPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MPVPlayback.swift; sourceTree = "<group>"; };
 		5835F9DED75D8A5CCC74542E /* EmbyAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbyAccount.swift; sourceTree = "<group>"; };
-		588C3768A47277533F2791F9 /* ZelefinDownloadsWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZelefinDownloadsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		588C3768A47277533F2791F9 /* ZelefinDownloadsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ZelefinDownloadsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		591E513A88314557ED8C0ACD /* TitleDirectorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleDirectorsTests.swift; sourceTree = "<group>"; };
 		59F884A7648F2BD963956E67 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		5A644AA5A3EBA09AB7E7D0C4 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
@@ -533,7 +533,7 @@
 		6EEFA120B58EB895B309188D /* EveySessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveySessions.swift; sourceTree = "<group>"; };
 		6EF945231664353CD7AD1EB1 /* ZelefinMacBridge.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZelefinMacBridge.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F64F8F74B68E5D5DDFFAA9F /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
-		701A570AFFC8E6919725D4E9 /* ZelefinTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZelefinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		701A570AFFC8E6919725D4E9 /* ZelefinTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZelefinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		703A5158CC192ECC931591C7 /* ServerInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerInfoView.swift; sourceTree = "<group>"; };
 		70570648810229F4C3D58AD9 /* ServerURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerURLTests.swift; sourceTree = "<group>"; };
 		71462C344B3D23F5BF516CED /* ReviewDemoCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDemoCatalog.swift; sourceTree = "<group>"; };
@@ -650,7 +650,7 @@
 		CAED4C9AFE0CF63BDE79CBDD /* ReviewDemoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDemoTests.swift; sourceTree = "<group>"; };
 		CBD1E5ABACD98992CA995774 /* AccountSwitchPIN.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSwitchPIN.swift; sourceTree = "<group>"; };
 		CC871E63DDA59BBE140DE050 /* AVDeviceProfileFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVDeviceProfileFactory.swift; sourceTree = "<group>"; };
-		CE1B5C748376143CE4D621E9 /* ZelefinNotificationService.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZelefinNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE1B5C748376143CE4D621E9 /* ZelefinNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ZelefinNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CEA1700DA78689CB2222475B /* NowPlayingControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingControls.swift; sourceTree = "<group>"; };
 		CF035605DE7228E2CE3A52F1 /* MailComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailComposeView.swift; sourceTree = "<group>"; };
 		D204E3F3B4FC350AB9235C93 /* ZelefinLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZelefinLog.swift; sourceTree = "<group>"; };
@@ -726,6 +726,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		02C90E7C30DCC33200B938B2 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_524DEF5A-991B-49E0-9453-37348168902F" /* Config.xcconfig */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		16D592DF20DEFF6D99678D9B /* Zelefin */ = {
 			isa = PBXGroup;
 			children = (
@@ -1176,6 +1184,7 @@
 				BE101F351F6609C1FF72E7F5 /* ZelefinTopShelf */,
 				23FDB02B11EFC5AF69A52648 /* Frameworks */,
 				6CCC46E4547FF5FAD7F2FCBC /* Products */,
+				02C90E7C30DCC33200B938B2 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -1334,14 +1343,6 @@
 				ED39D1B223A43BF1CDF8E1B2 /* WebPush.swift */,
 			);
 			path = Evey;
-			sourceTree = "<group>";
-		};
-		"TEMP_6B941AD4-0115-44B0-A1D6-7E42F0D990DF" /* Apple */ = {
-			isa = PBXGroup;
-			children = (
-				"TEMP_524DEF5A-991B-49E0-9453-37348168902F" /* Config.xcconfig */,
-			);
-			path = Apple;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -2054,13 +2055,22 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Zelefin;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Zelefin does not use the camera. A video library built into its player can capture from a camera, so iOS asks apps that include it to explain why; Zelefin never turns it on.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Zelefin connects to Jellyfin, Seerr, and Ombi servers on your home network.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Zelefin does not use the microphone. A video library built into its player can record audio, so iOS asks apps that include it to explain why; Zelefin never turns it on.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "audio remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_UIColorName = LaunchBackground;
 				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchLogo;
+				INFOPLIST_KEY_UIRequiresFullScreen = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -2262,13 +2272,22 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Zelefin;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Zelefin does not use the camera. A video library built into its player can capture from a camera, so iOS asks apps that include it to explain why; Zelefin never turns it on.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Zelefin uses Face ID or Touch ID to unlock a switch PIN when changing accounts on this device.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Zelefin connects to Jellyfin, Seerr, and Ombi servers on your home network.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zelefin reads your Wi-Fi name so it can use your local Jellyfin address when you’re home.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Zelefin does not use the microphone. A video library built into its player can record audio, so iOS asks apps that include it to explain why; Zelefin never turns it on.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "audio remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_UIColorName = LaunchBackground;
 				INFOPLIST_KEY_UILaunchScreen_UIImageName = LaunchLogo;
+				INFOPLIST_KEY_UIRequiresFullScreen = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

@@ -179,6 +179,9 @@ fun HomeFeedPage(
         ),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
+        if (!hasCatalog && isRefreshing) {
+            item(key = "loading") { Box(Modifier.besideSidebar()) { SkeletonHome() } }
+        }
         if (rowsHidden) {
             item(key = "rows-hidden") { HomeRowsHidden() }
         }

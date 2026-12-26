@@ -542,7 +542,7 @@ struct ConnectView: View {
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityLabel(String(format: AppLanguage.string("connect.qc_code_a11y", default: "Quick Connect code %@"), quickConnectCode))
             } else {
-                ProgressView()
+                SkeletonBlock(width: 180, height: 34)
                     .tint(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -1410,7 +1410,7 @@ extension ConnectView {
         }
         .overlay {
             if code == nil {
-                ProgressView()
+                SkeletonBlock(width: 180, height: 34)
                     .controlSize(.large)
                     .tint(.white)
             }

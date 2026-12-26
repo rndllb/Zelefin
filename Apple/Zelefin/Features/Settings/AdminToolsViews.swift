@@ -12,7 +12,7 @@ struct ActivityLogView: View {
     var body: some View {
         Group {
             if isLoading && entries.isEmpty {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if entries.isEmpty {
                 List {
@@ -83,7 +83,7 @@ struct ServerBackupsView: View {
     var body: some View {
         Group {
             if isLoading && backups.isEmpty {
-                ProgressView()
+                SkeletonList()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {

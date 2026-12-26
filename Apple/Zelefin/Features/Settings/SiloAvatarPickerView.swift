@@ -253,6 +253,8 @@ private struct SiloAvatarPresetThumb: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+            } else {
+                SkeletonBlock(cornerRadius: 36)
             }
         }
         .frame(width: 72, height: 72)
@@ -262,7 +264,7 @@ private struct SiloAvatarPresetThumb: View {
                 .strokeBorder(isSelected ? Color.primary : Color.clear, lineWidth: 3)
         }
         .task(id: url.absoluteString) {
-            image = await ArtworkCache.shared.load(from: url, persist: false)
+            image = await ArtworkCache.shared.loadRetrying(from: url, persist: false)
         }
     }
 }

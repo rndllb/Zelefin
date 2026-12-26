@@ -275,7 +275,7 @@ private fun LibraryHome(
                 when {
                     state.libraries.isEmpty() && state.librariesLoading -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = ZelefinCyan)
+                            SkeletonGrid()
                         }
                     }
                     state.libraries.isEmpty() && state.message != null -> {
@@ -820,9 +820,7 @@ private fun GenresPage(
             ),
         )
         when {
-            genres.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            genres.isEmpty() && loading -> SkeletonGrid(Modifier.padding(top = 16.dp))
             genres.isEmpty() -> Column(
                 Modifier.fillMaxSize().padding(top = 40.dp, start = 32.dp, end = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

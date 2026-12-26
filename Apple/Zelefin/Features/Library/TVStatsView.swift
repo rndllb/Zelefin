@@ -40,7 +40,7 @@ struct TVStatsView: View {
                     }
                     .padding(.top, 60)
                 } else if !loader.hasLoaded {
-                    ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.top, 120)
+                    SkeletonList().tint(.white).frame(maxWidth: .infinity).padding(.top, 120)
                 } else if loader.records.isEmpty {
                     ContentUnavailableView(
                         AppLanguage.string("stats.empty_title", default: "No Watch History Yet"),

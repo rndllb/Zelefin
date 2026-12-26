@@ -103,7 +103,7 @@ struct SeerrRequestView: View {
                 if current.availability == .available {
                     EmptyView()
                 } else if isLoading {
-                    ProgressView()
+                    SkeletonList()
                         .frame(maxWidth: .infinity)
                         .padding(.top, 12)
                 } else if isAwaitingApproval && !canManageRequests {

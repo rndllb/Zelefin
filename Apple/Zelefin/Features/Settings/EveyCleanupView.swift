@@ -94,7 +94,7 @@ private struct EveyMissingView: View {
                 }
                 .zelefinRowBackground()
             } else if status == nil {
-                ProgressView()
+                SkeletonList()
                     .zelefinRowBackground()
             }
         }
@@ -183,7 +183,7 @@ private struct EveyDuplicatesView: View {
                     .zelefinRowBackground()
                 }
             } else if status == nil {
-                ProgressView()
+                SkeletonList()
                     .zelefinRowBackground()
             }
         }
@@ -375,7 +375,7 @@ private struct EveyTrashView: View {
                     .zelefinRowBackground()
                 }
             } else if status == nil {
-                ProgressView()
+                SkeletonList()
                     .zelefinRowBackground()
             }
         }

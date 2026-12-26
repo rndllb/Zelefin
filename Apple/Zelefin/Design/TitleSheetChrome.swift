@@ -442,11 +442,15 @@ struct TVPageMessage: View {
     var isError = false
 
     var body: some View {
-        HStack(spacing: 20) {
-            if loading { ProgressView() }
-            Text(text)
-                .font(.system(size: 28))
-                .foregroundStyle(isError ? Color.red : Color.white.opacity(0.65))
+        Group {
+            if loading {
+                SkeletonList(rows: 4)
+                    .accessibilityLabel(text)
+            } else {
+                Text(text)
+                    .font(.system(size: 28))
+                    .foregroundStyle(isError ? Color.red : Color.white.opacity(0.65))
+            }
         }
         .padding(.vertical, 12)
     }

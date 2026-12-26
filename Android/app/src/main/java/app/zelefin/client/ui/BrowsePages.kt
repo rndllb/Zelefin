@@ -412,6 +412,9 @@ private fun PersonDetailPage(
                     }
                 }
             }
+            if (grid.loading && grid.items.isEmpty()) {
+                items(12) { SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(2f / 3f), 10.dp) }
+            }
             items(grid.items, key = { it.id }) { item ->
                 Box(
                     Modifier

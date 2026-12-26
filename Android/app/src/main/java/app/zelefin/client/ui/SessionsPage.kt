@@ -138,7 +138,7 @@ internal fun SessionsPanel(session: SavedSession?) {
         val list = sessions
         when {
             list == null && loadError == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                IOSSpinner(Modifier.size(24.dp))
+                SkeletonList()
             }
             list.isNullOrEmpty() -> SessionCard {
                 SettingsUnavailable(

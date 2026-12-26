@@ -221,13 +221,13 @@ fun DetailPage(
         Box(Modifier.fillMaxSize().zelefinSheetBackdrop(sheetMotion.progress)) {
         if (detail == null) {
             Box(Modifier.fillMaxSize().besideSidebar()) {
+                if (busy) SkeletonDetail()
                 GlassBack(onBack)
                 Column(
                     Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (busy) CircularProgressIndicator(color = ZelefinCyan)
-                    state.message?.let { Text(it, color = ZelefinMuted, modifier = Modifier.padding(top = if (busy) 16.dp else 0.dp)) }
+                    state.message?.let { Text(it, color = ZelefinMuted) }
                 }
             }
         } else {
@@ -1558,12 +1558,16 @@ private fun EpisodeCard(
     Column(
         Modifier
             .width(252.dp)
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(PosterOutlineWidth, Color.White.copy(alpha = 0.10f), shape)
             .clickable { onPlay(item) },
     ) {
-        Box(Modifier.fillMaxWidth().height(142.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(142.dp)
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(PosterOutlineWidth, Color.White.copy(alpha = 0.10f), shape),
+        ) {
             CachedArtwork(
                 urls = artworkCandidates(item, session, landscape = true),
                 contentDescription = item.name,
@@ -1572,7 +1576,7 @@ private fun EpisodeCard(
             )
             if (item.isWatched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(vertical = 8.dp)) {
             ordinal?.let {
                 Text(it, color = Color.White.copy(alpha = 0.55f), fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.7.sp)
             }

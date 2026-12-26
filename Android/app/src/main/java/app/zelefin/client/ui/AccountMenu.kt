@@ -496,13 +496,18 @@ private fun AccountAvatarBitmap(session: SavedSession, diameter: androidx.compos
             .data(if (revision > 0) url.withAvatarRevision(revision) else url)
             .diskCacheKey(disk)
             .memoryCacheKey("$disk#$revision")
+            // Shows the cached face on the first frame when a page makes a new avatar.
+            .placeholderMemoryCacheKey("$disk#$revision")
             .build()
     }
+    var loading by remember(url, revision) { mutableStateOf(true) }
     AsyncImage(
         model = request,
         contentDescription = session.userName,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(diameter).clip(CircleShape),
+        modifier = Modifier.size(diameter).clip(CircleShape).skeleton(loading),
+        onSuccess = { loading = false },
+        onError = { loading = false },
     )
 }
 

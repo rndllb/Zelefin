@@ -7,6 +7,8 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 ### Features
 
 - **Subtitles on your own device, on every server.** Anyone can now use Add Subtitles: search with your own OpenSubtitles.com account, or import an SRT, VTT or ASS file (not on Apple TV). The file stays on your device and follows the title across Jellyfin, Emby, Silo and Evey. You get a warning if a file ends long before the video does. People allowed to manage subtitles can still save to a Jellyfin or Emby server. (iPhone, iPad, Mac, Apple TV, Android)
+- **Cleaner episode cards.** A show’s episodes have fully rounded pictures with the details underneath, no box around them. (iPhone, iPad, Mac, Apple TV, Android)
+- **Pulsing placeholders while loading.** Posters, cards, title text and whole pages show their shape while they load, in place of spinners. (iPhone, iPad, Mac, Apple TV, Android)
 - **Set up your own subtitles during setup.** A new page explains what signing in to OpenSubtitles gives you: subtitles for anything you watch, kept on your device, with no plugin on the server. It can be skipped. On Android it appears once, after you sign in. (iPhone, iPad, Mac, Apple TV, Android)
 - **Wider player controls in landscape.** The timeline now stretches to the edges of the screen, and the top buttons sit in the corners. (iPhone, iPad, Android)
 - **Lock Screen and Control Center controls.** Play, pause, skip and scrub from outside the app, with headphones, or with Mac media keys, in the default player too. (iPhone, iPad, Mac)
@@ -42,6 +44,8 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 - **Sort & Filter showed on title pages** with the top dock turned on. (Apple TV)
 - **Header buttons did nothing on macOS 27.** Clicks are handed to the app the way version 1.0.2 did it. (Mac)
 - **The Continue Watching widget could list unwatched titles** from other Home rows when you had only a few in progress. (iPhone, iPad)
+- **Pictures could stay blank after a failed load.** Posters and episode pictures now try again a few times on their own. (iPhone, iPad, Mac, Apple TV, Android)
+- **Profile picture flickered when changing pages.** (iPhone, iPad, Mac, Apple TV, Android)
 - **Server Info no longer lists the operating system,** which current Jellyfin servers don’t report.
 - **Weather city region.** Picking a city also saves its region and country, so the Weather plugin's own screens don't show the old city's. (iPhone, iPad, Mac, Android)
 
