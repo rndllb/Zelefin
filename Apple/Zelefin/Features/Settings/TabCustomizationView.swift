@@ -29,6 +29,8 @@ struct TabCustomizationView: View {
     @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
     @AppStorage(PageBackdropPreferences.enabledKey) private var pageBackdrops = true
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
+    @AppStorage(HomeArtworkBackdropPreferences.enabledKey) private var homeArtworkBackdrop = false
 
     @Environment(\.editMode) private var editMode
 
@@ -70,6 +72,20 @@ struct TabCustomizationView: View {
             .zelefinRowBackground()
 
             Section {
+                Toggle(AppLanguage.string("settings.home_artwork_backdrop", default: "Home Artwork Backdrop"), isOn: $homeArtworkBackdrop)
+            } footer: {
+                Text(AppLanguage.string("settings.home_artwork_backdrop_footer", default: "Puts a blurred copy of the featured title behind Home. Turn off for a plain background."))
+            }
+            .zelefinRowBackground()
+
+            Section {
+                Toggle(AppLanguage.string("settings.title_page_backdrop", default: "Title Page Artwork Backdrop"), isOn: $titlePageBackdrop)
+            } footer: {
+                Text(AppLanguage.string("settings.title_page_backdrop_footer", default: "Puts a blurred copy of the movie or show behind its title page. Turn off for a plain background."))
+            }
+            .zelefinRowBackground()
+
+            Section {
                 Toggle(AppLanguage.string("settings.combine_continue", default: "Combine Continue Watching and Next Up"), isOn: gatedMergeBinding)
                 if !session.isEveyServer, !session.isEmbyServer, !session.isSiloServer {
                     Toggle("Next Up: Only Shows Watched in the Last 3 Months", isOn: $nextUpRecentOnly)
@@ -101,7 +117,7 @@ struct TabCustomizationView: View {
                 Toggle(AppLanguage.string("settings.community_rating", default: "Community Rating"), isOn: $showsPosterRating)
                 Toggle(AppLanguage.string("settings.quality_badges", default: "Quality Badges"), isOn: $showsPosterQuality)
                 Toggle(AppLanguage.string("settings.watched_mark", default: "Watched Mark"), isOn: $showsPosterWatched)
-                Toggle("Hide Spoilers for Unwatched Episodes", isOn: $hidesSpoilers)
+                Toggle(AppLanguage.string("settings.hide_spoilers", default: "Hide Spoilers for Unwatched Episodes"), isOn: $hidesSpoilers)
             } header: {
                 Text(AppLanguage.string("settings.poster_badges", default: "Poster Badges"))
             } footer: {

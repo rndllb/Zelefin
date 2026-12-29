@@ -32,6 +32,19 @@ struct ArtworkURLBuilder: Sendable {
         )
     }
 
+    /// A genre card borrows a title poster. The cover title can still have art when the tag was left off the list.
+    func genrePoster(for item: MediaItem, maxHeight: Int = posterMaxHeight) -> URL? {
+        guard item.kind == .genre, item.imageItemID != nil else { return nil }
+        if let url = item.posterURL { return url }
+        return image(
+            itemID: item.artworkItemID,
+            type: "Primary",
+            tag: item.primaryImageTag,
+            maxHeight: maxHeight,
+            format: "jpg"
+        )
+    }
+
     /// Movies without a Primary tag have no poster. Shows may omit the tag when built from an
     /// episode (downloads / seriesShowcasePreview), and Jellyfin still serves `/Images/Primary`.
     /// Collections request untagged covers because Jellyfin often serves collages without a tag.

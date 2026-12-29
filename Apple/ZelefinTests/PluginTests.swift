@@ -199,6 +199,84 @@ final class OpenSubtitlesPluginTests: XCTestCase {
         XCTAssertTrue(match?.detail.contains("downloads") == true)
     }
 
+    func testMovieHashUsesTheOpenSubtitlesChecksum() {
+        let zeros = Data(count: OpenSubtitlesMatch.chunkSize)
+        XCTAssertEqual(OpenSubtitlesMatch.movieHash(size: 131_072, head: zeros, tail: zeros), "0000000000020000")
+        let head = Data((0..<OpenSubtitlesMatch.chunkSize).map { UInt8(($0 * 3 + 1) % 256) })
+        let tail = Data((0..<OpenSubtitlesMatch.chunkSize).map { UInt8(($0 * 5 + 7) % 256) })
+        XCTAssertEqual(OpenSubtitlesMatch.movieHash(size: 131_072, head: head, tail: tail), "1f20202020220000")
+        XCTAssertNil(OpenSubtitlesMatch.movieHash(size: 1000, head: zeros, tail: zeros))
+    }
+
+    func testSubtitleSearchPutsTheFileMatchAndPopularReleasesFirst() {
+        let file = "The Rookie - S01E01 - Pilot WEBDL-1080p.mkv"
+        let hashed = RemoteSubtitleMatch(id: "hash", title: "The.Rookie.S01E01.WEBDL-1080p", detail: "Hash match", isHashMatch: true, downloadCount: 4)
+        let web = RemoteSubtitleMatch(id: "web", title: "The.Rookie.S01E01.WEBDL-1080p", detail: "12 downloads", isHashMatch: false, downloadCount: 12)
+        let popularHDTV = RemoteSubtitleMatch(id: "hdtv", title: "The.Rookie.S01E01.HDTV.x264-SVA", detail: "900 downloads", isHashMatch: false, downloadCount: 900)
+        let otherHDTV = RemoteSubtitleMatch(id: "hdtv2", title: "The.Rookie.S01E01.HDTV.x264-OTHER", detail: "40 downloads", isHashMatch: false, downloadCount: 40)
+        let ranked = OpenSubtitlesMatch.ranked([popularHDTV, otherHDTV, web, hashed], fileName: file)
+        XCTAssertEqual(ranked.map(\.id), ["hash", "web", "hdtv", "hdtv2"])
+        XCTAssertTrue(ranked[1].detail.contains("Likely match"))
+        XCTAssertFalse(ranked[2].detail.contains("Likely match"))
+    }
+
+    func testSubtitleSourcesParseAndKeepTheEpisodeFile() throws {
+        let subdl = Data("""
+        {"status":true,"subtitles":[
+          {"release_name":"Pack","name":"pack.zip","url":"/subtitle/pack.zip","full_season":true,"season":1,"episode":1,
+           "unpack_files":[
+             {"release_name":"The.Rookie.S01E01.WEBDL","name":"The.Rookie.S01E01.srt","episode":1,"season":1,"url":"/subtitle/1/e1"},
+             {"release_name":"The.Rookie.S01E02.WEBDL","name":"The.Rookie.S01E02.srt","episode":2,"season":1,"url":"/subtitle/1/e2"}
+           ]}
+        ]}
+        """.utf8)
+        let subdlMatches = try SubDLClient.matches(in: subdl, season: 1, episode: 1)
+        XCTAssertEqual(subdlMatches.map(\.title), ["The.Rookie.S01E01.WEBDL"])
+        XCTAssertEqual(subdlMatches.first?.id, "subdl|/subtitle/1/e1")
+
+        let subsource = Data("""
+        {"data":[
+          {"subtitleId":11,"releaseInfo":["The.Rookie.S01E01.WEBDL"],"downloads":9,"hearingImpaired":false},
+          {"subtitleId":12,"releaseInfo":["The.Rookie.S01E02.HDTV"],"downloads":40,"hearingImpaired":false}
+        ]}
+        """.utf8)
+        XCTAssertEqual(SubSourceClient.matches(in: subsource, season: 1, episode: 1).map(\.id), ["subsource|11"])
+
+        let unresolved = Data("""
+        {"episode":{"season":1,"number":1,"title":"N/A"},"matchingSubtitles":[
+          {"subtitleId":"a","version":"HDTV","completed":true,"hearingImpaired":false,"downloadUri":"/subtitles/download/a","downloadCount":3}
+        ]}
+        """.utf8)
+        XCTAssertTrue(SubvaultClient.matches(in: unresolved, season: 1, episode: 1).isEmpty)
+
+        let resolved = Data("""
+        {"episode":{"season":1,"number":1,"title":"Pilot"},"matchingSubtitles":[
+          {"subtitleId":"a","version":"HDTV.AVS_SVA","completed":true,"hearingImpaired":false,"downloadUri":"/subtitles/download/a","downloadCount":311,"source":"Addic7ed","qualities":["720p"]}
+        ]}
+        """.utf8)
+        let vault = SubvaultClient.matches(in: resolved, season: 1, episode: 1)
+        XCTAssertEqual(vault.first?.title, "HDTV.AVS_SVA 720p")
+        XCTAssertTrue(vault.first?.detail.contains("Subvault") == true)
+
+        let shows: [[String: Any]] = [
+            ["id": "wrong", "name": "Rookie", "seasons": [1]],
+            ["id": "right", "name": "The Rookie", "seasons": [1, 2]],
+        ]
+        XCTAssertEqual(SubvaultClient.pickShow(shows, series: "The Rookie", season: 1), "right")
+        XCTAssertEqual(SubtitleLanguage.subDL("pt"), "PT,BR_PT")
+        XCTAssertEqual(SubtitleLanguage.subvault("pt"), ["Portuguese", "Portuguese (Brazilian)"])
+    }
+
+    func testSubtitleArchiveOpensAZipAndPrefersTheEpisode() throws {
+        let zip = storedZip([
+            "The.Rookie.S01E02.srt": Data("2\n00:00:01,000 --> 00:00:02,000\nLater\n".utf8),
+            "The.Rookie.S01E01.srt": Data("1\n00:00:01,000 --> 00:00:02,000\nPilot\n".utf8),
+        ])
+        let file = try SubtitleArchive.subtitle(in: zip, season: 1, episode: 1)
+        XCTAssertEqual(file.format, "srt")
+        XCTAssertTrue(String(decoding: file.data, as: UTF8.self).contains("Pilot"))
+    }
+
     func testLanguageListIncludesEnglish() {
         XCTAssertTrue(SubtitleSearchLanguage.choices.contains(where: { $0.code == "en" }))
         XCTAssertEqual(SubtitleSearchLanguage.preferred.code.isEmpty, false)
@@ -971,4 +1049,50 @@ final class MediaVersionTests: XCTestCase {
         ])
         XCTAssertEqual(versions.map(\.title), ["2160p", "1080p", "Dune - Directors Cut", "MKV"])
     }
+}
+
+/// A zip of stored entries, enough to exercise the subtitle unpacker.
+private func storedZip(_ files: [String: Data]) -> Data {
+    var local = Data()
+    var central = Data()
+    for (name, payload) in files.sorted(by: { $0.key < $1.key }) {
+        let nameData = Data(name.utf8)
+        let offset = UInt32(local.count)
+        local.append(contentsOf: [0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        local.append(contentsOf: [0, 0, 0, 0])
+        local.append(le32(UInt32(payload.count)))
+        local.append(le32(UInt32(payload.count)))
+        local.append(le16(UInt16(nameData.count)))
+        local.append(contentsOf: [0, 0])
+        local.append(nameData)
+        local.append(payload)
+        central.append(contentsOf: [0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        central.append(contentsOf: [0, 0, 0, 0])
+        central.append(le32(UInt32(payload.count)))
+        central.append(le32(UInt32(payload.count)))
+        central.append(le16(UInt16(nameData.count)))
+        central.append(contentsOf: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        central.append(le32(offset))
+        central.append(nameData)
+    }
+    var end = Data([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0])
+    end.append(le16(UInt16(files.count)))
+    end.append(le16(UInt16(files.count)))
+    end.append(le32(UInt32(central.count)))
+    end.append(le32(UInt32(local.count)))
+    end.append(contentsOf: [0, 0])
+    return local + central + end
+}
+
+private func le16(_ value: UInt16) -> Data {
+    Data([UInt8(value & 0xff), UInt8(value >> 8)])
+}
+
+private func le32(_ value: UInt32) -> Data {
+    Data([
+        UInt8(value & 0xff),
+        UInt8((value >> 8) & 0xff),
+        UInt8((value >> 16) & 0xff),
+        UInt8((value >> 24) & 0xff),
+    ])
 }

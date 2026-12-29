@@ -154,6 +154,8 @@ struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     var youTubeID: String? = nil
     /// How many files the title has (Jellyfin's Multiple Versions). More than one gets a version picker.
     var mediaSourceCount: Int? = nil
+    /// Set on the Upcoming Episodes row. Those cards show the show's art and are not on the server yet.
+    var awaitsRelease: Bool = false
 
     var isYouTube: Bool { youTubeID != nil }
     var hasVersions: Bool { (mediaSourceCount ?? 0) > 1 }
@@ -414,6 +416,14 @@ struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         isPlayed || progress >= 0.98
     }
 
+    /// An episode that has not aired, or that the Upcoming row returned before a file exists.
+    var isUnreleasedEpisode: Bool {
+        guard kind == .episode else { return false }
+        if awaitsRelease { return true }
+        if let premiereDate, premiereDate > Date() { return true }
+        return false
+    }
+
     var kindLabel: String {
         if isYouTube {
             return kind == .series ? "Channel" : "Video"
@@ -550,7 +560,7 @@ struct MediaItem: Identifiable, Hashable, Sendable, Codable {
             parentLogoImageTag: cover.parentLogoImageTag,
             seriesThumbImageTag: cover.seriesThumbImageTag,
             seriesID: seriesID,
-            imageItemID: cover.id,
+            imageItemID: cover.imageItemID ?? cover.id,
             queueKind: queueKind,
             videoRange: videoRange,
             audioFormat: audioFormat,

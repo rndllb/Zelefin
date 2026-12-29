@@ -89,6 +89,19 @@ struct StreamURLBuilder: Sendable {
         }
     }
 
+    /// Every text subtitle of a file, inside it or beside it.
+    func textSubtitles(itemID: String, source: MediaSourceInfo) -> [ExternalSubtitleSidecar] {
+        externalSubtitles(itemID: itemID, source: source).filter { sidecar in
+            !Self.isBitmapSubtitle(source.mediaStreams?.first { $0.index == sidecar.streamIndex }?.codec)
+        } + onDemandSubtitles(itemID: itemID, source: source)
+    }
+
+    /// The file itself, whatever the server is sending the player.
+    func originalURL(itemID: String, sourceID: String) -> URL? {
+        let query = Self.directPlayQuery(sourceID: sourceID, token: accessToken, liveStreamID: nil)
+        return ServerURL.resolve(base: serverURL, path: "/Videos/\(itemID)/stream?\(query)")
+    }
+
     /// Pictures rather than text, so there is no file to make from them.
     static func isBitmapSubtitle(_ codec: String?) -> Bool {
         let codec = (codec ?? "").lowercased()

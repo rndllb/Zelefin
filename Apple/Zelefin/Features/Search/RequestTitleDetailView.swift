@@ -16,6 +16,7 @@ struct RequestTitleDetailView: View {
     @State private var canManageRequests = false
     @State private var heroLock = HeroHeightLock()
     @State private var pageWidth: CGFloat = 0
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
     @State private var showsRequest = false
     @State private var showsOverview = false
     @State private var playingVideo: RequestVideo?
@@ -96,7 +97,13 @@ struct RequestTitleDetailView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .background {
+            TitlePageBackdrop(
+                url: details?.backdropURL ?? details?.posterURL ?? title.posterURL,
+                placeholderURL: title.posterURL,
+                enabled: titlePageBackdrop
+            )
+        }
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         .tvDockFloatsOverPage()
@@ -180,27 +187,21 @@ struct RequestTitleDetailView: View {
         .padding(.horizontal, 32)
         .padding(.bottom, 24)
         .frame(width: width, height: height, alignment: .bottom)
-        .background {
+        .background(alignment: .top) {
+            let artHeight = TitlePageBackdropPreferences.heroArtHeight(height, enabled: titlePageBackdrop)
             ZStack {
                 HeroArtwork(
                     url: details?.backdropURL ?? details?.posterURL ?? title.posterURL,
                     placeholderURL: title.posterURL,
-                    size: CGSize(width: width, height: height)
+                    size: CGSize(width: width, height: artHeight)
                 )
 
                 LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .center)
 
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.28),
-                        .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
-                        .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
-                        .init(color: Color.zelefinPage, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                TitleHeroBottomFade(enabled: titlePageBackdrop)
             }
+            .frame(width: width, height: artHeight)
+            .titleHeroArtworkBlend(enabled: titlePageBackdrop)
             .zelefinHeroBackgroundExtension()
         }
     }
@@ -249,11 +250,11 @@ struct RequestTitleDetailView: View {
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, overview.count > 90 ? 56 : 0)
+                .titleOverviewMoreMask(enabled: titlePageBackdrop && overview.count > 90, reserve: 56)
 
             if overview.count > 90 {
                 HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, Color.zelefinPage.opacity(0.92)], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 28, height: 22)
+                    TitleOverviewMoreFade()
                     Button { showsOverview = true } label: {
                         Text(AppLanguage.string("detail.more_caps", default: "MORE"))
                             .font(.caption.weight(.bold))
@@ -261,6 +262,7 @@ struct RequestTitleDetailView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(.ultraThinMaterial, in: Capsule())
+                            .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(AppLanguage.string("ui.full_description", default: "Full description"))
@@ -359,15 +361,29 @@ struct RequestTitleDetailView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: DetailRowLayout.spacing) {
                     ForEach(cast) { member in
+                        #if os(tvOS)
+                        Button(action: {}) {
+                            CastMemberCard(
+                                person: member.creditPerson,
+                                imageURL: member.imageURL
+                            )
+                        }
+                        .zelefinCastButton()
+                        #else
                         CastMemberCard(
                             person: member.creditPerson,
                             imageURL: member.imageURL,
                             width: DetailRowLayout.cardWidth(fitting: 10, in: rowWidth)
                         )
+                        #endif
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, DetailRowLayout.inset)
             }
+            #if os(tvOS)
+            .scrollClipDisabled()
+            .focusSection()
+            #endif
         }
     }
 

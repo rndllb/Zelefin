@@ -99,7 +99,7 @@ enum class LibraryPageBlock(val title: String) {
     Collections("Collections"),
 }
 
-data class LibraryGenre(val id: String, val name: String)
+data class LibraryGenre(val id: String, val name: String, val posterUrl: String? = null)
 
 sealed interface LibraryRoute {
     val title: String

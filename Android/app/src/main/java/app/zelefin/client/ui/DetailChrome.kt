@@ -65,6 +65,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -217,7 +218,8 @@ fun DetailPage(
                 .getBoolean("skipCinema.$titleId", false),
         )
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize()) {
+        TitlePageBackdropLayer(detail?.item?.let { heroArtworkCandidates(it, session) }.orEmpty())
         Box(Modifier.fillMaxSize().zelefinSheetBackdrop(sheetMotion.progress)) {
         if (detail == null) {
             Box(Modifier.fillMaxSize().besideSidebar()) {
@@ -535,7 +537,7 @@ fun DetailPage(
                 is DetailSheet.Subtitles -> if (plugins != null) {
                     ZelefinSheetSurface(sheetMotion.progress) {
                         OpenSubtitlesSheet(
-                            item = shown.item,
+                            item = withVersion(shown.item),
                             plugins = plugins,
                             onClose = { sheet = null },
                             onSaved = actions.onRefreshDetail,
@@ -715,14 +717,32 @@ private fun DetailHero(
     val heroHeight = HeroSizePreferences.heightDp(screenHeight.value).dp
     val isCollection = item.kind == MediaKind.Collection
     val playback = if (isCollection) collectionPlaybackItem(item, collectionItems) else MediaItem.heroPlaybackItem(item, episodes)
+    val blendHero = TitlePageBackdropPreferences.enabled
+    val artHeight = if (blendHero) heroHeight + TitleHeroBlendOverflow else heroHeight
+    val heroArt = heroArtworkCandidates(item, session)
     Box(Modifier.fillMaxWidth().height(heroHeight).besideSidebar()) {
-        Box(Modifier.matchParentSize().extendsUnderSidebar()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(artHeight)
+                .align(Alignment.TopCenter)
+                .extendsUnderSidebar()
+                .titleHeroArtworkBlend(),
+        ) {
             CachedArtwork(
-                urls = heroArtworkCandidates(item, session),
+                urls = heroArt,
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (blendHero) {
+                CachedArtwork(
+                    urls = heroArt,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(28.dp).titleHeroBlurReveal(),
+                )
+            }
             theme?.let { ThemeVideoBackdrop(it, Modifier.fillMaxSize()) }
             Box(
                 Modifier
@@ -734,12 +754,20 @@ private fun DetailHero(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.28f to Color.Transparent,
-                            0.58f to Color.Black.copy(alpha = 0.55f),
-                            0.86f to Color.Black.copy(alpha = 0.94f),
-                            1f to Color.Black,
-                        ),
+                        if (blendHero) {
+                            Brush.verticalGradient(
+                                0.38f to Color.Transparent,
+                                0.68f to Color.Black.copy(alpha = 0.34f),
+                                1f to Color.Transparent,
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0.28f to Color.Transparent,
+                                0.58f to Color.Black.copy(alpha = 0.55f),
+                                0.86f to Color.Black.copy(alpha = 0.94f),
+                                1f to titlePageHeroEnd(),
+                            )
+                        },
                     ),
             )
         }
@@ -771,22 +799,25 @@ private fun DetailHero(
                     }
                 }
             }
-            val overview = spoilerSafeOverview(item)?.takeIf { it.isNotBlank() }
-            val showMore = (overview?.length ?: 0) > 90 || moreInfo.hasDetails
+            val overview = item.overview?.takeIf { it.isNotBlank() }
+            val concealed = spoilersConcealed(item)
+            val showMore = !concealed && ((overview?.length ?: 0) > 90 || moreInfo.hasDetails)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (overview != null) {
-                    Box(Modifier.fillMaxWidth()) {
-                        Text(
-                            overview,
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontFamily = ZelefinFont,
-                            fontSize = 15.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(end = if (showMore) 72.dp else 0.dp),
-                        )
-                        if (showMore) {
-                            MoreCapsule(Modifier.align(Alignment.BottomEnd), onMore)
+                    SpoilerOverview(item) {
+                        Box(Modifier.fillMaxWidth()) {
+                            Text(
+                                overview,
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontFamily = ZelefinFont,
+                                fontSize = 15.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(end = if (showMore) 72.dp else 0.dp),
+                            )
+                            if (showMore) {
+                                MoreCapsule(Modifier.align(Alignment.BottomEnd), onMore)
+                            }
                         }
                     }
                 }
@@ -1175,7 +1206,7 @@ private val AboutCardColor = Color(0xFF1C1C1E)
 @Composable
 private fun AboutRow(item: MediaItem, onMore: () -> Unit) {
     val genres = item.genres.filter { it.isNotBlank() }.joinToString(", ") { it.uppercase() }.ifBlank { null }
-    val overview = spoilerSafeOverview(item)?.trim()?.ifEmpty { null }
+    val overview = item.overview?.trim()?.ifEmpty { null }
     val critic = item.criticRating?.takeIf { it > 0 }?.let { kotlin.math.round(it).toInt() }
     val audience = item.communityRating?.takeIf { it > 0 }
     val age = item.ageGateLabel
@@ -1193,7 +1224,7 @@ private fun AboutRow(item: MediaItem, onMore: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            AboutSynopsisCard(item.name, genres, overview, onMore)
+            AboutSynopsisCard(item, genres, overview, onMore)
         }
         critic?.let { score ->
             item {
@@ -1249,31 +1280,37 @@ private fun AboutRow(item: MediaItem, onMore: () -> Unit) {
 }
 
 @Composable
-private fun AboutSynopsisCard(title: String, genres: String?, overview: String?, onMore: () -> Unit) {
+private fun AboutSynopsisCard(item: MediaItem, genres: String?, overview: String?, onMore: () -> Unit) {
+    val uncover = rememberSpoilerReveal()
     Column(
         Modifier
             .width(304.dp)
             .height(164.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(AboutCardColor)
-            .clickable(enabled = !overview.isNullOrBlank(), onClick = onMore)
+            .zelefinLiquidGlassBackground(RoundedCornerShape(16.dp), fallback = AboutCardColor.copy(alpha = 0.72f), rimOnFallback = true)
+            .clickable(enabled = !overview.isNullOrBlank()) {
+                if (!uncover(item)) onMore()
+            }
             .padding(12.dp),
     ) {
-        Text(title, color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(item.name, color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         genres?.let {
             Text(it, color = Color.White.copy(alpha = 0.45f), fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         }
         if (!overview.isNullOrBlank()) {
             Box(Modifier.padding(top = 4.dp).weight(1f)) {
-                Text(overview, color = Color.White.copy(alpha = 0.92f), fontFamily = ZelefinFont, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .width(36.dp)
-                            .height(18.dp)
-                            .background(Brush.horizontalGradient(listOf(Color.Transparent, AboutCardColor))),
-                    )
-                    Text(stringResource(R.string.common_more).uppercase(), color = Color.White.copy(alpha = 0.55f), fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                SpoilerOverview(item, Modifier.fillMaxSize(), interactive = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        Text(overview, color = Color.White.copy(alpha = 0.92f), fontFamily = ZelefinFont, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier
+                                    .width(36.dp)
+                                    .height(18.dp)
+                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)))),
+                            )
+                            Text(stringResource(R.string.common_more).uppercase(), color = Color.White.copy(alpha = 0.55f), fontFamily = ZelefinFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }
@@ -1286,8 +1323,7 @@ private fun AboutRatingCard(value: String, label: String, meaning: String, icon:
         Modifier
             .width(152.dp)
             .height(164.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(AboutCardColor)
+            .zelefinLiquidGlassBackground(RoundedCornerShape(16.dp), fallback = AboutCardColor.copy(alpha = 0.72f), rimOnFallback = true)
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1384,8 +1420,10 @@ private fun MoreInfoSheet(item: MediaItem, info: app.zelefin.core.TitleMoreInfo,
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            spoilerSafeOverview(item)?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Color.White, fontFamily = ZelefinFont, fontSize = 16.sp)
+            item.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+                SpoilerOverview(item) {
+                    Text(overview, color = Color.White, fontFamily = ZelefinFont, fontSize = 16.sp)
+                }
             }
             SpecsRow(item)
             MoreInfoBlock(stringResource(R.string.detail_information), info.information)
@@ -1555,10 +1593,11 @@ private fun EpisodeCard(
     val anchor = remember { mutableStateOf(Rect.Zero) }
     val ordinal = if (item.seasonIndex != null && item.episodeIndex != null) "S${item.seasonIndex}  E${item.episodeIndex}" else null
     val shape = ZelefinThumbShape
+    val uncover = rememberSpoilerReveal()
     Column(
         Modifier
             .width(252.dp)
-            .clickable { onPlay(item) },
+            .then(if (item.isUnreleasedEpisode) Modifier else Modifier.clickable { if (!uncover(item)) onPlay(item) }),
     ) {
         Box(
             Modifier
@@ -1574,6 +1613,7 @@ private fun EpisodeCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().spoilerBlur(item),
             )
+            SpoilerPictureCover(item)
             if (item.isWatched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         Column(Modifier.padding(vertical = 8.dp)) {
@@ -1581,15 +1621,17 @@ private fun EpisodeCard(
                 Text(it, color = Color.White.copy(alpha = 0.55f), fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 0.7.sp)
             }
             Text(item.name, color = Color.White, fontFamily = ZelefinFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                spoilerSafeOverview(item).orEmpty(),
-                color = Color.White.copy(alpha = 0.62f),
-                fontFamily = ZelefinFont,
-                fontSize = 12.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp).height(48.dp),
-            )
+            SpoilerOverview(item, Modifier.padding(top = 4.dp).height(48.dp), interactive = false) {
+                Text(
+                    item.overview.orEmpty(),
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontFamily = ZelefinFont,
+                    fontSize = 12.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White.copy(alpha = 0.84f), modifier = Modifier.size(9.dp))
                 item.runtimeLabel?.let {
@@ -1603,7 +1645,7 @@ private fun EpisodeCard(
                     modifier = Modifier
                         .size(28.dp)
                         .onGloballyPositioned { anchor.value = it.boundsInRoot() }
-                        .clickable { onMore(anchor.value) },
+                        .then(if (item.isUnreleasedEpisode) Modifier else Modifier.clickable { onMore(anchor.value) }),
                 )
             }
         }

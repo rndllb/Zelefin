@@ -1581,7 +1581,7 @@ final class HomeLayoutPreferencesTests: XCTestCase {
         )
     }
 
-    func testGenreCoversUseAMatchingTitleBackdrop() {
+    func testGenreCoversUseAMatchingTitlePoster() {
         let action = Self.genre(id: "g-action", name: "Action", imageTag: "old-genre-art")
         let comedy = Self.genre(id: "g-comedy", name: "Comedy")
         let empty = Self.genre(id: "g-empty", name: "Documentary")
@@ -1596,10 +1596,9 @@ final class HomeLayoutPreferencesTests: XCTestCase {
 
         XCTAssertEqual(result[0].id, "g-action")
         XCTAssertTrue(["mad-max", "batman"].contains(result[0].imageItemID))
-        XCTAssertTrue(["mad-max-cover", "batman-cover"].contains(result[0].backdropImageTag))
+        XCTAssertTrue(["mad-max-poster", "batman-poster"].contains(result[0].primaryImageTag))
         XCTAssertEqual(result[1].imageItemID, "superbad")
-        XCTAssertEqual(result[1].backdropImageTag, "superbad-cover")
-        XCTAssertNil(result[2].backdropImageTag)
+        XCTAssertEqual(result[1].primaryImageTag, "superbad-poster")
         XCTAssertNil(result[2].imageItemID)
     }
 
@@ -1615,19 +1614,28 @@ final class HomeLayoutPreferencesTests: XCTestCase {
         )
 
         XCTAssertEqual(Set(result.compactMap(\.imageItemID)), ["mad-max", "moana"])
-        XCTAssertEqual(Set(result.compactMap(\.backdropImageTag)), ["mad-max-cover", "moana-cover"])
+        XCTAssertEqual(Set(result.compactMap(\.primaryImageTag)), ["mad-max-poster", "moana-poster"])
     }
 
-    func testGenreCoverPicksABackdropFromTheTitle() {
-        let tags = ["cover-a", "cover-b", "cover-c"]
+    func testGenreCoversDoNotReuseAPoster() {
         let action = Self.genre(id: "g-action", name: "Action")
-        let dune = Self.cover(id: "dune", name: "Dune", genres: ["Action"], backdropTags: tags)
+        let adventure = Self.genre(id: "g-adventure", name: "Adventure")
+        let dune = Self.cover(id: "dune", name: "Dune", genres: ["Action", "Adventure"], backdropTags: ["dune-cover"])
+
+        let result = HomeLayoutPreferences.applyGenreCovers([action, adventure], covers: [dune])
+
+        XCTAssertEqual(result.compactMap(\.imageItemID), ["dune"])
+        XCTAssertNil(result[1].imageItemID)
+    }
+
+    func testGenreCoverUsesTheTitlePoster() {
+        let action = Self.genre(id: "g-action", name: "Action")
+        let dune = Self.cover(id: "dune", name: "Dune", genres: ["Action"], backdropTags: ["cover-a"])
 
         let result = HomeLayoutPreferences.applyGenreCovers([action], covers: [dune])
 
         XCTAssertEqual(result[0].imageItemID, "dune")
-        XCTAssertTrue(tags.contains(result[0].backdropImageTag ?? ""))
-        XCTAssertEqual(result[0].primaryImageTag, "unused-poster")
+        XCTAssertEqual(result[0].primaryImageTag, "dune-poster")
     }
 
     func testGenreCoversFallBackToPrimaryWhenNoBackdrop() {
@@ -1670,6 +1678,23 @@ final class HomeLayoutPreferencesTests: XCTestCase {
         XCTAssertEqual(result[0].imageItemID, "poster-only")
         XCTAssertEqual(result[0].primaryImageTag, "poster-tag")
         XCTAssertTrue(cover.hasGenreCoverArt)
+    }
+
+    func testGenreCoversFillAGenreTheSampleMissed() async {
+        let action = Self.genre(id: "g-action", name: "Action")
+        let western = Self.genre(id: "g-western", name: "Western")
+        let dune = Self.cover(id: "dune", name: "Dune", genres: ["Action"], backdropTags: ["dune-cover"])
+        let assigned = HomeLayoutPreferences.applyGenreCovers([action, western], covers: [dune])
+        XCTAssertNil(assigned[1].imageItemID)
+
+        let rio = Self.cover(id: "rio", name: "Rio Bravo", genres: ["Western"], backdropTags: ["rio-cover"])
+        let filled = await HomeLayoutPreferences.fillMissingGenreCovers(assigned) { genre in
+            genre.name == "Western" ? [rio] : []
+        }
+
+        XCTAssertEqual(filled[0].imageItemID, "dune")
+        XCTAssertEqual(filled[1].imageItemID, "rio")
+        XCTAssertEqual(filled[1].primaryImageTag, "rio-poster")
     }
 
     private static func genre(id: String, name: String, imageTag: String? = nil) -> MediaItem {
@@ -1723,7 +1748,7 @@ final class HomeLayoutPreferencesTests: XCTestCase {
             playbackPosition: 0,
             unplayedCount: nil,
             isPlayed: false,
-            primaryImageTag: "unused-poster",
+            primaryImageTag: "\(id)-poster",
             thumbImageTag: nil,
             backdropImageTag: backdropTags.first,
             backdropImageTags: backdropTags,

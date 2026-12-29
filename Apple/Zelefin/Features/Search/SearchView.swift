@@ -665,6 +665,7 @@ enum SearchGenreGrid {
 }
 
 private struct SearchGenreTile: View {
+    @Environment(SessionStore.self) private var session
     let genre: MediaItem
     var compact = false
 
@@ -675,6 +676,7 @@ private struct SearchGenreTile: View {
                 GeometryReader { geo in
                     GenrePosterCard(
                         title: genre.name,
+                        imageURL: session.library?.artworkURL(for: genre, style: .labeledPortrait),
                         width: geo.size.width,
                         height: geo.size.height
                     )

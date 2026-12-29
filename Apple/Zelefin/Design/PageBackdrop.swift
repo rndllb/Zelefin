@@ -5,6 +5,173 @@ enum PageBackdropPreferences {
     static let enabledKey = "zelefin.page-backdrops"
 }
 
+/// Optional setting: a title page sits on a blurred copy of that movie or show's backdrop.
+enum TitlePageBackdropPreferences {
+    static let enabledKey = "zelefin.title-page-backdrop"
+    /// Extra artwork below the hero so the fade can finish over the page, not on a hard edge.
+    static let heroBlendOverflow: CGFloat = 108
+
+    static func heroArtHeight(_ height: CGFloat, enabled: Bool) -> CGFloat {
+        enabled ? height + heroBlendOverflow : height
+    }
+}
+
+/// Optional setting: Home sits on a blurred copy of the featured title. Separate from title pages.
+enum HomeArtworkBackdropPreferences {
+    static let enabledKey = "zelefin.home-artwork-backdrop"
+
+    /// Home starts off and title pages start on, including existing installs, until the user changes either switch.
+    static func applyDefaults() {
+        let defaults = UserDefaults.standard
+        let appliedKey = "zelefin.artwork-backdrop-defaults"
+        guard defaults.object(forKey: appliedKey) == nil else { return }
+        defaults.set(false, forKey: enabledKey)
+        defaults.set(true, forKey: TitlePageBackdropPreferences.enabledKey)
+        defaults.set(true, forKey: appliedKey)
+    }
+}
+
+/// Softens the bottom of a title hero and fades it out so the blurred page backdrop shows through.
+private struct TitleHeroArtworkBlend: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .overlay {
+                    content
+                        .blur(radius: 28)
+                        .mask(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.42),
+                                    .init(color: .black.opacity(0.9), location: 0.7),
+                                    .init(color: .black, location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .clipped()
+                        .allowsHitTesting(false)
+                }
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0.46),
+                            .init(color: .black.opacity(0.62), location: 0.7),
+                            .init(color: .black.opacity(0.22), location: 0.88),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        } else {
+            content
+        }
+    }
+}
+
+/// Bottom of a title hero: a dark fade into the page when the backdrop is off, a light scrim that itself fades when it's on.
+struct TitleHeroBottomFade: View {
+    var enabled: Bool = true
+
+    var body: some View {
+        if enabled {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.38),
+                    .init(color: .black.opacity(0.34), location: 0.68),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        } else {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.28),
+                    .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
+                    .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
+                    .init(color: Color.zelefinPage, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    }
+}
+
+extension View {
+    func titleHeroArtworkBlend(enabled: Bool) -> some View {
+        modifier(TitleHeroArtworkBlend(enabled: enabled))
+    }
+
+    /// Fades overview text out before MORE, instead of painting a page-colored plate over the blurred backdrop.
+    func titleOverviewMoreMask(enabled: Bool, reserve: CGFloat) -> some View {
+        mask {
+            if enabled {
+                HStack(spacing: 0) {
+                    Rectangle().fill(.black)
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 36)
+                    Color.clear.frame(width: max(reserve - 36, 0))
+                }
+            } else {
+                Rectangle().fill(.black)
+            }
+        }
+    }
+}
+
+/// Softens the overview into MORE. Off the blurred backdrop this stays the old page-colored fade.
+struct TitleOverviewMoreFade: View {
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
+
+    var body: some View {
+        if titlePageBackdrop {
+            Color.clear.frame(width: 28, height: 22)
+        } else {
+            LinearGradient(
+                colors: [.clear, Color.zelefinPage.opacity(0.92)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: 28, height: 22)
+        }
+    }
+}
+
+/// Full-page blurred artwork for a movie, show, or Discover title. Off leaves the usual page color.
+struct TitlePageBackdrop: View {
+    let url: URL?
+    var placeholderURL: URL? = nil
+    var enabled: Bool = true
+
+    var body: some View {
+        ZStack {
+            Color.zelefinPage
+            if enabled, url != nil || placeholderURL != nil {
+                HeroArtwork(url: url, placeholderURL: placeholderURL)
+                    .scaleEffect(1.14)
+                    .blur(radius: 52)
+                    .overlay(Color.zelefinPage.opacity(Self.dimming))
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    #if os(tvOS)
+    private static let dimming = 0.62
+    #else
+    private static let dimming = 0.52
+    #endif
+}
+
 private struct BackdropInheritedKey: EnvironmentKey {
     static let defaultValue = false
 }

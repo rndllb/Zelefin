@@ -10,6 +10,8 @@ import app.zelefin.client.CatalogSortField
 import app.zelefin.client.CatalogStatusFilter
 import app.zelefin.client.LibraryCounts
 import app.zelefin.client.LibraryGenre
+import app.zelefin.client.assignGenreCovers
+import app.zelefin.client.fillMissingGenreCovers
 import app.zelefin.client.LibraryKind
 import app.zelefin.client.LibraryRoom
 import app.zelefin.client.SearchHit
@@ -320,6 +322,15 @@ class EveyLibrary(
         names.let { if (limit != null) it.take(limit) else it }.map { LibraryGenre(id = it, name = it) }
     }
 
+    suspend fun genreCoverItems(genre: String? = null): List<MediaItem> {
+        val covers = mutableListOf<MediaItem>()
+        val limit = if (genre == null) 100 else 40
+        for (type in listOf("MEDIA_ITEM_TYPE_MOVIE", "MEDIA_ITEM_TYPE_SERIES")) {
+            covers += runCatching { mapAll(list(type = type, genre = genre, limit = limit)) }.getOrDefault(emptyList())
+        }
+        return covers
+    }
+
     suspend fun tmdbCatalog(): JellyfinTmdbCatalog = JellyfinTmdbCatalog()
 
     // MARK: Home
@@ -337,7 +348,14 @@ class EveyLibrary(
             val collections = async { runCatching { allCollections().take(24) }.getOrDefault(emptyList()) }
             // Evey ranks titles for the signed-in profile; it shows as one "Recommended for You" row.
             val recommended = async { runCatching { feed("recommended", PlaybackQueueKind.Resume, limit = 20) }.getOrDefault(emptyList()) }
-            val genres = async { runCatching { genres(limit = 48).take(24).map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) } }.getOrDefault(emptyList()) }
+            val genres = async {
+                runCatching {
+                    val items = genres(limit = 48).take(24).map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) }
+                    fillMissingGenreCovers(assignGenreCovers(items, genreCoverItems())) { genre ->
+                        genreCoverItems(genre.name)
+                    }
+                }.getOrDefault(emptyList())
+            }
             val watched = async { runCatching { recentlyWatched() }.getOrDefault(emptyList()) }
             val feed = HomeFeed(
                 genres = genres.await(),

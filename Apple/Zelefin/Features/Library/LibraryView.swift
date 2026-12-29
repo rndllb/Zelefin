@@ -1226,6 +1226,7 @@ struct LibraryGenresView: View {
                                     FillingPosterCell { size in
                                         GenrePosterCard(
                                             title: genre.name,
+                                            imageURL: session.library?.artworkURL(for: genre, style: .labeledPortrait),
                                             width: size.width,
                                             height: size.height
                                         )

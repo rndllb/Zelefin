@@ -286,6 +286,7 @@ struct ZelefinApp: App {
         unsetenv("DYLD_INSERT_LIBRARIES")
         #endif
         PlaybackPreferences.moveEveryoneToMPVOnce()
+        HomeArtworkBackdropPreferences.applyDefaults()
     }
 
     private var appLanguage: AppLanguage {

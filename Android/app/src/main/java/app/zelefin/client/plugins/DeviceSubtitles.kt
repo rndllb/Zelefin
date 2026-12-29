@@ -1,6 +1,7 @@
 package app.zelefin.client.plugins
 
 import android.content.Context
+import android.net.Uri
 import app.zelefin.core.ExternalSubtitle
 import app.zelefin.core.MediaItem
 import app.zelefin.core.MediaKind
@@ -93,15 +94,16 @@ object DeviceSubtitles {
     }
 
     fun remove(context: Context, entry: Entry) {
-        File(folder(context), entry.file).delete()
+        listOf(file(context, entry), playableCopy(context, entry), timingFile(context, entry)).forEach { it.delete() }
         save(context, all(context).filter { it.id != entry.id })
     }
 
     /** The plan with this device's subtitles added, set to start on the newest one. */
     fun apply(context: Context, plan: PlaybackPlan): PlaybackPlan {
         val added = entries(context, plan.item).map { entry ->
+            stageTiming(context, entry, DeviceSubtitleTiming.version(plan))
             ExternalSubtitle(
-                url = android.net.Uri.fromFile(File(folder(context), entry.file)).toString(),
+                url = Uri.fromFile(playableFile(context, entry)).toString(),
                 mimeType = when (entry.file.substringAfterLast('.')) {
                     "vtt" -> "text/vtt"
                     "ass", "ssa" -> "text/x-ssa"
@@ -126,6 +128,49 @@ object DeviceSubtitles {
     }
 
     private fun folder(context: Context) = File(context.filesDir, "device-subtitles")
+
+    fun file(context: Context, entry: Entry) = File(folder(context), entry.file)
+
+    /** The timing measured for this subtitle against one version of the title, if it has been. */
+    fun timing(context: Context, entry: Entry, version: String): SubtitleTiming.Correction? =
+        timings(context, entry).optJSONArray(version)?.let { SubtitleTiming.Correction(it.optDouble(0, 0.0), it.optDouble(1, 1.0)) }
+
+    fun saveTiming(context: Context, entry: Entry, version: String, correction: SubtitleTiming.Correction) {
+        // It may have been removed while it was being measured.
+        if (!file(context, entry).exists()) return
+        val all = timings(context, entry).put(version, JSONArray().put(correction.delay).put(correction.scale))
+        runCatching { timingFile(context, entry).writeText(all.toString()) }
+    }
+
+    /**
+     * Sets the copy the player reads to the timing known for this version, or to the saved times. The
+     * saved file is never changed and the copy keeps its path, so the player can read it again in place.
+     * True when what the copy holds changed.
+     */
+    fun stageTiming(context: Context, entry: Entry, version: String): Boolean = runCatching {
+        val original = file(context, entry).readBytes()
+        val wanted = SubtitleTiming.rewrite(original, timing(context, entry, version) ?: SubtitleTiming.IDENTITY)
+        val copy = playableCopy(context, entry)
+        val before = if (copy.exists()) copy.readBytes() else original
+        val changes = !before.contentEquals(wanted)
+        if (changes || !copy.exists()) {
+            val temporary = File(copy.path + ".tmp")
+            temporary.writeBytes(wanted)
+            if (!temporary.renameTo(copy)) return@runCatching false
+        }
+        changes
+    }.getOrDefault(false)
+
+    private fun timings(context: Context, entry: Entry) =
+        runCatching { JSONObject(timingFile(context, entry).readText()) }.getOrDefault(JSONObject())
+
+    private fun timingFile(context: Context, entry: Entry) = File(folder(context), "${entry.id}.timing.json")
+
+    private fun playableCopy(context: Context, entry: Entry) =
+        File(folder(context), "${entry.id}.play.${entry.file.substringAfterLast('.')}")
+
+    fun playableFile(context: Context, entry: Entry): File =
+        playableCopy(context, entry).takeIf { it.exists() } ?: file(context, entry)
 
     private fun index(context: Context) = File(folder(context), "index.json")
 

@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.zelefin.client.PlaybackPreferences
 import app.zelefin.client.PlaybackQuality
 import app.zelefin.client.R
+import app.zelefin.client.plugins.DeviceSubtitleTiming
 import app.zelefin.client.StillWatchingSession
 import app.zelefin.client.TrackPick
 import app.zelefin.client.PlayerDirective
@@ -154,7 +155,25 @@ class MpvController(private val mpv: MPVLib) {
     }
 
     fun selectAudio(id: String) = post { mpv.setPropertyString("aid", id) }
-    fun selectSubtitle(id: String?) = post { mpv.setPropertyString("sid", id ?: "no") }
+    fun selectSubtitle(id: String?) = post {
+        mpv.setPropertyString("sid", id ?: "no")
+        if (id != null) reloadIfStale(id)
+    }
+
+    /** Rewritten subtitle files that weren't showing at the time. Only touched on [MpvThread]. */
+    private val staleSubtitles = mutableSetOf<String>()
+
+    /** Reads a rewritten subtitle file again. `sub-reload` also switches to the track, so a hidden one waits. */
+    internal fun reloadSubtitle(path: String) = post {
+        staleSubtitles += path
+        mpv.getPropertyInt("sid")?.let { reloadIfStale(it.toString()) }
+    }
+
+    private fun reloadIfStale(id: String) {
+        if (staleSubtitles.isEmpty()) return
+        val file = mpv.getPropertyString("current-tracks/sub/external-filename") ?: return
+        if (staleSubtitles.remove(file)) mpv.command(arrayOf("sub-reload", id))
+    }
 
     /** [reopenAudio] restarts the audio track, which the decoder needs to pick up a new compression setting. */
     fun applyAudioAdjustments(delay: Double, reduceLoud: Boolean, reopenAudio: Boolean = false) = post {
@@ -612,6 +631,10 @@ fun MpvPlayerSurface(
             tracksApplied = true
             trackTick += 1
         }
+    }
+    LaunchedEffect(controller) {
+        val engine = controller ?: return@LaunchedEffect
+        DeviceSubtitleTiming.measure(context.applicationContext, session, plan, engine::reloadSubtitle)
     }
     LaunchedEffect(controller, state.duration, state.position, state.buffering) {
         val target = resumeAt ?: return@LaunchedEffect

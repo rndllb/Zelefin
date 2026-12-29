@@ -81,7 +81,8 @@ fun SubtitleSetupPrompt(state: ZelefinUiState) {
                 Text(
                     "Sign in to OpenSubtitles.com to find and download subtitles for anything you watch. " +
                         "Zelefin does this itself, so your server needs no subtitle plugin, you don’t need to be its " +
-                        "admin, and the files stay on this device.\n\nYou can also import a subtitle file of your own " +
+                        "admin, and the files stay on this device. SubDL, SubSource, and Subvault can be added here too, " +
+                        "and searched together.\n\nYou can also import a subtitle file of your own " +
                         "from a title’s Add Subtitles menu, no account needed.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

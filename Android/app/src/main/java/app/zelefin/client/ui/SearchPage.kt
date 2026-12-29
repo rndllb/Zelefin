@@ -685,7 +685,12 @@ private fun GenreGrid(
             modifier = Modifier.fillMaxSize(),
         ) {
             items(GenreOrder.shuffled(genres) { it.name }, key = { it.id }) { genre ->
-                GenreCard(genre.name, aspect = 1f / 1.52f, corner = ZelefinPosterCorner) { onGenre(genre) }
+                GenreCard(
+                    genre.name,
+                    posterUrls = listOfNotNull(genre.posterUrl),
+                    aspect = 1f / 1.52f,
+                    corner = ZelefinPosterCorner,
+                ) { onGenre(genre) }
             }
         }
     }

@@ -214,7 +214,7 @@ struct FirstRunSetupView: View {
     private var subtitlesHelp: String {
         let benefit = AppLanguage.string(
             "connect.subtitles_help",
-            default: "Sign in to OpenSubtitles.com to find and download subtitles for anything you watch. Zelefin does this itself, so your server needs no subtitle plugin, you don’t need to be its admin, and the files stay on this device."
+            default: "Sign in to OpenSubtitles.com to find and download subtitles for anything you watch. Zelefin does this itself, so your server needs no subtitle plugin, you don’t need to be its admin, and the files stay on this device. SubDL, SubSource, and Subvault can be added later in Settings, and searched together."
         )
         #if os(tvOS)
         return benefit
@@ -275,8 +275,8 @@ struct FirstRunSetupView: View {
                     }
                     if needsSubtitleKey {
                         SettingsCardDivider()
-                        SettingsLabeledField(label: "API Key", systemImage: "key.fill") {
-                            SecureField("API Key", text: $subtitleKey)
+                        SettingsLabeledField(label: "OpenSubtitles API Key", systemImage: "key.fill") {
+                            SecureField("OpenSubtitles API Key", text: $subtitleKey)
                         }
                     }
                     SettingsPrimaryButton(
@@ -755,7 +755,7 @@ extension FirstRunSetupView {
         var rows: [(symbol: String, title: String, detail: String)] = [
             ("waveform", AppLanguage.string("detail.languages", default: "Languages"), AppLanguage.string("player.audio", default: "Audio") + " · " + AppLanguage.string("player.subtitles", default: "Subtitles"))
         ]
-        rows.append(("plus.bubble", AppLanguage.string("player.subtitles", default: "Subtitles"), "OpenSubtitles"))
+        rows.append(("plus.bubble", AppLanguage.string("player.subtitles", default: "Subtitles"), "Subtitle Sources"))
         if !session.lacksJellyfinOnlyFeatures {
             rows.append(("bell", AppLanguage.string("settings.zelefin_section", default: "Zelefin"), AppLanguage.string("connect.tv_plugin_row", default: "Notifications plugin")))
         }

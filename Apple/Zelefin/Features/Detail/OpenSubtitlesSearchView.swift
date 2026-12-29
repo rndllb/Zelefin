@@ -11,6 +11,7 @@ struct OpenSubtitlesSearchView: View {
     @State private var perfectMatch = false
     @State private var matches: [RemoteSubtitleMatch] = []
     @State private var isSearching = false
+    @State private var checkedFile = false
     @State private var downloadingID: String?
     @State private var errorMessage: String?
     @State private var didSave = false
@@ -18,18 +19,34 @@ struct OpenSubtitlesSearchView: View {
     @State private var onDevice = true
     @State private var saved: [DeviceSubtitleStore.Entry] = []
     @State private var importsFile = false
+    @State private var sourceChoice = "all"
+    @State private var sourceNote: String?
+    @State private var sourceRevision = 0
+    @State private var searchAppeared = false
 
-    private var account: OpenSubtitlesAPI { OpenSubtitlesAPI() }
+    private var readySources: [SubtitleProvider] { SubtitleProviderStore.ready }
+    /// The version picked on the title page, or the file the player is showing.
+    private var fileID: String? { mediaSourceID ?? session.launchOptions(for: item.id).mediaSourceID }
     private var serverAllowed: Bool { session.canSaveSubtitlesToServer(for: item) }
     private var serverName: String { session.isEmbyServer ? "Emby" : "Jellyfin" }
     private var accountTitle: String {
-        account.isSignedIn ? "OpenSubtitles: \(account.userName ?? "signed in")" : "Sign In to OpenSubtitles"
+        let names = readySources.map(\.title)
+        return names.isEmpty ? "Subtitle Sources" : names.joined(separator: ", ")
+    }
+
+    private var chosenSources: [SubtitleProvider] {
+        if sourceChoice == "all" { return readySources }
+        return readySources.filter { $0.rawValue == sourceChoice }
     }
 
     var body: some View {
         page
         .task(id: searchKey) { await search() }
-        .onAppear { saved = DeviceSubtitleStore.entries(for: item) }
+        .onAppear {
+            saved = DeviceSubtitleStore.entries(for: item)
+            if searchAppeared { sourceRevision += 1 }
+            searchAppeared = true
+        }
         #if !os(tvOS)
         .fileImporter(
             isPresented: $importsFile,
@@ -78,7 +95,7 @@ struct OpenSubtitlesSearchView: View {
                     NavigationLink {
                         OpenSubtitlesAccountView()
                     } label: {
-                        TVPageRowLabel(title: accountTitle, symbol: "person.crop.circle")
+                        TVPageRowLabel(title: "Subtitle Sources", detail: accountTitle, symbol: "person.crop.circle")
                     }
                     .buttonStyle(TVPageRowStyle())
                     .focusEffectDisabled()
@@ -105,6 +122,22 @@ struct OpenSubtitlesSearchView: View {
                     .padding(12)
                 }
                 .scrollClipDisabled()
+                if onDevice, readySources.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 20) {
+                            Button("All Sources") { sourceChoice = "all" }
+                                .buttonStyle(TVPageChipStyle(selected: sourceChoice == "all"))
+                                .focusEffectDisabled()
+                            ForEach(readySources) { source in
+                                Button(source.title) { sourceChoice = source.rawValue }
+                                    .buttonStyle(TVPageChipStyle(selected: sourceChoice == source.rawValue))
+                                    .focusEffectDisabled()
+                            }
+                        }
+                        .padding(12)
+                    }
+                    .scrollClipDisabled()
+                }
                 if !onDevice {
                     Button {
                         perfectMatch.toggle()
@@ -120,6 +153,12 @@ struct OpenSubtitlesSearchView: View {
                 }
             }
             TVPageSection(title: AppLanguage.string("ui.results", default: "Results")) {
+                if let sourceNote {
+                    TVPageMessage(text: sourceNote, loading: false)
+                }
+                if let noMatchWarning {
+                    TVPageMessage(text: noMatchWarning, loading: false)
+                }
                 if matches.isEmpty {
                     TVPageMessage(text: emptyCopy, loading: isSearching)
                 }
@@ -156,20 +195,28 @@ struct OpenSubtitlesSearchView: View {
                         Text(choice.name).tag(choice)
                     }
                 }
+                if onDevice, readySources.count > 1 {
+                    Picker("Sources", selection: $sourceChoice) {
+                        Text("All Sources").tag("all")
+                        ForEach(readySources) { source in
+                            Text(source.title).tag(source.rawValue)
+                        }
+                    }
+                }
                 if !onDevice {
                     Toggle(AppLanguage.string("ui.perfect_match_only", default: "Perfect match only"), isOn: $perfectMatch)
                         .tint(AccentPreferences.current)
                 }
             } footer: {
                 Text(onDevice
-                    ? "Kept on this device only. Nothing changes on your server."
+                    ? "Kept on this device only. Nothing changes on your server. Every source you turned on can be searched together. A hash match comes first, then the release name, then the most downloaded."
                     : "Downloads onto this \(serverName) server for everyone. Perfect match uses the file hash.")
             }
             .zelefinRowBackground()
 
             if onDevice {
                 Section {
-                    NavigationLink(accountTitle) { OpenSubtitlesAccountView() }
+                    NavigationLink("Subtitle Sources") { OpenSubtitlesAccountView() }
                     Button("Import a Subtitle File", systemImage: "square.and.arrow.down") { importsFile = true }
                 }
                 .zelefinRowBackground()
@@ -193,6 +240,14 @@ struct OpenSubtitlesSearchView: View {
             }
 
             Section {
+                if let sourceNote {
+                    Text(sourceNote)
+                        .foregroundStyle(.secondary)
+                }
+                if let noMatchWarning {
+                    Text(noMatchWarning)
+                        .foregroundStyle(.secondary)
+                }
                 if isSearching && matches.isEmpty {
                     HStack {
                         Spacer(minLength: 0)
@@ -243,12 +298,19 @@ struct OpenSubtitlesSearchView: View {
     #endif
 
     private var searchKey: String {
-        "\(item.id)|\(mediaSourceID ?? "")|\(language.code)|\(perfectMatch)|\(onDevice)"
+        "\(item.id)|\(fileID ?? "")|\(language.code)|\(perfectMatch)|\(onDevice)|\(sourceChoice)|\(sourceRevision)"
+    }
+
+    /// Hash match is the only result known to be timed for this file. A similar release name is not.
+    private var noMatchWarning: String? {
+        guard checkedFile, !isSearching, !matches.isEmpty, !matches.contains(where: \.isHashMatch) else { return nil }
+        let title = item.kind == .movie ? "movie" : "episode"
+        return "None of these subtitles match this \(title). They may be out of sync."
     }
 
     private var emptyCopy: String {
-        if onDevice, account.apiKey == nil {
-            "Sign in to OpenSubtitles to search."
+        if onDevice, readySources.isEmpty {
+            "Add a subtitle source to search."
         } else if isSearching {
             "Searching subtitles…"
         } else if perfectMatch, !onDevice {
@@ -261,22 +323,41 @@ struct OpenSubtitlesSearchView: View {
     private func search() async {
         isSearching = true
         matches = []
+        checkedFile = false
+        sourceNote = nil
         defer { isSearching = false }
         do {
             if onDevice {
-                // Without a key there is nothing to search; the account row says where to add one.
-                guard account.apiKey != nil else { return }
-                matches = try await account.search(item, language: language.code)
+                let sources = chosenSources
+                guard !sources.isEmpty else { return }
+                let context = await session.subtitleMatchContext(for: item, mediaSourceID: fileID)
+                let outcome = await DeviceSubtitleSearch.search(
+                    item,
+                    language: language.code,
+                    movieHash: context.hash,
+                    fileName: context.fileName,
+                    providers: sources
+                )
+                checkedFile = outcome.checkedFile
+                matches = outcome.matches
+                if matches.isEmpty { sourceNote = outcome.note }
+                else if let note = outcome.note { sourceNote = note }
                 return
             }
             guard let searcher = session.remoteSubtitleSearcher() else {
                 errorMessage = ZelefinError.missingUser.localizedDescription
                 return
             }
-            matches = try await searcher.search(
-                itemID: item.id,
-                language: language.code,
-                perfectMatch: perfectMatch
+            let context = await session.subtitleMatchContext(for: item, mediaSourceID: fileID)
+            // The server marks a hash match itself. An empty mark means none of these fit this file.
+            checkedFile = true
+            matches = OpenSubtitlesMatch.ranked(
+                try await searcher.search(
+                    itemID: item.id,
+                    language: language.code,
+                    perfectMatch: perfectMatch
+                ),
+                fileName: context.fileName
             )
         } catch is CancellationError {
             return
@@ -290,8 +371,12 @@ struct OpenSubtitlesSearchView: View {
         defer { downloadingID = nil }
         do {
             if onDevice {
-                let data = try await account.download(fileID: match.id)
-                try keep(data, format: "srt", name: match.title)
+                let file = try await DeviceSubtitleSearch.download(
+                    match,
+                    season: item.seasonIndex,
+                    episode: item.episodeIndex
+                )
+                try keep(file.data, format: file.format, name: match.title)
                 return
             }
             guard let searcher = session.remoteSubtitleSearcher() else {

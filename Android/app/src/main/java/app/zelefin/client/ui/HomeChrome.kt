@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -154,7 +155,13 @@ fun HomeFeedPage(
     val hasCatalog = feed.recentMovies.isNotEmpty() || feed.recentShows.isNotEmpty() || feed.continueWatching.isNotEmpty() ||
         feed.nextUp.isNotEmpty() || feed.featured.isNotEmpty() || feed.customRows.isNotEmpty()
     val rowsHidden = rows.isEmpty() && (hasCatalog || HomeLayoutPreferences.slots.none(HomeLayoutPreferences::isVisible))
+    var featuredSlide by remember(feed.featured) { mutableStateOf(feed.featured.firstOrNull()) }
+    val featuredShown = rows.any { it is app.zelefin.client.HomeRowSlot.BuiltIn && it.kind == HomeRowKind.Featured }
     Box(Modifier.fillMaxSize()) {
+    TitlePageBackdropLayer(
+        if (featuredShown) featuredSlide?.let { heroArtworkCandidates(it, session) }.orEmpty() else emptyList(),
+        enabled = HomeArtworkBackdropPreferences.enabled,
+    )
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
@@ -200,7 +207,7 @@ fun HomeFeedPage(
                 }
                 is app.zelefin.client.HomeRowSlot.BuiltIn -> when (val row = slot.kind) {
                     HomeRowKind.Featured -> item(key = slot.raw) {
-                        FeaturedHero(feed.featured, session, onOpen, onPlay, paused = more != null) { item, anchor ->
+                        FeaturedHero(feed.featured, session, onOpen, onPlay, paused = more != null, onSlide = { featuredSlide = it }) { item, anchor ->
                             more = TitleMoreRequest(item, TitleMenuContext.Featured, anchor)
                         }
                     }
@@ -221,7 +228,8 @@ fun HomeFeedPage(
                     }
                     HomeRowKind.Upcoming -> item(key = slot.raw) {
                         // No see-all: cards play the episode, same as Continue Watching on iOS.
-                        HomeRow(row.title(context), feed.upcoming, session, landscape = true, onPlay)
+                        // Upcoming episodes are not on the server yet, so the cards do not play.
+                        HomeRow(row.title(context), feed.upcoming, session, landscape = true, onOpen = {}, interactive = false)
                     }
                     HomeRowKind.Recommendations -> feed.recommendations.filter { it.items.isNotEmpty() }.forEach { section ->
                         item(key = "${slot.raw}-${section.id}") {
@@ -253,9 +261,13 @@ fun HomeFeedPage(
                             stringResource(R.string.library_genres), GenreOrder.shuffled(feed.genres) { it.name }, session, landscape = false, onOpen,
                             onSeeAll = { onBrowse(BrowsePage.Library(app.zelefin.client.LibraryRoute.Genres)) },
                             card = { item ->
-                                val genre = app.zelefin.client.LibraryGenre(item.id, item.name)
+                                val genre = app.zelefin.client.LibraryGenre(item.id, item.name, item.posterUrl)
                                 Box(Modifier.width(124.dp)) {
-                                    GenreCard(genre.name, corner = ZelefinThumbCorner) {
+                                    GenreCard(
+                                        genre.name,
+                                        posterUrls = if (item.imageItemId == null && item.posterUrl.isNullOrBlank()) emptyList() else artworkCandidates(item, session, landscape = false),
+                                        corner = ZelefinThumbCorner,
+                                    ) {
                                         onBrowse(BrowsePage.Library(app.zelefin.client.LibraryRoute.Genre(genre)))
                                     }
                                 }
@@ -368,6 +380,7 @@ private fun FeaturedHero(
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     paused: Boolean,
+    onSlide: (MediaItem) -> Unit = {},
     onMore: (MediaItem, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val slides = remember(items) { items.take(8) }
@@ -396,6 +409,10 @@ private fun FeaturedHero(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val heroHeight = HeroSizePreferences.heightDp(screenHeight.value).dp
     val item = slides[index.coerceIn(slides.indices)]
+    LaunchedEffect(item.id) { onSlide(item) }
+    val blendHero = HomeArtworkBackdropPreferences.enabled
+    val artHeight = if (blendHero) heroHeight + TitleHeroBlendOverflow else heroHeight
+    val heroArt = heroArtworkCandidates(item, session)
 
     Box(
         Modifier
@@ -414,14 +431,30 @@ private fun FeaturedHero(
                 )
             },
     ) {
-        Box(Modifier.matchParentSize().extendsUnderSidebar()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(artHeight)
+                .align(Alignment.TopCenter)
+                .extendsUnderSidebar()
+                .titleHeroArtworkBlend(blendHero),
+        ) {
             CachedArtwork(
-                urls = heroArtworkCandidates(item, session),
+                urls = heroArt,
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 crossfade = true,
                 modifier = Modifier.fillMaxSize().clickable { onOpen(item) },
             )
+            if (blendHero) {
+                CachedArtwork(
+                    urls = heroArt,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    crossfade = true,
+                    modifier = Modifier.fillMaxSize().blur(28.dp).titleHeroBlurReveal(blendHero),
+                )
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -432,12 +465,20 @@ private fun FeaturedHero(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.45f to Color.Transparent,
-                            0.72f to Color.Black.copy(alpha = 0.55f),
-                            1f to Color.Black.copy(alpha = 0.96f),
-                        ),
+                        if (blendHero) {
+                            Brush.verticalGradient(
+                                0.38f to Color.Transparent,
+                                0.68f to Color.Black.copy(alpha = 0.34f),
+                                1f to Color.Transparent,
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.45f to Color.Transparent,
+                                0.72f to Color.Black.copy(alpha = 0.55f),
+                                1f to Color.Black.copy(alpha = 0.96f),
+                            )
+                        },
                     ),
             )
         }
@@ -614,6 +655,7 @@ private fun HomeRow(
     landscape: Boolean,
     onOpen: (MediaItem) -> Unit,
     onSeeAll: (() -> Unit)? = null,
+    interactive: Boolean = true,
     card: (@Composable (MediaItem) -> Unit)? = null,
     onMore: ((MediaItem, androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
@@ -646,7 +688,7 @@ private fun HomeRow(
             items(items, key = { title + it.id }) { item ->
                 when {
                     card != null -> card(item)
-                    landscape -> LandscapeHomeCard(item, session, { onOpen(item) }, onMore)
+                    landscape -> LandscapeHomeCard(item, session, { onOpen(item) }, onMore, interactive = interactive && !item.isUnreleasedEpisode)
                     else -> PortraitHomeCard(item, session) { onOpen(item) }
                 }
             }
@@ -660,15 +702,16 @@ private fun LandscapeHomeCard(
     session: SavedSession?,
     onClick: () -> Unit,
     onMore: ((MediaItem, androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+    interactive: Boolean = true,
 ) {
     val moreAnchor = remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val uncover = rememberSpoilerReveal()
     Box(
         Modifier
             .width(280.dp)
             .height(158.dp)
             .posterChrome()
-            .tvFocusScale()
-            .clickable(onClick = onClick),
+            .then(if (interactive) Modifier.tvFocusScale().clickable { if (!uncover(item)) onClick() } else Modifier),
     ) {
         CachedArtwork(
             urls = artworkCandidates(item, session, landscape = true),
@@ -676,6 +719,7 @@ private fun LandscapeHomeCard(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)).spoilerBlur(item),
         )
+        SpoilerPictureCover(item)
         ItemPosterMarks(item, portrait = false)
         Box(
             Modifier

@@ -1340,6 +1340,9 @@
         }
       }
     },
+    "All Sources" : {
+
+    },
     "Already requested or available seasons stay off. Specials stay off unless you turn them on." : {
       "localizations" : {
         "ar" : {
@@ -14720,6 +14723,9 @@
           }
         }
       }
+    },
+    "OpenSubtitles" : {
+
     },
     "Others join with the room code, shown while you watch and under Watch Together in Settings." : {
 
@@ -29700,6 +29706,12 @@
           }
         }
       }
+    },
+    "Subvault" : {
+
+    },
+    "Subvault needs no account. It searches TV episodes only. Movies use the other sources." : {
+
     },
     "tab.collections" : {
       "localizations" : {
@@ -51859,9 +51871,6 @@
           }
         }
       }
-    },
-    "Use your OpenSubtitles.com account (username, not email). It sets how many subtitles you can download a day, and is saved in this device's Keychain." : {
-
     },
     "Waiting for approval." : {
 

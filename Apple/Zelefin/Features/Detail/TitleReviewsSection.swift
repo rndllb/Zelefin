@@ -11,7 +11,7 @@ struct TitleEnhancedExtras: View {
 
     var body: some View {
         if session.jellyfinEnhancedAvailable, JellyfinEnhancedReviewKey.target(for: item) != nil {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: TitleDetailBottomLayout.sectionGap) {
                 if let awards, !awards.isEmpty {
                     TitleAwardsSection(awards: awards)
                 }
@@ -29,6 +29,9 @@ struct TitleEnhancedExtras: View {
                 )
             }
             .padding(.bottom, 20)
+            #if os(tvOS)
+            .focusSection()
+            #endif
             .task(id: "\(item.id)-\(item.tmdbID ?? 0)") { await refresh() }
             .zelefinTitlePage(isPresented: $showsEditor) {
                 TitleReviewEditor(
@@ -115,7 +118,7 @@ struct TitleTMDBReviewsSection: View {
     @State private var expandedIDs: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: TitleDetailBottomLayout.rowGap) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     expanded.toggle()
@@ -124,41 +127,44 @@ struct TitleTMDBReviewsSection: View {
                     }
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: TitleDetailBottomLayout.headerIconGap) {
                     Image(systemName: "quote.opening")
-                        .font(.footnote.weight(.semibold))
+                        .font(TitleDetailBottomLayout.headerIconFont)
                         .foregroundStyle(.white.opacity(0.72))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AppLanguage.string("detail.tmdb_reviews", default: "TMDB Reviews"))
-                            .font(.title3.weight(.semibold))
+                            .font(TitleDetailBottomLayout.headerTitleFont)
                             .foregroundStyle(.white)
                         Text(summary)
-                            .font(.caption.weight(.semibold))
+                            .font(TitleDetailBottomLayout.headerSubtitleFont)
                             .foregroundStyle(.white.opacity(0.55))
                     }
                     Spacer(minLength: 8)
                     if let stars = TMDBUserReview.averageStars(in: reviews) {
-                        TitleStarRating(rating: stars, size: 12)
+                        TitleStarRating(rating: stars, size: TitleDetailBottomLayout.headerStarSize)
                     }
                     Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.bold))
+                        .font(TitleDetailBottomLayout.chevronFont)
                         .foregroundStyle(.white.opacity(0.45))
                         .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TitleDetailBottomLayout.headerInnerInset)
+                .padding(.vertical, TitleDetailBottomLayout.headerVerticalPadding)
+                .modifier(TitleDetailFocusChrome())
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .modifier(TitleDetailPlainFocusButton())
+            .padding(.horizontal, TitleDetailBottomLayout.pageInset)
             .accessibilityLabel(headerAccessibility)
             .accessibilityHint(expanded ? AppLanguage.string("ui.collapse", default: "Collapse") : AppLanguage.string("ui.show_reviews", default: "Show reviews"))
 
             if expanded {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: TitleDetailBottomLayout.rowGap) {
                     ForEach(reviews) { review in
                         reviewRow(review)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TitleDetailBottomLayout.pageInset)
             }
         }
     }
@@ -185,26 +191,28 @@ struct TitleTMDBReviewsSection: View {
                 }
             }
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: TitleDetailBottomLayout.reviewInnerGap) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(review.author)
-                        .font(.subheadline.weight(.semibold))
+                        .font(TitleDetailBottomLayout.reviewAuthorFont)
                         .foregroundStyle(.white)
                     Spacer(minLength: 8)
                     if let stars = review.starsOutOfFive {
-                        TitleStarRating(rating: stars, size: 11)
+                        TitleStarRating(rating: stars, size: TitleDetailBottomLayout.reviewStarSize)
                     }
                 }
                 Text(review.content)
-                    .font(.footnote)
+                    .font(TitleDetailBottomLayout.reviewBodyFont)
                     .foregroundStyle(.white.opacity(0.78))
-                    .lineLimit(isOpen ? nil : 2)
+                    .lineLimit(isOpen ? nil : TitleDetailBottomLayout.collapsedReviewLines)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(TitleDetailBottomLayout.reviewCardPadding)
+            .modifier(TitleDetailFocusChrome())
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .modifier(TitleDetailPlainFocusButton())
         .accessibilityHint(isOpen ? AppLanguage.string("ui.collapse_review", default: "Collapse review") : AppLanguage.string("ui.show_full_review", default: "Show full review"))
     }
 }
@@ -214,67 +222,74 @@ struct TitleAwardsSection: View {
     @State private var expanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: TitleDetailBottomLayout.rowGap) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     expanded.toggle()
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: TitleDetailBottomLayout.headerIconGap) {
                     Image(systemName: "trophy.fill")
-                        .font(.footnote.weight(.semibold))
+                        .font(TitleDetailBottomLayout.headerIconFont)
                         .foregroundStyle(.white.opacity(0.72))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AppLanguage.string("detail.awards", default: "Awards"))
-                            .font(.title3.weight(.semibold))
+                            .font(TitleDetailBottomLayout.headerTitleFont)
                             .foregroundStyle(.white)
                         Text(awards.summary)
-                            .font(.caption.weight(.semibold))
+                            .font(TitleDetailBottomLayout.headerSubtitleFont)
                             .foregroundStyle(.white.opacity(0.55))
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.bold))
+                        .font(TitleDetailBottomLayout.chevronFont)
                         .foregroundStyle(.white.opacity(0.45))
                         .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TitleDetailBottomLayout.headerInnerInset)
+                .padding(.vertical, TitleDetailBottomLayout.headerVerticalPadding)
+                .modifier(TitleDetailFocusChrome())
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .modifier(TitleDetailPlainFocusButton())
+            .padding(.horizontal, TitleDetailBottomLayout.pageInset)
             .accessibilityLabel("Awards, \(awards.summary)")
             .accessibilityHint(expanded ? AppLanguage.string("ui.collapse", default: "Collapse") : AppLanguage.string("ui.show_award_list", default: "Show award list"))
 
             if expanded {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: TitleDetailBottomLayout.awardGap) {
                     ForEach(awards.awards) { award in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(award.name)
-                                    .font(.body)
-                                    .foregroundStyle(.white)
-                                Spacer(minLength: 8)
-                                Text(award.isWin ? AppLanguage.string("ui.won", default: "Won") : AppLanguage.string("ui.nominated", default: "Nominated"))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.55))
-                            }
-                            HStack(spacing: 8) {
-                                if let year = award.year {
-                                    Text(String(year))
-                                        .font(.footnote)
-                                        .foregroundStyle(.white.opacity(0.48))
+                        tvFocusCard {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(award.name)
+                                        .font(TitleDetailBottomLayout.awardTitleFont)
+                                        .foregroundStyle(.white)
+                                    Spacer(minLength: 8)
+                                    Text(award.isWin ? AppLanguage.string("ui.won", default: "Won") : AppLanguage.string("ui.nominated", default: "Nominated"))
+                                        .font(TitleDetailBottomLayout.headerSubtitleFont)
+                                        .foregroundStyle(.white.opacity(0.55))
                                 }
-                                if let detail = award.detailLine {
-                                    Text(detail)
-                                        .font(.footnote)
-                                        .foregroundStyle(.white.opacity(0.48))
-                                        .lineLimit(2)
+                                HStack(spacing: 8) {
+                                    if let year = award.year {
+                                        Text(String(year))
+                                            .font(TitleDetailBottomLayout.reviewBodyFont)
+                                            .foregroundStyle(.white.opacity(0.48))
+                                    }
+                                    if let detail = award.detailLine {
+                                        Text(detail)
+                                            .font(TitleDetailBottomLayout.reviewBodyFont)
+                                            .foregroundStyle(.white.opacity(0.48))
+                                            .lineLimit(2)
+                                    }
                                 }
                             }
+                            .padding(TitleDetailBottomLayout.reviewCardPadding)
+                            .modifier(TitleDetailFocusChrome())
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TitleDetailBottomLayout.pageInset)
             }
         }
     }
@@ -292,69 +307,98 @@ struct TitleReviewsSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: TitleDetailBottomLayout.rowGap) {
             SectionHeader(title: AppLanguage.string("ui.reviews", default: "Reviews"), showsChevron: false)
 
             HStack(spacing: 12) {
                 if let average = JellyfinEnhancedReview.averageRating(in: reviews) {
-                    TitleStarRating(rating: average, size: 14)
+                    TitleStarRating(rating: average, size: TitleDetailBottomLayout.summaryStarSize)
                     Text(String(format: "%.1f", average))
-                        .font(.body.weight(.semibold))
+                        .font(TitleDetailBottomLayout.summaryValueFont)
                         .foregroundStyle(.white)
                     Text(reviews.count == 1 ? "1 rating" : "\(reviews.count) ratings")
-                        .font(.footnote)
+                        .font(TitleDetailBottomLayout.summaryMetaFont)
                         .foregroundStyle(.white.opacity(0.48))
                 } else if !reviews.isEmpty {
                     Text(reviews.count == 1 ? "1 review" : "\(reviews.count) reviews")
-                        .font(.footnote)
+                        .font(TitleDetailBottomLayout.summaryMetaFont)
                         .foregroundStyle(.white.opacity(0.48))
                 } else {
                     Text(AppLanguage.string("detail.no_reviews", default: "No reviews yet"))
-                        .font(.footnote)
+                        .font(TitleDetailBottomLayout.summaryMetaFont)
                         .foregroundStyle(.white.opacity(0.48))
                 }
                 Spacer(minLength: 8)
-                Button(mine == nil ? AppLanguage.string("ui.write_a_review", default: "Write a Review") : AppLanguage.string("ui.edit_your_review", default: "Edit Your Review")) {
-                    onWrite()
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.white)
+                writeReviewButton
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, TitleDetailBottomLayout.pageInset)
 
             if !reviews.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: TitleDetailBottomLayout.reviewListGap) {
                     ForEach(reviews) { review in
                         reviewRow(review)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TitleDetailBottomLayout.pageInset)
             }
         }
     }
 
+    @ViewBuilder
+    private var writeReviewButton: some View {
+        Button(action: onWrite) {
+            Text(mine == nil ? AppLanguage.string("ui.write_a_review", default: "Write a Review") : AppLanguage.string("ui.edit_your_review", default: "Edit Your Review"))
+                #if os(tvOS)
+                .font(.system(size: 22, weight: .semibold))
+                .padding(.horizontal, 28)
+                .padding(.vertical, 12)
+                .modifier(TVAccentPill())
+                #else
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                #endif
+        }
+        #if os(tvOS)
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        #endif
+    }
+
     private func reviewRow(_ review: JellyfinEnhancedReview) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(review.userName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 8)
-                if let rating = review.rating {
-                    TitleStarRating(rating: rating, size: 11)
+        VStack(alignment: .leading, spacing: TitleDetailBottomLayout.reviewInnerGap) {
+            tvFocusCard {
+                VStack(alignment: .leading, spacing: TitleDetailBottomLayout.reviewInnerGap) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(review.userName)
+                            .font(TitleDetailBottomLayout.reviewAuthorFont)
+                            .foregroundStyle(.white)
+                        Spacer(minLength: 8)
+                        if let rating = review.rating {
+                            TitleStarRating(rating: rating, size: TitleDetailBottomLayout.reviewStarSize)
+                        }
+                    }
+                    if review.hasText {
+                        Text(review.content)
+                            .font(TitleDetailBottomLayout.libraryReviewBodyFont)
+                            .foregroundStyle(.white.opacity(0.86))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .padding(TitleDetailBottomLayout.reviewCardPadding)
+                .modifier(TitleDetailFocusChrome())
             }
-            if review.hasText {
-                Text(review.content)
-                    .font(.body)
-                    .foregroundStyle(.white.opacity(0.86))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+
             if review.isAuthored(by: currentUserID) || isAdministrator {
                 Button(AppLanguage.string("common.delete", default: "Delete"), role: .destructive) {
                     onDelete(review)
                 }
+                #if os(tvOS)
+                .font(.system(size: 22, weight: .semibold))
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                #else
                 .font(.footnote.weight(.semibold))
+                #endif
             }
         }
     }
@@ -470,5 +514,233 @@ struct TitleReviewEditor: View {
         if rating + 0.001 >= Double(star) { return "star.fill" }
         if rating + 0.001 >= Double(star) - 0.5 { return "star.leadinghalf.filled" }
         return "star"
+    }
+}
+
+/// Phone keeps the compact title-page metrics; Apple TV uses the same larger type and insets as the rest of the 10-foot layout.
+enum TitleDetailBottomLayout {
+    static var pageInset: CGFloat { DetailRowLayout.inset }
+
+    static var sectionGap: CGFloat {
+        #if os(tvOS)
+        28
+        #else
+        20
+        #endif
+    }
+
+    static var rowGap: CGFloat {
+        #if os(tvOS)
+        18
+        #else
+        12
+        #endif
+    }
+
+    static var headerIconGap: CGFloat {
+        #if os(tvOS)
+        14
+        #else
+        8
+        #endif
+    }
+
+    static var headerInnerInset: CGFloat {
+        #if os(tvOS)
+        28
+        #else
+        0
+        #endif
+    }
+
+    static var headerVerticalPadding: CGFloat {
+        #if os(tvOS)
+        18
+        #else
+        0
+        #endif
+    }
+
+    static var headerTitleFont: Font {
+        #if os(tvOS)
+        .system(size: 28, weight: .semibold)
+        #else
+        .title3.weight(.semibold)
+        #endif
+    }
+
+    static var headerSubtitleFont: Font {
+        #if os(tvOS)
+        .system(size: 20, weight: .semibold)
+        #else
+        .caption.weight(.semibold)
+        #endif
+    }
+
+    static var headerIconFont: Font {
+        #if os(tvOS)
+        .system(size: 24, weight: .semibold)
+        #else
+        .footnote.weight(.semibold)
+        #endif
+    }
+
+    static var chevronFont: Font {
+        #if os(tvOS)
+        .system(size: 22, weight: .bold)
+        #else
+        .footnote.weight(.bold)
+        #endif
+    }
+
+    static var headerStarSize: CGFloat {
+        #if os(tvOS)
+        20
+        #else
+        12
+        #endif
+    }
+
+    static var reviewAuthorFont: Font {
+        #if os(tvOS)
+        .system(size: 26, weight: .semibold)
+        #else
+        .subheadline.weight(.semibold)
+        #endif
+    }
+
+    static var reviewBodyFont: Font {
+        #if os(tvOS)
+        .system(size: 24)
+        #else
+        .footnote
+        #endif
+    }
+
+    static var libraryReviewBodyFont: Font {
+        #if os(tvOS)
+        .system(size: 24)
+        #else
+        .body
+        #endif
+    }
+
+    static var reviewStarSize: CGFloat {
+        #if os(tvOS)
+        20
+        #else
+        11
+        #endif
+    }
+
+    static var collapsedReviewLines: Int {
+        #if os(tvOS)
+        3
+        #else
+        2
+        #endif
+    }
+
+    static var reviewInnerGap: CGFloat {
+        #if os(tvOS)
+        10
+        #else
+        4
+        #endif
+    }
+
+    static var reviewCardPadding: CGFloat {
+        #if os(tvOS)
+        24
+        #else
+        0
+        #endif
+    }
+
+    static var reviewListGap: CGFloat {
+        #if os(tvOS)
+        20
+        #else
+        16
+        #endif
+    }
+
+    static var awardGap: CGFloat {
+        #if os(tvOS)
+        18
+        #else
+        14
+        #endif
+    }
+
+    static var awardTitleFont: Font {
+        #if os(tvOS)
+        .system(size: 26)
+        #else
+        .body
+        #endif
+    }
+
+    static var summaryStarSize: CGFloat {
+        #if os(tvOS)
+        22
+        #else
+        14
+        #endif
+    }
+
+    static var summaryValueFont: Font {
+        #if os(tvOS)
+        .system(size: 26, weight: .semibold)
+        #else
+        .body.weight(.semibold)
+        #endif
+    }
+
+    static var summaryMetaFont: Font {
+        #if os(tvOS)
+        .system(size: 22)
+        #else
+        .footnote
+        #endif
+    }
+}
+
+private struct TitleDetailFocusChrome: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .zelefinLiquidGlassCard(cornerRadius: PosterMetrics.cornerRadius)
+            .modifier(TVLoginFocus(cornerRadius: PosterMetrics.cornerRadius))
+        #else
+        content
+        #endif
+    }
+}
+
+@ViewBuilder
+private func tvFocusCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    #if os(tvOS)
+    Button(action: {}) {
+        content()
+    }
+    .buttonStyle(TVPlainButtonStyle())
+    .focusEffectDisabled()
+    #else
+    content()
+    #endif
+}
+
+private struct TitleDetailPlainFocusButton: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+        #else
+        content
+            .buttonStyle(.plain)
+        #endif
     }
 }

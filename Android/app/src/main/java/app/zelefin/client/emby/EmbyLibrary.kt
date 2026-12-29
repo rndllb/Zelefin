@@ -27,6 +27,8 @@ import app.zelefin.client.SearchHit
 import app.zelefin.client.SearchHitKind
 import app.zelefin.client.ServerLanguageCode
 import app.zelefin.client.ThemeMedia
+import app.zelefin.client.assignGenreCovers
+import app.zelefin.client.fillMissingGenreCovers
 import app.zelefin.client.isBrowsableGenre
 import app.zelefin.client.jellyfin.JellyfinLibrary
 import app.zelefin.client.jellyfin.JellyfinScope
@@ -193,7 +195,7 @@ class EmbyLibrary(
                 nextUp = nextUp.await(),
                 recentMovies = movies.await(),
                 recentShows = shows.await(),
-                upcoming = upcoming.await(),
+                upcoming = upcoming.await().map { it.copy(awaitsRelease = true) },
                 recommendations = recommendations.await(),
                 collections = collections.await(),
                 genres = genres.await(),
@@ -263,11 +265,25 @@ class EmbyLibrary(
     }.getOrDefault(emptyList())
 
     private suspend fun homeGenres(): List<MediaItem> = runCatching {
-        genres(limit = 48)
+        val items = genres(limit = 48)
             .filter { isBrowsableGenre(it.name) }
             .distinctBy { genre -> genre.name.lowercase().filter { it.isLetterOrDigit() } }
             .take(24)
             .map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) }
+        fillMissingGenreCovers(assignGenreCovers(items, genreCoverItems())) { genre ->
+            genreCoverItems(genre.id)
+        }
+    }.getOrDefault(emptyList())
+
+    suspend fun genreCoverItems(genreId: String? = null): List<MediaItem> = runCatching {
+        page("/Users/$user/Items") {
+            this["Recursive"] = true
+            this["IncludeItemTypes"] = "Movie,Series"
+            this["SortBy"] = "Random"
+            this["Limit"] = if (genreId == null) 200 else 40
+            this["GenreIds"] = genreId
+            listDefaults()
+        }.items.media()
     }.getOrDefault(emptyList())
 
     /** Played movies and episodes, newest first, one card per show. */

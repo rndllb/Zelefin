@@ -27,6 +27,7 @@ struct ItemDetailView: View {
     @State private var youtubeChromeVisible = true
     @State private var heroLock = HeroHeightLock()
     @AppStorage(HeroSizePreferences.storageKey) private var heroSizeRaw = HeroSizePreferences.compact.rawValue
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
     @State private var trailers: [TitleTrailer] = []
     @State private var extras: [TitleExtra] = []
     @State private var additionalParts: [MediaItem] = []
@@ -368,7 +369,13 @@ struct ItemDetailView: View {
                 heroLock.lock(detailHeroSize(in: geo))
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .background {
+            TitlePageBackdrop(
+                url: item.flatMap { session.library?.backdropURL(for: $0) },
+                placeholderURL: item.flatMap { session.library?.primaryURL(for: $0) },
+                enabled: titlePageBackdrop
+            )
+        }
         #if os(tvOS)
         // Same measurement as Home: full page width and up to the top edge, so the hero art
         // matches the featured banner instead of sitting inside the TV safe margins.
@@ -491,8 +498,7 @@ struct ItemDetailView: View {
     private func tvHero(for item: MediaItem, width: CGFloat, height: CGFloat) -> some View {
         let playbackItem = heroPlaybackItem(for: item)
         return ZStack(alignment: .bottomLeading) {
-            heroArtworkStack(for: item, width: width, height: height, tvLeadingScrim: true)
-
+            Color.clear
             VStack(alignment: .leading, spacing: 20) {
                 TitleLogo(
                     item: item,
@@ -516,12 +522,14 @@ struct ItemDetailView: View {
                 .allowsHitTesting(false)
 
                 if let overview = item.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.system(size: 24))
-                        .foregroundStyle(.white.opacity(0.78))
-                        .lineLimit(3)
-                        .frame(width: 860, alignment: .leading)
-                        .allowsHitTesting(false)
+                    SpoilerOverview(item: item) {
+                        Text(overview)
+                            .font(.system(size: 24))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .lineLimit(3)
+                            .frame(width: 860, alignment: .leading)
+                    }
+                    .frame(width: 860, alignment: .leading)
                 } else if !hasLoadedDetail {
                     SkeletonLines(width: 860)
                 }
@@ -534,7 +542,10 @@ struct ItemDetailView: View {
             .padding(.leading, TVHomeLayout.margin)
             .padding(.bottom, 92)
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: height, alignment: .bottomLeading)
+        .background(alignment: .top) {
+            heroArtworkStack(for: item, width: width, height: height, tvLeadingScrim: true)
+        }
         .focusSection()
         .defaultFocus($tvPlayFocused, true)
     }
@@ -682,7 +693,7 @@ struct ItemDetailView: View {
 
             if let overview = item.overview, !overview.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    overviewBlock(overview)
+                    overviewBlock(overview, item: item)
                     TitleSpecsRow(item: item)
                     TitleDirectorsLine(people: credits, itemKind: item.kind)
                 }
@@ -703,22 +714,23 @@ struct ItemDetailView: View {
         .padding(.horizontal, 32)
         .padding(.bottom, 24)
         .frame(width: width, height: height, alignment: .bottom)
-        .background {
+        .background(alignment: .top) {
             heroArtworkStack(for: item, width: width, height: height, tvLeadingScrim: false)
         }
     }
 
     private func heroArtworkStack(for item: MediaItem, width: CGFloat, height: CGFloat, tvLeadingScrim: Bool) -> some View {
-        ZStack {
+        let artHeight = TitlePageBackdropPreferences.heroArtHeight(height, enabled: titlePageBackdrop)
+        return ZStack {
             HeroArtwork(
                 url: session.library?.backdropURL(for: item),
                 placeholderURL: session.library?.primaryURL(for: item),
-                size: CGSize(width: width, height: height)
+                size: CGSize(width: width, height: artHeight)
             )
 
             if let player = theme.videoPlayer {
                 ThemeVideoView(player: player) { theme.videoIsReady = true }
-                    .frame(width: width, height: height)
+                    .frame(width: width, height: artHeight)
                     .clipped()
                     .opacity(theme.videoIsReady ? 1 : 0)
                     .animation(.easeInOut(duration: 0.6), value: theme.videoIsReady)
@@ -732,16 +744,7 @@ struct ItemDetailView: View {
                 endPoint: .center
             )
 
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.28),
-                    .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
-                    .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
-                    .init(color: Color.zelefinPage, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            TitleHeroBottomFade(enabled: titlePageBackdrop)
 
             if tvLeadingScrim {
                 LinearGradient(
@@ -751,6 +754,8 @@ struct ItemDetailView: View {
                 )
             }
         }
+        .frame(width: width, height: artHeight)
+        .titleHeroArtworkBlend(enabled: titlePageBackdrop)
         .zelefinHeroBackgroundExtension()
     }
 
@@ -855,25 +860,28 @@ struct ItemDetailView: View {
         static let height: CGFloat = 45
     }
 
-    private func overviewBlock(_ overview: String) -> some View {
-        ZStack(alignment: .bottomTrailing) {
+    private func overviewBlock(_ overview: String, item: MediaItem) -> some View {
+        SpoilerOverview(item: item) {
+            overviewText(overview, item: item)
+        }
+    }
+
+    private func overviewText(_ overview: String, item: MediaItem) -> some View {
+        let concealed = SpoilerProtection.isConcealed(item) || SpoilerReveal.shared.isPending(item.id)
+        let showMore = !concealed && showsOverviewMore(overview)
+        return ZStack(alignment: .bottomTrailing) {
             Text(overview)
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.88))
                 .multilineTextAlignment(.leading)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, showsOverviewMore(overview) ? 56 : 0)
+                .padding(.trailing, showMore ? 56 : 0)
+                .titleOverviewMoreMask(enabled: titlePageBackdrop && showMore, reserve: 56)
 
-            if showsOverviewMore(overview) {
+            if showMore {
                 HStack(spacing: 0) {
-                    LinearGradient(
-                        colors: [.clear, Color.zelefinPage.opacity(0.92)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 28, height: 22)
-
+                    TitleOverviewMoreFade()
                     moreInfoButton
                 }
             }
@@ -890,6 +898,7 @@ struct ItemDetailView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
+                .clipShape(Capsule())
         }
         .zelefinPosterButton()
         .accessibilityLabel(AppLanguage.string("detail.more_information", default: "More information"))
@@ -941,7 +950,16 @@ struct ItemDetailView: View {
                     LazyHStack(alignment: .top, spacing: DetailRowLayout.spacing) {
                         ForEach(episodeStrip) { card in
                             ZStack(alignment: .bottomTrailing) {
+                                if card.episode.isUnreleasedEpisode {
+                                    EpisodeShowcaseCard(
+                                        item: card.episode,
+                                        imageURL: session.library?.primaryURL(for: card.episode, maxHeight: 480),
+                                        showsOverflowIcon: false,
+                                        width: wideCardWidth
+                                    )
+                                } else {
                                 Button {
+                                    if SpoilerProtection.uncoverIfNeeded(card.episode) { return }
                                     play(card.episode)
                                 } label: {
                                     EpisodeShowcaseCard(
@@ -952,8 +970,10 @@ struct ItemDetailView: View {
                                     )
                                 }
                                 .zelefinPosterButton(artworkAspect: 16 / 9)
+                                }
 
                                 #if !os(tvOS)
+                                if !card.episode.isUnreleasedEpisode {
                                 PlaybackQueueOverflowButton(
                                     item: card.episode,
                                     context: .episode,
@@ -964,6 +984,7 @@ struct ItemDetailView: View {
                                 )
                                 .padding(.trailing, 2)
                                 .padding(.bottom, 2)
+                                }
                                 #endif
                             }
                             .frame(width: episodeCardSize.width, height: episodeCardSize.height)
@@ -1126,11 +1147,15 @@ struct ItemDetailView: View {
                                 width: DetailRowLayout.cardWidth(fitting: 10, in: rowWidth)
                             )
                         }
-                        .zelefinPosterButton()
+                        .zelefinCastButton()
                     }
                 }
                 .padding(.horizontal, DetailRowLayout.inset)
             }
+            #if os(tvOS)
+            .scrollClipDisabled()
+            .focusSection()
+            #endif
         }
     }
 
@@ -1805,6 +1830,34 @@ private struct CastCrewListView: View {
 
     var body: some View {
         ScrollView(showsIndicators: true) {
+            #if os(tvOS)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 36), count: 6),
+                spacing: 44
+            ) {
+                ForEach(people, id: \.self) { person in
+                    NavigationLink {
+                        PersonDetailView(
+                            personID: person.id,
+                            name: person.name,
+                            imageTag: person.imageTag,
+                            imageURL: person.imageURL
+                        )
+                    } label: {
+                        CastMemberCard(
+                            person: person,
+                            imageURL: person.portraitURL(library: session.library)
+                        )
+                    }
+                    .zelefinCastButton()
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, TVHomeLayout.margin)
+            .padding(.top, 48)
+            .padding(.bottom, 60)
+            .focusSection()
+            #else
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(people, id: \.self) { person in
                     NavigationLink {
@@ -1841,6 +1894,7 @@ private struct CastCrewListView: View {
                 }
             }
             .padding(16)
+            #endif
         }
         .background(Color.zelefinPage.ignoresSafeArea())
         .navigationTitle(AppLanguage.string("detail.cast_crew", default: "Cast & Crew"))

@@ -71,6 +71,85 @@ fun isBrowsableGenre(name: String): Boolean = when (genreKey(name)) {
     else -> true
 }
 
+fun canUseGenreCover(item: MediaItem): Boolean =
+    !item.posterUrl.isNullOrBlank() || !item.primaryImageTag.isNullOrBlank() || item.kind == MediaKind.Series
+
+fun genreCoverId(item: MediaItem): String = item.imageItemId ?: item.id
+
+/** Copies a random matching title's poster onto each genre. A title is used once. */
+fun assignGenreCovers(genres: List<MediaItem>, covers: List<MediaItem>): List<MediaItem> {
+    val posters = covers.filter(::canUseGenreCover).shuffled()
+    val used = mutableSetOf<String>()
+    return genres.map { genre ->
+        val key = genreKey(genre.name)
+        val cover = posters.firstOrNull { candidate ->
+            genreCoverId(candidate) !in used && candidate.genres.any { genreKey(it) == key }
+        } ?: return@map genre
+        used += genreCoverId(cover)
+        genre.withGenreCover(cover)
+    }
+}
+
+/** Fills genres the first sample missed. [covers] are already titles in that genre. */
+suspend fun fillMissingGenreCovers(
+    genres: List<MediaItem>,
+    covers: suspend (MediaItem) -> List<MediaItem>,
+): List<MediaItem> {
+    val used = genres.mapNotNull { it.imageItemId }.toMutableSet()
+    return genres.map { genre ->
+        if (genre.imageItemId != null) return@map genre
+        val cover = covers(genre).filter(::canUseGenreCover).shuffled()
+            .firstOrNull { genreCoverId(it) !in used }
+            ?: return@map genre
+        used += genreCoverId(cover)
+        genre.withGenreCover(cover)
+    }
+}
+
+/** One random poster per genre. A title already used by another genre is not reused. */
+fun assignGenrePosters(
+    genres: List<LibraryGenre>,
+    covers: List<MediaItem>,
+    posterUrl: (MediaItem) -> String?,
+): List<LibraryGenre> {
+    val posters = covers.filter(::canUseGenreCover).shuffled()
+    val used = mutableSetOf<String>()
+    return genres.map { genre ->
+        val key = genreKey(genre.name)
+        val cover = posters.firstOrNull { candidate ->
+            genreCoverId(candidate) !in used &&
+                candidate.genres.any { genreKey(it) == key } &&
+                !posterUrl(candidate).isNullOrBlank()
+        } ?: return@map genre
+        used += genreCoverId(cover)
+        genre.copy(posterUrl = posterUrl(cover))
+    }
+}
+
+suspend fun fillMissingGenrePosters(
+    genres: List<LibraryGenre>,
+    posterUrl: (MediaItem) -> String?,
+    covers: suspend (LibraryGenre) -> List<MediaItem>,
+): List<LibraryGenre> {
+    val used = genres.mapNotNull { it.posterUrl?.takeIf(String::isNotBlank) }.toMutableSet()
+    return genres.map { genre ->
+        if (!genre.posterUrl.isNullOrBlank()) return@map genre
+        val cover = covers(genre).filter(::canUseGenreCover).shuffled().firstOrNull { candidate ->
+            val url = posterUrl(candidate)
+            !url.isNullOrBlank() && url !in used
+        } ?: return@map genre
+        val url = posterUrl(cover) ?: return@map genre
+        used += url
+        genre.copy(posterUrl = url)
+    }
+}
+
+fun MediaItem.withGenreCover(cover: MediaItem): MediaItem = copy(
+    primaryImageTag = cover.primaryImageTag,
+    posterUrl = cover.posterUrl,
+    imageItemId = cover.imageItemId ?: cover.id,
+)
+
 fun List<LibraryGenre>.collapsedGenres(): List<LibraryGenre> {
     val chosen = linkedMapOf<String, LibraryGenre>()
     for (genre in this) {

@@ -245,7 +245,12 @@ enum ReviewDemoCatalog {
     }
 
     static var genresSection: HomeSection {
-        HomeSection(id: "genres", title: "Browse by Genre", style: .labeledPortrait, items: genres)
+        HomeSection(
+            id: "genres",
+            title: "Browse by Genre",
+            style: .labeledPortrait,
+            items: HomeLayoutPreferences.applyGenreCovers(genres, covers: movies + shows)
+        )
     }
 
     static var credits: [CreditPerson] {

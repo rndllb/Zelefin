@@ -205,12 +205,14 @@ struct RemoteSubtitleMatch: Identifiable, Hashable, Sendable {
     let title: String
     let detail: String
     let isHashMatch: Bool
+    let downloadCount: Int
 
-    init(id: String, title: String, detail: String, isHashMatch: Bool) {
+    init(id: String, title: String, detail: String, isHashMatch: Bool, downloadCount: Int = 0) {
         self.id = id
         self.title = title
         self.detail = detail
         self.isHashMatch = isHashMatch
+        self.downloadCount = downloadCount
     }
 
     init?(_ info: RemoteSubtitleInfo) {
@@ -220,6 +222,7 @@ struct RemoteSubtitleMatch: Identifiable, Hashable, Sendable {
         let release = info.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         title = release.isEmpty ? "Subtitle" : release
         isHashMatch = info.isHashMatch == true
+        downloadCount = info.downloadCount ?? 0
         detail = Self.detailLine(from: info)
     }
 

@@ -60,7 +60,7 @@ enum DeviceSubtitleStore {
 
     static func sidecar(_ entry: Entry) -> ExternalSubtitleSidecar {
         ExternalSubtitleSidecar(
-            url: url(for: entry),
+            url: playableURL(for: entry),
             name: "On Device: \(entry.name)",
             language: entry.language,
             formatHint: (entry.file as NSString).pathExtension,
@@ -104,11 +104,67 @@ enum DeviceSubtitleStore {
     }
 
     static func remove(_ entry: Entry) {
-        try? FileManager.default.removeItem(at: url(for: entry))
+        for file in [url(for: entry), playableCopy(for: entry), timingURL(for: entry)] {
+            try? FileManager.default.removeItem(at: file)
+        }
         try? save(all().filter { $0.id != entry.id })
     }
 
     static func url(for entry: Entry) -> URL { folder.appending(path: entry.file) }
+
+    // MARK: Timing
+
+    /// The timing measured for this subtitle against one version of the title, if it has been.
+    static func timing(of entry: Entry, version: String) -> SubtitleTiming.Correction? {
+        timings(entry)[version]
+    }
+
+    static func saveTiming(_ correction: SubtitleTiming.Correction, of entry: Entry, version: String) {
+        // It may have been removed while it was being measured.
+        guard FileManager.default.fileExists(atPath: url(for: entry).path) else { return }
+        var all = timings(entry)
+        all[version] = correction
+        try? JSONEncoder().encode(all).write(to: timingURL(for: entry), options: .atomic)
+    }
+
+    /// Sets the copy the player reads to the timing known for this version, or to the saved times.
+    static func stageTiming(for item: MediaItem, version: String) {
+        for entry in entries(for: item) { stageTiming(entry, version: version) }
+    }
+
+    /// True when the copy the player reads changed.
+    @discardableResult
+    static func stageTiming(_ entry: Entry, version: String) -> Bool {
+        guard let original = try? Data(contentsOf: url(for: entry)) else { return false }
+        let wanted = SubtitleTiming.rewrite(original, correction: timing(of: entry, version: version) ?? .identity)
+        let copy = playableCopy(for: entry)
+        let changes = (try? Data(contentsOf: copy)) ?? original != wanted
+        // Always at the same path, so the player can read it again in place.
+        if changes || !FileManager.default.fileExists(atPath: copy.path) {
+            do { try wanted.write(to: copy, options: .atomic) } catch { return false }
+        }
+        return changes
+    }
+
+    private static func timings(_ entry: Entry) -> [String: SubtitleTiming.Correction] {
+        guard let data = try? Data(contentsOf: timingURL(for: entry)) else { return [:] }
+        return (try? JSONDecoder().decode([String: SubtitleTiming.Correction].self, from: data)) ?? [:]
+    }
+
+    private static func timingURL(for entry: Entry) -> URL { folder.appending(path: "\(entry.id).timing.json") }
+
+    private static func playableCopy(for entry: Entry) -> URL {
+        folder.appending(path: "\(entry.id).play.\((entry.file as NSString).pathExtension)")
+    }
+
+    /// The saved file is never changed; the player reads a copy carrying any timing fix.
+    private static func playableURL(for entry: Entry) -> URL {
+        let copy = playableCopy(for: entry)
+        if !FileManager.default.fileExists(atPath: copy.path) {
+            try? FileManager.default.copyItem(at: url(for: entry), to: copy)
+        }
+        return FileManager.default.fileExists(atPath: copy.path) ? copy : url(for: entry)
+    }
 
     private static var index: URL { folder.appending(path: "index.json") }
 

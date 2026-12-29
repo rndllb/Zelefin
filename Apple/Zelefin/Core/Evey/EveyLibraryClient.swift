@@ -268,6 +268,10 @@ extension EveyLibraryClient: LibraryServing {
         if item.kind == .collection, let own = item.posterURL { return own }
         switch style {
         case .portrait, .ranked, .labeledPortrait:
+            if item.kind == .genre {
+                guard let coverID = item.imageItemID else { return nil }
+                return artworkURL(coverID, "poster", width: 400)
+            }
             return artworkURL(item.id, item.kind == .episode ? "backdrop" : "poster", width: 400)
         case .landscape, .replayLandscape:
             if item.kind == .episode { return artworkURL(item.id, "backdrop", width: 640) }
@@ -279,6 +283,10 @@ extension EveyLibraryClient: LibraryServing {
 
     func primaryURL(for item: MediaItem, maxHeight: Int) -> URL? {
         if item.kind == .collection, let own = item.posterURL { return own }
+        if item.kind == .genre {
+            guard let coverID = item.imageItemID else { return nil }
+            return artworkURL(coverID, "poster", width: max(200, maxHeight * 2 / 3))
+        }
         return artworkURL(item.id, item.kind == .episode ? "backdrop" : "poster", width: max(200, maxHeight * 2 / 3))
     }
 
@@ -394,11 +402,19 @@ extension EveyLibraryClient: LibraryServing {
         for type in ["MEDIA_ITEM_TYPE_MOVIE", "MEDIA_ITEM_TYPE_SERIES"] {
             covers += await mapped(((try? await listMedia(type: type, limit: 100)) ?? []))
         }
+        let assigned = await HomeLayoutPreferences.fillMissingGenreCovers(
+            HomeLayoutPreferences.applyGenreCovers(
+                HomeLayoutPreferences.collapsedGenres(genres).prefix(24).map { $0 },
+                covers: covers.shuffled()
+            )
+        ) { genre in
+            await self.mapped(((try? await self.listMedia(genre: genre.name, limit: 40)) ?? []))
+        }
         return HomeSection(
             id: "genres",
             title: AppLanguage.string("ui.browse_by_genre", default: "Browse by Genre"),
             style: .labeledPortrait,
-            items: HomeLayoutPreferences.applyGenreCovers(HomeLayoutPreferences.collapsedGenres(genres).prefix(24).map { $0 }, covers: covers.shuffled())
+            items: assigned
         )
     }
     /// Evey ranks titles for the signed-in profile; it comes back as one "Recommended for You" row.

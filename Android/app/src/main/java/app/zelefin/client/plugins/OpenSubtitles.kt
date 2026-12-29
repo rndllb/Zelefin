@@ -111,6 +111,7 @@ data class RemoteSubtitle(
     val isMachineTranslated: Boolean?,
     val isForced: Boolean?,
     val isHearingImpaired: Boolean?,
+    val isLikelyMatch: Boolean = false,
 ) {
     val title: String get() = name?.trim()?.takeIf { it.isNotEmpty() } ?: "Subtitle"
 
@@ -122,6 +123,7 @@ data class RemoteSubtitle(
             providerName?.takeIf { it.isNotEmpty() }?.let(parts::add)
             format?.takeIf { it.isNotEmpty() }?.let { parts += it.uppercase() }
             if (isHashMatch == true) parts += "Hash match"
+            if (isLikelyMatch && isHashMatch != true) parts += "Likely match"
             if (isHearingImpaired == true) parts += "SDH"
             if (isForced == true) parts += "Forced"
             if (isMachineTranslated == true || isAiTranslated == true) parts += "Translated"

@@ -229,11 +229,28 @@ data class MediaItem(
     val people: List<CreditPerson> = emptyList(),
     /** ISO-8601 premiere date; TubeArchivist stores the YouTube publish date here. */
     val premiereDate: String? = null,
+    /** Upcoming Episodes row. Those cards show the show's art and are not on the server yet. */
+    val awaitsRelease: Boolean = false,
     val bannerImageTag: String? = null,
     /** YouTube channel ID (series) or video ID (episode) from the TubeArchivist Metadata plugin. */
     val youTubeId: String? = null,
 ) {
     val isYouTube: Boolean get() = youTubeId != null
+
+    /** An episode that has not aired, or that Upcoming returned before a file exists. */
+    val isUnreleasedEpisode: Boolean
+        get() {
+            if (kind != MediaKind.Episode) return false
+            if (awaitsRelease) return true
+            val raw = premiereDate?.trim().orEmpty()
+            if (raw.isEmpty()) return false
+            val instant = runCatching { java.time.Instant.parse(raw) }.getOrNull()
+                ?: runCatching { java.time.OffsetDateTime.parse(raw).toInstant() }.getOrNull()
+                ?: runCatching {
+                    java.time.LocalDate.parse(raw.take(10)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
+                }.getOrNull()
+            return instant?.isAfter(java.time.Instant.now()) == true
+        }
 
     val youTubeUrl: String?
         get() {

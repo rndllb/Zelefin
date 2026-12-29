@@ -1243,6 +1243,7 @@ struct LiveTVProgramDetailView: View {
     @State private var showsMoreInfo = false
     @State private var showsAboutPage = false
     @State private var heroLock = HeroHeightLock()
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
 
     init(program: LiveProgram, playItem: MediaItem) {
         self.program = program
@@ -1291,7 +1292,14 @@ struct LiveTVProgramDetailView: View {
                 }
             }
         }
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .background {
+            TitlePageBackdrop(
+                url: session.liveTVLibrary?.programStillURL(for: program.item, channel: playItem)
+                    ?? session.liveTVLibrary?.backdropURL(for: program.item),
+                placeholderURL: session.liveTVLibrary?.primaryURL(for: playItem),
+                enabled: titlePageBackdrop
+            )
+        }
         #if os(tvOS)
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         .tvDockFloatsOverPage()
@@ -1382,13 +1390,14 @@ struct LiveTVProgramDetailView: View {
         .padding(.horizontal, 32)
         .padding(.bottom, 24)
         .frame(width: width, height: height, alignment: .bottom)
-        .background {
+        .background(alignment: .top) {
+            let artHeight = TitlePageBackdropPreferences.heroArtHeight(height, enabled: titlePageBackdrop)
             ZStack {
                 HeroArtwork(
                     url: session.liveTVLibrary?.programStillURL(for: program.item, channel: playItem)
                         ?? session.liveTVLibrary?.backdropURL(for: program.item),
                     placeholderURL: session.liveTVLibrary?.primaryURL(for: playItem),
-                    size: CGSize(width: width, height: height)
+                    size: CGSize(width: width, height: artHeight)
                 )
 
                 LinearGradient(
@@ -1397,17 +1406,10 @@ struct LiveTVProgramDetailView: View {
                     endPoint: .center
                 )
 
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.28),
-                        .init(color: Color.zelefinPage.opacity(0.55), location: 0.58),
-                        .init(color: Color.zelefinPage.opacity(0.94), location: 0.86),
-                        .init(color: Color.zelefinPage, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                TitleHeroBottomFade(enabled: titlePageBackdrop)
             }
+            .frame(width: width, height: artHeight)
+            .titleHeroArtworkBlend(enabled: titlePageBackdrop)
             .zelefinHeroBackgroundExtension()
         }
     }
@@ -1472,15 +1474,11 @@ struct LiveTVProgramDetailView: View {
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, showsOverviewMore(overview) ? 56 : 0)
+                .titleOverviewMoreMask(enabled: titlePageBackdrop && showsOverviewMore(overview), reserve: 56)
 
             if showsOverviewMore(overview) {
                 HStack(spacing: 0) {
-                    LinearGradient(
-                        colors: [.clear, Color.zelefinPage.opacity(0.92)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 28, height: 22)
+                    TitleOverviewMoreFade()
 
                     Button {
                         showsMoreInfo = true
@@ -1491,6 +1489,7 @@ struct LiveTVProgramDetailView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(.ultraThinMaterial, in: Capsule())
+                            .clipShape(Capsule())
                     }
                     .zelefinPosterButton()
                     .accessibilityLabel(AppLanguage.string("detail.more_information", default: "More information"))

@@ -34,6 +34,7 @@ import app.zelefin.client.plugins.OpenSubtitlesPlugin
 import app.zelefin.client.plugins.JellyfinTmdbCatalog
 import app.zelefin.client.plugins.IntroSkipperClient
 import app.zelefin.client.plugins.OpenSubtitlesClient
+import app.zelefin.client.plugins.OpenSubtitlesMatch
 import app.zelefin.client.plugins.PluginSettings
 import app.zelefin.client.plugins.RemoteSubtitle
 import app.zelefin.client.plugins.RemoteSubtitleOffer
@@ -997,6 +998,12 @@ class PluginsController(
     suspend fun searchSubtitles(itemId: String, language: String, perfectMatch: Boolean?): List<RemoteSubtitle> {
         embySubtitles()?.let { return it.searchSubtitles(itemId, language, perfectMatch) }
         return subtitles()?.search(itemId, language, perfectMatch).orEmpty()
+    }
+
+    /** The file being watched, so Add Subtitles can prefer a release timed for it. */
+    suspend fun subtitleMatchContext(item: MediaItem): OpenSubtitlesMatch.Context {
+        val current = session() ?: return OpenSubtitlesMatch.Context(null, null)
+        return OpenSubtitlesMatch.context(current, item)
     }
 
     suspend fun downloadSubtitle(itemId: String, subtitleId: String) {

@@ -15,6 +15,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 
 /** Optional setting: pages sit on a soft, blurred gradient of the accent color instead of flat black. */
 object PageBackdropPreferences {
@@ -74,3 +80,114 @@ fun PageBackdropLayer() {
 
 /** The usual black page, unless the accent background is on and [PageBackdropLayer] supplies it. */
 fun Modifier.pageSurface(): Modifier = if (PageBackdropPreferences.enabled) this else background(ZelefinBlack)
+
+/** Optional setting: a title page sits on a blurred copy of that movie or show's backdrop. */
+object TitlePageBackdropPreferences {
+    private const val KEY = "title-page-backdrop"
+
+    var enabled by mutableStateOf(true)
+        private set
+
+    fun load(context: Context) {
+        enabled = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun setEnabled(context: Context, on: Boolean) {
+        enabled = on
+        prefs(context).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** Optional setting: Home sits on a blurred copy of the featured title. Separate from title pages. */
+object HomeArtworkBackdropPreferences {
+    private const val KEY = "home-artwork-backdrop"
+
+    var enabled by mutableStateOf(false)
+        private set
+
+    fun load(context: Context) {
+        enabled = prefs(context).getBoolean(KEY, false)
+    }
+
+    fun setEnabled(context: Context, on: Boolean) {
+        enabled = on
+        prefs(context).edit().putBoolean(KEY, on).apply()
+    }
+}
+
+/** Home starts off and title pages start on, including existing installs, until the user changes either switch. */
+fun applyArtworkBackdropDefaults(context: Context) {
+    val prefs = prefs(context)
+    if (prefs.getBoolean("artwork-backdrop-defaults", false)) return
+    prefs.edit()
+        .putBoolean("home-artwork-backdrop", false)
+        .putBoolean("title-page-backdrop", true)
+        .putBoolean("artwork-backdrop-defaults", true)
+        .apply()
+}
+
+/** Extra artwork drawn below the hero so the fade can finish over the page. */
+val TitleHeroBlendOverflow = 108.dp
+
+/** Last stop of a title-page hero fade when the blurred backdrop is off. */
+fun titlePageHeroEnd(): Color = Color.Black
+
+/** Reveals a blurred copy of the hero only toward the bottom. */
+fun Modifier.titleHeroBlurReveal(enabled: Boolean = TitlePageBackdropPreferences.enabled): Modifier {
+    if (!enabled) return this
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.42f to Color.Transparent,
+                    0.70f to Color.Black.copy(alpha = 0.9f),
+                    1f to Color.Black,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+}
+
+/** Fades the sharp hero out at the bottom so the blurred page backdrop shows through. */
+fun Modifier.titleHeroArtworkBlend(enabled: Boolean = TitlePageBackdropPreferences.enabled): Modifier {
+    if (!enabled) return this
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.46f to Color.Black,
+                    0.70f to Color.Black.copy(alpha = 0.62f),
+                    0.88f to Color.Black.copy(alpha = 0.22f),
+                    1f to Color.Transparent,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+}
+
+/** Full-page blurred artwork for a movie, show, or Discover title. Off leaves the usual black page. */
+@Composable
+fun TitlePageBackdropLayer(urls: List<String>, enabled: Boolean = TitlePageBackdropPreferences.enabled) {
+    Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
+        if (enabled && urls.any { it.isNotBlank() }) {
+            CachedArtwork(
+                urls = urls,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                crossfade = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.14f
+                        scaleY = 1.14f
+                    }
+                    .blur(48.dp),
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.52f)))
+        }
+    }
+}

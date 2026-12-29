@@ -619,6 +619,9 @@ struct PlayerView: View {
                 )
             }
         }
+        created.timeDeviceSubtitles = { [weak created, session] in
+            await DeviceSubtitleTiming.measure(plan: plan, session: session) { created?.reloadDeviceSubtitle(at: $0) }
+        }
         created.onDidStart = {
             session.noteHomeQueueResumed(plan.item.id)
         }
@@ -1763,6 +1766,7 @@ private extension PlaybackPlan {
     func addingDeviceSubtitles(_ options: PlaybackLaunchOptions) -> PlaybackPlan {
         var plan = self
         plan.externalSubtitles.removeAll(where: DeviceSubtitleStore.isDevice)
+        DeviceSubtitleStore.stageTiming(for: item, version: DeviceSubtitleTiming.version(of: plan))
         let added = DeviceSubtitleStore.sidecars(for: item)
         plan.externalSubtitles += added
         if options.subtitlesDisabled {

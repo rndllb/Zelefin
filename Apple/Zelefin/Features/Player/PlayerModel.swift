@@ -79,6 +79,9 @@ final class PlayerModel {
     private static let onDemandID = 200_000
     private var fetchedSubtitles: Set<Int> = []
     private var subtitleFetch: Task<Void, Never>?
+    /// Measures device subtitles against this file in the background. Set from PlayerView.
+    @ObservationIgnored var timeDeviceSubtitles: (() async -> Void)?
+    private var subtitleTiming: Task<Void, Never>?
     private var nativePictureInPictureActive = false
     private var stopWhenPictureInPictureEnds = false
     /// Bumped after background return so SwiftUI detaches and reattaches the layer.
@@ -202,6 +205,9 @@ final class PlayerModel {
         castPositionPollTask = nil
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
+        subtitleTiming?.cancel()
+        subtitleTiming = nil
+        timeDeviceSubtitles = nil
 
         let seconds = reportedSeconds
         pictureInPicture.suppressAutomaticStart()
@@ -1048,6 +1054,7 @@ final class PlayerModel {
         ))
         noteResumePlayhead()
         applyFillScreen()
+        startSubtitleTiming()
         mpv.setSubtitleStyle(SubtitleAppearance.mpvProperties())
     }
 
@@ -1173,7 +1180,16 @@ final class PlayerModel {
     func addDeviceSubtitle(_ sidecar: ExternalSubtitleSidecar) -> Bool {
         guard let mpv else { return false }
         mpv.addSubtitle(sidecar)
+        startSubtitleTiming()
         return true
+    }
+
+    func reloadDeviceSubtitle(at url: URL) { mpv?.reloadSubtitle(at: url) }
+
+    private func startSubtitleTiming() {
+        guard let work = timeDeviceSubtitles else { return }
+        subtitleTiming?.cancel()
+        subtitleTiming = Task { await work() }
     }
 
     /// How the server numbers the file's own streams, when mpv is playing that file as-is. Other

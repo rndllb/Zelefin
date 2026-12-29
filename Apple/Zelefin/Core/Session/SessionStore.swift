@@ -334,6 +334,29 @@ final class SessionStore {
 
     var serverAdmin: (any ServerAdministering)? { library as? any ServerAdministering }
 
+    /// The file being watched, so Add Subtitles can prefer a release timed for it.
+    func subtitleMatchContext(for item: MediaItem, mediaSourceID: String?) async -> (hash: String?, fileName: String?) {
+        var fileName: String?
+        // Jellyfin stores each version as its own item, and that item's ID is the media source ID.
+        let lookupID = jellyfinLibrary != nil ? (mediaSourceID ?? item.id) : item.id
+        if let jellyfinLibrary, let dto = try? await jellyfinLibrary.itemDTO(id: lookupID).dto {
+            let source = dto.mediaSources?.first { $0.id == mediaSourceID } ?? dto.mediaSources?.first
+            fileName = OpenSubtitlesMatch.fileName(path: source?.path ?? dto.path, name: source?.name)
+        } else if let embyLibrary, let dto = try? await embyLibrary.itemDTO(id: item.id) {
+            let source = dto.mediaSources?.first { $0.id == mediaSourceID } ?? dto.mediaSources?.first
+            fileName = OpenSubtitlesMatch.fileName(path: source?.path ?? dto.path, name: source?.name)
+        }
+        guard let library,
+              let url = try? library.originalFileDownloadURL(for: item.id, mediaSourceID: mediaSourceID)
+        else { return (nil, fileName) }
+        var headers = PlaybackHTTPHeaders.fields(for: url)
+        if let eveyLibrary {
+            headers["Authorization"] = "Bearer \(eveyLibrary.api.accessToken)"
+        }
+        let hash = await OpenSubtitlesMatch.hashOfRemoteFile(url: url, headers: headers)
+        return (hash, fileName)
+    }
+
     /// Jellyfin's Open Subtitles plugin, or Emby's own subtitle providers.
     func remoteSubtitleSearcher() -> (any RemoteSubtitleSearching)? {
         if let embyLibrary {

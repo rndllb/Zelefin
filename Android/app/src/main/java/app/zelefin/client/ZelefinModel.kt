@@ -155,6 +155,7 @@ import app.zelefin.core.SiloTokens
 import app.zelefin.core.HomeFeed
 import app.zelefin.core.HomeRowStyle
 import app.zelefin.core.HomeSection
+import app.zelefin.core.ArtworkUrls
 import app.zelefin.core.MediaItem
 import app.zelefin.core.MediaVersion
 import app.zelefin.core.MediaKind
@@ -1158,7 +1159,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val genres = runCatching { pick({ it.genres(limit = 48) }, { it.genres(userUuid(), limit = 48) }, { it.genres(limit = 48) }) }
                 .getOrDefault(emptyList()).collapsedGenres().take(24)
-            _state.update { it.copy(search = it.search.copy(genres = genres, genresLoading = false)) }
+            _state.update { it.copy(search = it.search.copy(genres = withGenrePosters(genres), genresLoading = false)) }
         }
     }
 
@@ -3281,7 +3282,28 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(libraryOverview = it.libraryOverview.copy(genresLoading = true)) }
         viewModelScope.launch {
             val genres = runCatching { pick({ it.genres() }, { it.genres(userUuid()) }, { it.genres() }) }.getOrDefault(emptyList())
-            _state.update { it.copy(libraryOverview = it.libraryOverview.copy(genres = genres, genresLoading = false)) }
+            _state.update { it.copy(libraryOverview = it.libraryOverview.copy(genres = withGenrePosters(genres), genresLoading = false)) }
+        }
+    }
+
+    private suspend fun withGenrePosters(genres: List<LibraryGenre>): List<LibraryGenre> {
+        if (genres.isEmpty()) return genres
+        val covers = runCatching {
+            pick({ it.genreCoverItems() }, { it.genreCoverItems(userUuid()) }, { it.genreCoverItems() })
+        }.getOrDefault(emptyList())
+        val session = _state.value.session
+        val posterUrl: (MediaItem) -> String? = { cover ->
+            cover.posterUrl ?: session?.let { ArtworkUrls.primary(it.serverUrl, cover, it.accessToken) }
+        }
+        val assigned = assignGenrePosters(genres, covers, posterUrl)
+        return fillMissingGenrePosters(assigned, posterUrl) { genre ->
+            runCatching {
+                pick(
+                    { it.genreCoverItems(genre.id) },
+                    { it.genreCoverItems(userUuid(), genre.id) },
+                    { it.genreCoverItems(genre.id) },
+                )
+            }.getOrDefault(emptyList())
         }
     }
 

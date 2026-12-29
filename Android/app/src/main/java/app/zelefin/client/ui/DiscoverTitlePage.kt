@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -141,7 +142,8 @@ internal fun DiscoverTitlePage(
     val logoUrls by produceState(emptyList<String>(), shown.id, libraryItem?.id) {
         value = plugins.discoverLogoUrls(shown, libraryItem?.id)
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize()) {
+        TitlePageBackdropLayer(listOfNotNull(loaded?.backdropUrl ?: loaded?.posterUrl ?: shown.posterUrl))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = dockContentReserve()),
@@ -256,13 +258,25 @@ private fun DiscoverTitleHero(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val heroHeight = HeroSizePreferences.heightDp(screenHeight.value).dp
     var expanded by remember(title.id) { mutableStateOf(false) }
+    val blendHero = TitlePageBackdropPreferences.enabled
+    val heroArt = listOfNotNull(details?.backdropUrl ?: details?.posterUrl ?: title.posterUrl)
     Box(Modifier.fillMaxWidth().heightIn(min = heroHeight)) {
-        CachedArtwork(
-            urls = listOfNotNull(details?.backdropUrl ?: details?.posterUrl ?: title.posterUrl),
-            contentDescription = title.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
+        Box(Modifier.matchParentSize().titleHeroArtworkBlend()) {
+            CachedArtwork(
+                urls = heroArt,
+                contentDescription = title.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (blendHero) {
+                CachedArtwork(
+                    urls = heroArt,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(28.dp).titleHeroBlurReveal(),
+                )
+            }
+        }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -273,12 +287,20 @@ private fun DiscoverTitleHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.28f to Color.Transparent,
-                        0.58f to Color.Black.copy(alpha = 0.55f),
-                        0.86f to Color.Black.copy(alpha = 0.94f),
-                        1f to Color.Black,
-                    ),
+                    if (blendHero) {
+                        Brush.verticalGradient(
+                            0.38f to Color.Transparent,
+                            0.68f to Color.Black.copy(alpha = 0.34f),
+                            1f to Color.Transparent,
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            0.28f to Color.Transparent,
+                            0.58f to Color.Black.copy(alpha = 0.55f),
+                            0.86f to Color.Black.copy(alpha = 0.94f),
+                            1f to titlePageHeroEnd(),
+                        )
+                    },
                 ),
         )
         Column(

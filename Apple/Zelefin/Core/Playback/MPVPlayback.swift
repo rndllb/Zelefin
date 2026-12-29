@@ -150,7 +150,8 @@ final class MPVPlayback {
     func setProperties(_ properties: [(String, String)]) {
         for (name, value) in properties { core.setString(name, value) }
     }
-    func selectSubtitle(_ id: Int?) { core.setString("sid", id.map(String.init) ?? "no") }
+    func selectSubtitle(_ id: Int?) { core.selectSubtitle(id) }
+    func reloadSubtitle(at url: URL) { core.reloadSubtitle(at: url) }
     func addSubtitle(_ sidecar: ExternalSubtitleSidecar) { core.addSubtitle(sidecar) }
 
     func setSubtitleStyle(_ properties: [(name: String, value: String)]) {
@@ -243,6 +244,8 @@ private final class MPVCore: @unchecked Sendable {
     /// mpv keeps a raw pointer to the layer (`wid`), so the layer must outlive the core.
     private let layer: MPVVideoLayer
     private var pendingSubtitles: [ExternalSubtitleSidecar] = []
+    /// Rewritten subtitle files that weren't showing at the time.
+    private var staleSubtitles: Set<String> = []
     private var sawFirstFrame = false
     private var lastReportedTime: Double = -1
     private var isShutDown = false
@@ -589,6 +592,35 @@ private final class MPVCore: @unchecked Sendable {
         }
     }
 
+    func selectSubtitle(_ id: Int?) {
+        queue.async { [self] in
+            guard let handle, !isShutDown else { return }
+            mpv_set_property_string(handle, "sid", id.map(String.init) ?? "no")
+            if let id { reloadIfStale(id, on: handle) }
+        }
+    }
+
+    /// Reads a rewritten subtitle file again. `sub-reload` also switches to the track, so one that
+    /// isn't showing waits until it is picked.
+    func reloadSubtitle(at url: URL) {
+        queue.async { [self] in
+            guard let handle, !isShutDown else { return }
+            staleSubtitles.insert(Self.address(url))
+            if let id = intProperty(handle, "sid") { reloadIfStale(id, on: handle) }
+        }
+    }
+
+    private func reloadIfStale(_ id: Int, on handle: OpaquePointer) {
+        guard !staleSubtitles.isEmpty,
+              let file = stringProperty(handle, "current-tracks/sub/external-filename"),
+              staleSubtitles.remove(file) != nil else { return }
+        runCommand(handle, ["sub-reload", String(id)])
+    }
+
+    static func decodeAudio(url: URL, headers: [String: String], track: Int?, starts: [Double]) -> [SubtitleTiming.SpeechWindow] {
+        MPVAudioSampler.windows(address: address(url), headers: headerList(headers), track: track, starts: starts)
+    }
+
     /// A file on this device goes in as a plain path, spaces and all.
     private static func address(_ url: URL) -> String {
         url.isFileURL ? url.path(percentEncoded: false) : url.absoluteString
@@ -686,6 +718,79 @@ private final class MPVCore: @unchecked Sendable {
             .sorted { $0.key < $1.key }
             .map { "\($0.key): \($0.value)".replacingOccurrences(of: ",", with: "\\,") }
             .joined(separator: ",")
+    }
+}
+
+extension MPVPlayback {
+    /// Listens to stretches of a file's audio away from the player. `track` is mpv's own audio number.
+    nonisolated static func listen(url: URL, headers: [String: String], track: Int?, starts: [Double]) async -> [SubtitleTiming.SpeechWindow] {
+        let work = Task.detached(priority: .utility) {
+            MPVCore.decodeAudio(url: url, headers: headers, track: track, starts: starts)
+        }
+        return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+    }
+}
+
+/// A second mpv with no picture that writes audio out as fast as it decodes.
+private enum MPVAudioSampler {
+    static func windows(address: String, headers: String, track: Int?, starts: [Double]) -> [SubtitleTiming.SpeechWindow] {
+        guard let handle = mpv_create() else { return [] }
+        let file = URL.temporaryDirectory.appending(path: "speech-\(UUID().uuidString).pcm")
+        defer {
+            mpv_terminate_destroy(handle)
+            try? FileManager.default.removeItem(at: file)
+        }
+        // Never let this one reach the speakers.
+        guard mpv_set_option_string(handle, "ao", "pcm") >= 0,
+              mpv_set_option_string(handle, "ao-pcm-file", file.path(percentEncoded: false)) >= 0 else { return [] }
+        let options: [(String, String)] = [
+            ("vo", "null"), ("vid", "no"), ("sid", "no"), ("sub-auto", "no"), ("audio-file-auto", "no"),
+            ("cover-art-auto", "no"), ("aid", track.map(String.init) ?? "auto"),
+            ("ao-pcm-waveheader", "no"),
+            ("audio-format", "s16"), ("audio-samplerate", String(SubtitleTiming.sampleRate)), ("audio-channels", "mono"),
+            ("idle", "yes"), ("keep-open", "no"), ("hr-seek", "yes"), ("terminal", "no"), ("msg-level", "all=no"),
+            // Only as much of the file as each stretch needs.
+            ("cache", "no"), ("demuxer-readahead-secs", "0.5"), ("demuxer-max-bytes", "8MiB"),
+            ("demuxer-max-back-bytes", "0"), ("network-timeout", "10"), ("http-header-fields", headers),
+        ]
+        for (name, value) in options { mpv_set_option_string(handle, name, value) }
+        guard mpv_initialize(handle) >= 0 else { return [] }
+
+        var windows: [SubtitleTiming.SpeechWindow] = []
+        let giveUp = Date.now.addingTimeInterval(150)
+        for start in starts {
+            guard !Task.isCancelled, Date.now < giveUp else { break }
+            try? FileManager.default.removeItem(at: file)
+            // Each stretch is opened afresh, since audio seeks in one sitting drift a little every time.
+            mpv_set_property_string(handle, "start", String(format: "%.3f", start))
+            mpv_set_property_string(handle, "end", String(format: "%.3f", start + SubtitleTiming.windowLength))
+            let command = strdup("loadfile"), target = strdup(address)
+            var arguments: [UnsafePointer<CChar>?] = [UnsafePointer(command), UnsafePointer(target), nil]
+            let loaded = mpv_command(handle, &arguments)
+            free(command)
+            free(target)
+            guard loaded >= 0,
+                  waitForEnd(handle, until: min(giveUp, Date.now.addingTimeInterval(25))) else { break }
+            guard let data = try? Data(contentsOf: file), data.count >= SubtitleTiming.sampleRate * 30 else { continue }
+            let samples = data.withUnsafeBytes { raw in
+                (0..<raw.count / 2).map { Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) }
+            }
+            windows.append(.init(start: start, envelope: SubtitleTiming.envelope(samples)))
+        }
+        return windows
+    }
+
+    private static func waitForEnd(_ handle: OpaquePointer, until deadline: Date) -> Bool {
+        while !Task.isCancelled, Date.now < deadline {
+            guard let event = mpv_wait_event(handle, 0.25)?.pointee else { return false }
+            guard event.event_id == MPV_EVENT_END_FILE, let data = event.data else { continue }
+            switch data.assumingMemoryBound(to: mpv_event_end_file.self).pointee.reason {
+            case MPV_END_FILE_REASON_REDIRECT: continue
+            case MPV_END_FILE_REASON_EOF: return true
+            default: return false
+            }
+        }
+        return false
     }
 }
 

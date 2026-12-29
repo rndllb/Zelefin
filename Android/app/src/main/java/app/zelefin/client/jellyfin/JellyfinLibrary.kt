@@ -22,6 +22,8 @@ import app.zelefin.client.PersonRole
 import app.zelefin.client.SearchHit
 import app.zelefin.client.plugins.JellyfinTmdbCatalog
 import app.zelefin.client.SearchHitKind
+import app.zelefin.client.assignGenreCovers
+import app.zelefin.client.fillMissingGenreCovers
 import app.zelefin.client.isBrowsableGenre
 import app.zelefin.core.ItemMapper
 import app.zelefin.core.JellyfinItemSnapshot
@@ -343,7 +345,7 @@ class JellyfinLibrary(
             enableImageTypes = imageTypes,
             enableUserData = true,
         ).content.items.withoutTubeArchivist()
-    }
+    }.map { it.copy(awaitsRelease = true) }
 
     private suspend fun movieRecommendations(userId: UUID): List<HomeSection> = runCatching {
         api.moviesApi.getMovieRecommendations(
@@ -364,11 +366,31 @@ class JellyfinLibrary(
     }.getOrDefault(emptyList())
 
     private suspend fun homeGenres(userId: UUID): List<MediaItem> = runCatching {
-        genres(userId, limit = 48)
+        val items = genres(userId, limit = 48)
             .filter { isBrowsableGenre(it.name) }
             .distinctBy { genre -> genre.name.lowercase().filter { it.isLetterOrDigit() } }
             .take(24)
             .map { MediaItem(id = it.id, name = it.name, kind = MediaKind.Genre) }
+        fillMissingGenreCovers(assignGenreCovers(items, genreCoverItems(userId))) { genre ->
+            genreCoverItems(userId, genre.id)
+        }
+    }.getOrDefault(emptyList())
+
+    suspend fun genreCoverItems(userId: UUID, genreId: String? = null): List<MediaItem> = runCatching {
+        api.itemsApi.getItems(
+            GetItemsRequest(
+                userId = userId,
+                recursive = true,
+                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                genreIds = genreId?.let { listOf(UUID.fromString(it)) },
+                sortBy = listOf(ItemSortBy.RANDOM),
+                limit = if (genreId == null) 200 else 40,
+                fields = listFields,
+                enableUserData = true,
+                enableImageTypes = imageTypes,
+                enableTotalRecordCount = false,
+            ),
+        ).content.items.withoutTubeArchivist().mapNotNull { ItemMapper.mediaItem(it.toSnapshot()) }
     }.getOrDefault(emptyList())
 
     /** Every played movie and episode with play count and last play date, for the Stats page. */

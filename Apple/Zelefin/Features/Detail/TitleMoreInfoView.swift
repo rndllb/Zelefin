@@ -12,8 +12,10 @@ struct TitleMoreInfoView: View {
         TVTitlePage(title: AppLanguage.string("common.more_info", default: "More Info"), item: item, onClose: onClose) {
             VStack(alignment: .leading, spacing: 18) {
                 if let overview = item.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.system(size: 28))
+                    SpoilerOverview(item: item) {
+                        Text(overview)
+                            .font(.system(size: 28))
+                    }
                 }
                 TitleSpecsRow(item: item)
                 if let note = info.accessibilityNote {
@@ -33,10 +35,12 @@ struct TitleMoreInfoView: View {
             ScrollView(showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 28) {
                     if let overview = item.overview, !overview.isEmpty {
-                        Text(overview)
-                            .font(.body)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SpoilerOverview(item: item) {
+                            Text(overview)
+                                .font(.body)
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     TitleSpecsRow(item: item)
                     if !info.information.isEmpty {
@@ -195,18 +199,50 @@ struct TitleMoreRowsList: View {
     let rows: [TitleMoreRow]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: rowSpacing) {
             ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(row.label)
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.48))
-                    Text(row.value)
-                        .font(.body)
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: false, vertical: true)
+                #if os(tvOS)
+                Button(action: {}) {
+                    factRow(row)
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .zelefinLiquidGlassCard(cornerRadius: PosterMetrics.cornerRadius)
+                        .modifier(TVLoginFocus(cornerRadius: PosterMetrics.cornerRadius))
                 }
+                .buttonStyle(TVPlainButtonStyle())
+                .focusEffectDisabled()
+                #else
+                factRow(row)
+                #endif
             }
+        }
+    }
+
+    private var rowSpacing: CGFloat {
+        #if os(tvOS)
+        22
+        #else
+        16
+        #endif
+    }
+
+    private func factRow(_ row: TitleMoreRow) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(row.label)
+                #if os(tvOS)
+                .font(.system(size: 20, weight: .semibold))
+                #else
+                .font(.footnote)
+                #endif
+                .foregroundStyle(.white.opacity(0.48))
+            Text(row.value)
+                #if os(tvOS)
+                .font(.system(size: 26))
+                #else
+                .font(.body)
+                #endif
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

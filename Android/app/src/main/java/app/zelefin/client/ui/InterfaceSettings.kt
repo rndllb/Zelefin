@@ -143,6 +143,20 @@ fun InterfaceSettings(state: ZelefinUiState, editing: Boolean = false) {
     }
     SettingsFooter(stringResource(R.string.settings_page_backdrops_footer))
 
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_home_artwork_backdrop), HomeArtworkBackdropPreferences.enabled, onChange = { on ->
+            HomeArtworkBackdropPreferences.setEnabled(context, on)
+        })
+    }
+    SettingsFooter(stringResource(R.string.settings_home_artwork_backdrop_footer))
+
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_title_page_backdrop), TitlePageBackdropPreferences.enabled, onChange = { on ->
+            TitlePageBackdropPreferences.setEnabled(context, on)
+        })
+    }
+    SettingsFooter(stringResource(R.string.settings_title_page_backdrop_footer))
+
     val merged = HomeLayoutPreferences.mergeContinueAndNextUp
     SettingsCard {
         SettingsToggleRow(stringResource(R.string.settings_combine_continue), merged, onChange = { on ->

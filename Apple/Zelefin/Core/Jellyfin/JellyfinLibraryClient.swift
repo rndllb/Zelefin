@@ -42,7 +42,7 @@ class JellyfinLibraryClient: @unchecked Sendable {
             return artwork.primary(for: item, maxHeight: ArtworkURLBuilder.posterMaxHeight)
         case .labeledPortrait:
             if item.kind == .genre {
-                return artwork.genreCover(for: item, maxWidth: 480)
+                return artwork.genrePoster(for: item)
             }
             return artwork.primary(for: item, maxHeight: ArtworkURLBuilder.posterMaxHeight)
         }
@@ -1456,7 +1456,11 @@ class JellyfinLibraryClient: @unchecked Sendable {
         ).prefix(24).map { $0 }
         guard !genres.isEmpty else { return nil }
         let covers = try await genreCoverItems()
-        let assigned = HomeLayoutPreferences.applyGenreCovers(genres, covers: covers)
+        let assigned = await HomeLayoutPreferences.fillMissingGenreCovers(
+            HomeLayoutPreferences.applyGenreCovers(genres, covers: covers)
+        ) { genre in
+            (try? await self.genreCoverItems(genreID: genre.id)) ?? []
+        }
         return HomeSection(
             id: "genres",
             title: AppLanguage.string("ui.browse_by_genre", default: "Browse by Genre"),
@@ -1477,6 +1481,26 @@ class JellyfinLibraryClient: @unchecked Sendable {
                     sortBy: [.random],
                     enableUserData: true,
                     enableImageTypes: ItemMapper.listImageTypes,
+                    enableTotalRecordCount: false
+                )
+            )
+        ).value
+        return (result.items ?? []).compactMap(ItemMapper.mediaItem(from:))
+    }
+
+    private func genreCoverItems(genreID: String) async throws -> [MediaItem] {
+        let result = try await client.send(
+            Paths.getItems(
+                parameters: .init(
+                    userID: userID,
+                    limit: 40,
+                    isRecursive: true,
+                    fields: ItemMapper.listFields,
+                    includeItemTypes: [.movie, .series],
+                    sortBy: [.random],
+                    enableUserData: true,
+                    enableImageTypes: ItemMapper.listImageTypes,
+                    genreIDs: [genreID],
                     enableTotalRecordCount: false
                 )
             )
@@ -1985,7 +2009,11 @@ class JellyfinLibraryClient: @unchecked Sendable {
                 )
             )
         ).value
-        return (result.items ?? []).compactMap { ItemMapper.mediaItem(from: $0, queueKind: .nextUp) }
+        return (result.items ?? []).compactMap { ItemMapper.mediaItem(from: $0, queueKind: .nextUp) }.map { item in
+            var copy = item
+            copy.awaitsRelease = true
+            return copy
+        }
     }
 
     func mediaVersions(for itemID: String) async -> [MediaVersion] {

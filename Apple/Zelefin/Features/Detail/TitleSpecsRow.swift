@@ -2,6 +2,8 @@ import SwiftUI
 
 struct TitleSpecsRow: View {
     let item: MediaItem
+    @ScaledMetric(relativeTo: .subheadline) private var tomatoSize: CGFloat = 26
+    @ScaledMetric(relativeTo: .subheadline) private var dolbyHeight: CGFloat = 18
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -25,11 +27,18 @@ struct TitleSpecsRow: View {
             }
             if let score = item.criticRating, score > 0 {
                 HStack(spacing: 3) {
-                    Image(score >= 60 ? "TomatometerFresh" : "TomatometerSplat")
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: 14, height: 14)
+                    Color.clear
+                        .frame(width: tomatoSize, height: tomatoSize)
+                        .overlay {
+                            Image(score >= 60 ? "TomatometerFresh" : "TomatometerSplat")
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                // The fresh mark sits inside a padded canvas; zoom so the fruit matches the star.
+                                .scaleEffect(score >= 60 ? 1.36 : 1)
+                        }
+                        .clipped()
+                        .accessibilityHidden(true)
                     Text("\(Int(score.rounded()))%")
                 }
                 .fixedSize()
@@ -65,7 +74,8 @@ struct TitleSpecsRow: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 11)
+                    .frame(height: dolbyHeight)
+                    .fixedSize()
                     .accessibilityLabel("Dolby Vision")
             } else if item.videoRange != .sdr {
                 specBadge(item.videoRange.displayName)
@@ -75,7 +85,8 @@ struct TitleSpecsRow: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 11)
+                    .frame(height: dolbyHeight)
+                    .fixedSize()
                     .accessibilityLabel("Dolby Atmos")
             }
             if item.hasClosedCaptions {

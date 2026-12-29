@@ -90,16 +90,37 @@ enum PosterMetrics {
         #endif
     }
 
+    /// Cast portraits on a title page. Phone keeps the compact circle; Apple TV is sized for the couch.
+    static var castPhotoSize: CGFloat {
+        #if os(tvOS)
+        176
+        #else
+        110
+        #endif
+    }
+
     static var aboutCardHeight: CGFloat {
+        #if os(tvOS)
+        292
+        #else
         164
+        #endif
     }
 
     static var aboutSynopsisCardSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 640, height: aboutCardHeight)
+        #else
         CGSize(width: 304, height: aboutCardHeight)
+        #endif
     }
 
     static var aboutRatingCardSize: CGSize {
+        #if os(tvOS)
+        CGSize(width: 268, height: aboutCardHeight)
+        #else
         CGSize(width: 152, height: aboutCardHeight)
+        #endif
     }
 
     static var aboutCardCornerRadius: CGFloat { cornerRadius }
@@ -704,19 +725,24 @@ struct EpisodeShowcaseCard: View {
                     .lineLimit(1)
                     .padding(.bottom, 4)
 
-                Text(item.spoilerSafeOverview ?? " ")
-                    #if os(tvOS)
-                    // TV Dynamic Type makes `.caption` oversized for this dense blurb.
-                    .font(.system(size: 17, weight: .regular))
-                    .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .topLeading)
-                    #else
-                    .font(.caption)
-                    .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48, alignment: .topLeading)
-                    #endif
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(3)
-                    .truncationMode(.tail)
-                    .padding(.bottom, 8)
+                SpoilerOverview(item: item, interactive: false) {
+                    Text(item.overview ?? " ")
+                        #if os(tvOS)
+                        // TV Dynamic Type makes `.caption` oversized for this dense blurb.
+                        .font(.system(size: 17, weight: .regular))
+                        #else
+                        .font(.caption)
+                        #endif
+                        .foregroundStyle(.white.opacity(0.62))
+                        .lineLimit(3)
+                        .truncationMode(.tail)
+                }
+                #if os(tvOS)
+                .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .topLeading)
+                #else
+                .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48, alignment: .topLeading)
+                #endif
+                .padding(.bottom, 8)
 
                 HStack(spacing: 6) {
                     Image(systemName: "play.fill")
@@ -976,6 +1002,7 @@ private struct CollectionCollage: View {
 /// Accent-tinted card with the genre mark and name in Outfit Bold, like Android's `GenreCard`.
 struct GenrePosterCard: View {
     let title: String
+    var imageURL: URL? = nil
     var width: CGFloat? = nil
     var height: CGFloat? = nil
     var cornerRadius: CGFloat = PosterMetrics.cornerRadius
@@ -986,17 +1013,27 @@ struct GenrePosterCard: View {
         let fittedWidth = width ?? PosterMetrics.portraitSize.width * sidebarLayout.scale
         let fittedHeight = height ?? PosterMetrics.portraitSize.height * sidebarLayout.scale
         let size = CGSize(width: fittedWidth, height: fittedHeight)
+        let titleColor = imageURL == nil ? surfaces.content : Color.white
         ZStack(alignment: .bottomLeading) {
-            GenreCardBackdrop(palette: surfaces.genrePalette(for: title))
-                .overlay(alignment: .topTrailing) { monogram(in: size) }
-                .clipped()
+            if let imageURL {
+                PosterImage(url: imageURL)
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.78)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+            } else {
+                GenreCardBackdrop(palette: surfaces.genrePalette(for: title))
+                    .overlay(alignment: .topTrailing) { monogram(in: size) }
+                    .clipped()
+            }
             VStack(alignment: .leading, spacing: size.width * 0.05) {
                 Capsule(style: .continuous)
-                    .fill(surfaces.content.opacity(0.85))
+                    .fill(titleColor.opacity(0.85))
                     .frame(width: size.width * 0.16, height: max(2, size.width * 0.02))
                 Text(title)
                     .font(.custom("Outfit", size: size.width * 0.17).weight(.black))
-                    .foregroundStyle(surfaces.content)
+                    .foregroundStyle(titleColor)
                     .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
                     .lineLimit(3)
                     .minimumScaleFactor(0.5)
@@ -1280,31 +1317,83 @@ struct CastMemberCard: View {
     let imageURL: URL?
     var width: CGFloat? = nil
     @Environment(\.zelefinSidebarLayout) private var sidebarLayout
+    #if os(tvOS)
+    @Environment(\.isFocused) private var isFocused
+    #endif
 
     private var photoSize: CGFloat {
         if let width { return width - 6 }
-        return 110 * sidebarLayout.scale
+        return PosterMetrics.castPhotoSize * sidebarLayout.scale
+    }
+
+    private var cardWidth: CGFloat {
+        #if os(tvOS)
+        photoSize + 16
+        #else
+        photoSize + 6
+        #endif
+    }
+
+    private var stackSpacing: CGFloat {
+        #if os(tvOS)
+        14
+        #else
+        8
+        #endif
+    }
+
+    private var captionSpacing: CGFloat {
+        #if os(tvOS)
+        4
+        #else
+        2
+        #endif
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: stackSpacing) {
             PosterImage(url: imageURL, aspectRatio: 1)
                 .frame(width: photoSize, height: photoSize)
                 .clipShape(Circle())
+                #if os(tvOS)
+                .overlay {
+                    Circle()
+                        .strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: isFocused ? 5 : 0)
+                }
+                .scaleEffect(isFocused ? 1.08 : 1)
+                .animation(.easeOut(duration: 0.16), value: isFocused)
+                #endif
 
-            VStack(spacing: 2) {
+            VStack(spacing: captionSpacing) {
                 Text(person.name)
+                    #if os(tvOS)
+                    .font(.system(size: 24, weight: .semibold))
+                    #else
                     .font(.caption.weight(.semibold))
+                    #endif
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                 Text(person.roleLabel)
+                    #if os(tvOS)
+                    .font(.system(size: 20))
+                    #else
                     .font(.caption2)
+                    #endif
                     .foregroundStyle(.white.opacity(0.55))
+                    #if os(tvOS)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    #else
                     .lineLimit(1)
+                    #endif
             }
         }
-        .frame(width: photoSize + 6)
+        .frame(width: cardWidth)
+        #if os(tvOS)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        #endif
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(person.name), \(person.roleLabel)")
     }
@@ -1514,8 +1603,10 @@ struct FeaturedHero: View {
     let items: [MediaItem]
     let size: CGSize
     let imageURL: (MediaItem) -> URL?
+    var onCurrentItemChange: ((MediaItem?) -> Void)? = nil
 
     @Environment(SessionStore.self) private var session
+    @AppStorage(HomeArtworkBackdropPreferences.enabledKey) private var homeArtworkBackdrop = false
     @State private var selection: String?
     @State private var slideStartedAt = Date()
     @State private var playingItem: MediaItem?
@@ -1570,7 +1661,9 @@ struct FeaturedHero: View {
         }
         .onChange(of: currentSlide?.id) { _, _ in
             slideStartedAt = Date()
+            onCurrentItemChange?(currentSlide)
         }
+        .onAppear { onCurrentItemChange?(currentSlide) }
         #if os(tvOS)
         .modifier(TVFeaturedColor(url: currentSlide.flatMap { imageURL($0) }))
         #endif
@@ -1627,12 +1720,22 @@ struct FeaturedHero: View {
     }
 
     private func slide(_ item: MediaItem) -> some View {
-        ZStack(alignment: .bottom) {
+        let artHeight = TitlePageBackdropPreferences.heroArtHeight(size.height, enabled: homeArtworkBackdrop)
+        return ZStack(alignment: .bottom) {
+            Color.clear
+            #if os(tvOS)
+            tvHeroCopy(item)
+            #else
+            featuredHeroCopy(item)
+            #endif
+        }
+        .frame(width: size.width, height: size.height, alignment: .bottom)
+        .background(alignment: .top) {
             ZStack {
                 HeroArtwork(
                     url: imageURL(item),
                     placeholderURL: session.library?.primaryURL(for: item),
-                    size: size
+                    size: CGSize(width: size.width, height: artHeight)
                 )
 
                 LinearGradient(
@@ -1641,11 +1744,7 @@ struct FeaturedHero: View {
                     endPoint: .center
                 )
 
-                LinearGradient(
-                    colors: [.clear, Color.zelefinPage.opacity(0.55), Color.zelefinPage.opacity(0.96)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
+                TitleHeroBottomFade(enabled: homeArtworkBackdrop)
 
                 #if os(tvOS)
                 // Copy sits on the left, so darken that side for legibility.
@@ -1656,6 +1755,8 @@ struct FeaturedHero: View {
                 )
                 #endif
             }
+            .frame(width: size.width, height: artHeight)
+            .titleHeroArtworkBlend(enabled: homeArtworkBackdrop)
             .zelefinHeroBackgroundExtension()
             .contentShape(Rectangle())
             #if os(tvOS)
@@ -1677,63 +1778,57 @@ struct FeaturedHero: View {
                 detailItem = item
             }
             #endif
+        }
+    }
 
-            #if os(tvOS)
-            tvHeroCopy(item)
-            #else
-            VStack(spacing: 16) {
-                VStack(spacing: 5) {
-                    TitleLogo(item: item, maxHeight: heroLogoHeight)
-                        .frame(maxWidth: heroLogoWidth)
+    #if !os(tvOS)
+    private func featuredHeroCopy(_ item: MediaItem) -> some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 5) {
+                TitleLogo(item: item, maxHeight: heroLogoHeight)
+                    .frame(maxWidth: heroLogoWidth)
 
-                    HStack(spacing: 8) {
-                        Text(item.heroMetadataLine)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.86))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        if let rating = item.officialRating, !rating.isEmpty {
-                            RatingBadge(rating: rating)
-                        }
+                HStack(spacing: 8) {
+                    Text(item.heroMetadataLine)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    if let rating = item.officialRating, !rating.isEmpty {
+                        RatingBadge(rating: rating)
                     }
-                }
-                .allowsHitTesting(false)
-
-                HStack(spacing: 12) {
-                    Button {
-                        play(item)
-                    } label: {
-                        Label(AppLanguage.string("common.play", default: "Play"), systemImage: "play.fill")
-                            .font(.headline.weight(.semibold))
-                            .labelStyle(.titleAndIcon)
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 36)
-                            .padding(.vertical, 13)
-                            .background(Color.white, in: Capsule())
-                    }
-                    .zelefinPosterButton()
-                    #if os(tvOS)
-                    .focused($playFocused)
-                    #endif
-                    .accessibilityLabel(AppLanguage.string("common.play", default: "Play"))
-
-                    #if !os(tvOS)
-                    PlaybackQueueOverflowButton(
-                        item: item,
-                        context: .featured,
-                        onPlay: { play(item) },
-                        usesHeroChrome: true,
-                        onMenuVisibilityChange: { pauseDwell = $0 }
-                    )
-                    #endif
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 56)
-            #endif
+            .allowsHitTesting(false)
+
+            HStack(spacing: 12) {
+                Button {
+                    play(item)
+                } label: {
+                    Label(AppLanguage.string("common.play", default: "Play"), systemImage: "play.fill")
+                        .font(.headline.weight(.semibold))
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 36)
+                        .padding(.vertical, 13)
+                        .background(Color.white, in: Capsule())
+                }
+                .zelefinPosterButton()
+                .accessibilityLabel(AppLanguage.string("common.play", default: "Play"))
+
+                PlaybackQueueOverflowButton(
+                    item: item,
+                    context: .featured,
+                    onPlay: { play(item) },
+                    usesHeroChrome: true,
+                    onMenuVisibilityChange: { pauseDwell = $0 }
+                )
+            }
         }
-        .frame(width: size.width, height: size.height)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 56)
     }
+    #endif
 
     #if os(tvOS)
     /// Apple TV hero copy sits on the home margin, left aligned, with Play and More Info beneath it.
@@ -1754,13 +1849,15 @@ struct FeaturedHero: View {
             }
             .allowsHitTesting(false)
 
-            if let overview = item.spoilerSafeOverview, !overview.isEmpty {
-                Text(overview)
-                    .font(.system(size: 24))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .lineLimit(3)
-                    .frame(width: 860, alignment: .leading)
-                    .allowsHitTesting(false)
+            if let overview = item.overview, !overview.isEmpty {
+                SpoilerOverview(item: item) {
+                    Text(overview)
+                        .font(.system(size: 24))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .lineLimit(3)
+                        .frame(width: 860, alignment: .leading)
+                }
+                .frame(width: 860, alignment: .leading)
             }
 
             HStack(spacing: 16) {
@@ -1864,6 +1961,21 @@ extension View {
                 .overlay {
                     Capsule(style: .continuous)
                         .strokeBorder(.white.opacity(0.22), lineWidth: 0.8)
+                }
+        }
+    }
+
+    /// Liquid Glass card for title-page panels such as About, ratings, and facts.
+    @ViewBuilder
+    func zelefinLiquidGlassCard(cornerRadius: CGFloat, interactive: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(iOS 26, tvOS 26, *) {
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            self
+                .background(.ultraThinMaterial, in: shape)
+                .overlay {
+                    shape.strokeBorder(.white.opacity(0.22), lineWidth: 0.8)
                 }
         }
     }
@@ -2573,6 +2685,17 @@ extension View {
         #endif
     }
 
+    /// Cast portraits: the Apple TV ring stays on the circle, not a square around the name.
+    func zelefinCastButton() -> some View {
+        #if os(tvOS)
+        self
+            .buttonStyle(TVPlainButtonStyle())
+            .focusEffectDisabled()
+        #else
+        self.buttonStyle(.plain)
+        #endif
+    }
+
     /// `artworkAspect` keeps the Apple TV focus ring on the picture of a card with text below it.
     func zelefinPosterButton(cornerRadius: CGFloat = PosterMetrics.cornerRadius, artworkAspect: CGFloat? = nil) -> some View {
         #if os(tvOS)
@@ -2607,8 +2730,9 @@ private struct TVPosterButtonBody: View {
                         shape.strokeBorder(LinearGradient.zelefinAccentFocus, lineWidth: width)
                     }
                 }
-                .aspectRatio(artworkAspect, contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // Only cards with text under the picture pass an aspect. A nil ratio makes
+                // SwiftUI use the shape's ideal square, which insets the ring on every poster.
+                .modifier(TVPosterFocusArtworkFit(aspect: artworkAspect))
             }
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
@@ -2640,6 +2764,21 @@ struct TVPosterButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         TVPosterButtonBody(configuration: configuration, cornerRadius: cornerRadius, artworkAspect: artworkAspect)
+    }
+}
+
+/// Pins the focus ring to a 16:9 still when the card's label also includes title text.
+private struct TVPosterFocusArtworkFit: ViewModifier {
+    var aspect: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let aspect {
+            content
+                .aspectRatio(aspect, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
+            content
+        }
     }
 }
 #endif

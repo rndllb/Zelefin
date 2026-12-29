@@ -333,25 +333,42 @@ enum HomeLayoutPreferences {
         return candidate.count < current.count
     }
 
+    static func canUseGenreCover(_ item: MediaItem) -> Bool {
+        item.posterURL != nil || item.primaryImageTag != nil || item.kind == .series
+    }
+
+    static func genreCoverID(_ item: MediaItem) -> String {
+        item.imageItemID ?? item.id
+    }
+
     static func applyGenreCovers(_ genres: [MediaItem], covers: [MediaItem]) -> [MediaItem] {
-        let posters = covers.filter(\.hasGenreCoverArt).shuffled()
+        let posters = covers.filter(canUseGenreCover).shuffled()
         var usedIDs = Set<String>()
 
         return genres.map { genre in
             let key = genreKey(genre.name)
-            func matches(_ cover: MediaItem) -> Bool {
-                cover.genres.contains { genreKey($0) == key }
-            }
-
-            if let cover = posters.first(where: { matches($0) && !usedIDs.contains($0.id) }) {
-                usedIDs.insert(cover.id)
-                return genre.withCover(from: cover)
-            }
-            if let cover = posters.first(where: matches) {
-                return genre.withCover(from: cover)
-            }
-            return genre
+            guard let cover = posters.first(where: { cover in
+                !usedIDs.contains(genreCoverID(cover)) && cover.genres.contains { genreKey($0) == key }
+            }) else { return genre }
+            usedIDs.insert(genreCoverID(cover))
+            return genre.withCover(from: cover)
         }
+    }
+
+    /// Gives a poster to genres the first sample missed. `covers` are already titles in that genre.
+    static func fillMissingGenreCovers(
+        _ genres: [MediaItem],
+        covers: (MediaItem) async -> [MediaItem]
+    ) async -> [MediaItem] {
+        var usedIDs = Set(genres.compactMap(\.imageItemID))
+        var filled = genres
+        for index in filled.indices where filled[index].imageItemID == nil {
+            let posters = await covers(filled[index]).filter(canUseGenreCover).shuffled()
+            guard let cover = posters.first(where: { !usedIDs.contains(genreCoverID($0)) }) else { continue }
+            usedIDs.insert(genreCoverID(cover))
+            filled[index] = filled[index].withCover(from: cover)
+        }
+        return filled
     }
 
     static let featuredLimit = 8
@@ -406,7 +423,7 @@ enum HomeLayoutPreferences {
 
     /// Home row cards that start playback on tap instead of opening the title page.
     static func playsEpisodesOnTap(_ id: String) -> Bool {
-        isPlaybackQueueSection(id) || id == "upcoming"
+        isPlaybackQueueSection(id)
     }
 
     static func menuContext(forSectionID id: String) -> PlaybackQueueMenuContext? {

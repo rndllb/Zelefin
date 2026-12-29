@@ -41,7 +41,12 @@ class OpenSubtitlesAccount(context: Context) {
         prefs.edit().remove("user").remove("password").remove("token").remove("host").apply()
     }
 
-    suspend fun search(item: MediaItem, language: String): List<RemoteSubtitle> = withContext(Dispatchers.IO) {
+    suspend fun search(
+        item: MediaItem,
+        language: String,
+        movieHash: String? = null,
+        fileName: String? = null,
+    ): List<RemoteSubtitle> = withContext(Dispatchers.IO) {
         val query = sortedMapOf(
             "languages" to when (language) {
                 "pt" -> "pt-br,pt-pt"
@@ -62,6 +67,8 @@ class OpenSubtitlesAccount(context: Context) {
         } else {
             query["query"] = item.name
         }
+        // Hash matches come back marked. The list is sorted again so the closest release stays on top.
+        if (movieHash != null && movieHash.length == 16) query["moviehash"] = movieHash
         val rows = JSONObject(send("subtitles", method = "GET", query = query)).getJSONArray("data")
         List(rows.length()) { rows.getJSONObject(it).getJSONObject("attributes") }.mapNotNull { info ->
             val file = info.optJSONArray("files")?.optJSONObject(0) ?: return@mapNotNull null
@@ -79,13 +86,13 @@ class OpenSubtitlesAccount(context: Context) {
                 communityRating = null,
                 frameRate = null,
                 downloadCount = info.optInt("download_count"),
-                isHashMatch = false,
+                isHashMatch = info.optBoolean("moviehash_match"),
                 isAiTranslated = info.optBoolean("ai_translated"),
                 isMachineTranslated = info.optBoolean("machine_translated"),
                 isForced = info.optBoolean("foreign_parts_only"),
                 isHearingImpaired = info.optBoolean("hearing_impaired"),
             )
-        }
+        }.let { OpenSubtitlesMatch.ranked(it, fileName) }
     }
 
     /** The subtitle file itself, as SRT. Counts against the account's daily downloads. */

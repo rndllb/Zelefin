@@ -30,7 +30,7 @@ final class EmbyLibraryClient: @unchecked Sendable {
             return artwork.primary(for: item, maxHeight: ArtworkURLBuilder.posterMaxHeight)
         case .labeledPortrait:
             if item.kind == .genre {
-                return artwork.genreCover(for: item, maxWidth: 480)
+                return artwork.genrePoster(for: item)
             }
             return artwork.primary(for: item, maxHeight: ArtworkURLBuilder.posterMaxHeight)
         }
@@ -280,11 +280,23 @@ final class EmbyLibraryClient: @unchecked Sendable {
                 ("IncludeItemTypes", "Movie,Series"),
                 ("SortBy", "Random")
             ])
+            let assigned = await HomeLayoutPreferences.fillMissingGenreCovers(
+                HomeLayoutPreferences.applyGenreCovers(genres, covers: covers)
+            ) { genre in
+                (try? await self.userItems([
+                    ("Limit", "40"),
+                    ("Recursive", "true"),
+                    ("Fields", EmbyFields.list),
+                    ("IncludeItemTypes", "Movie,Series"),
+                    ("GenreIds", genre.id),
+                    ("SortBy", "Random")
+                ])) ?? []
+            }
             return HomeSection(
                 id: "genres",
                 title: AppLanguage.string("ui.browse_by_genre", default: "Browse by Genre"),
                 style: .labeledPortrait,
-                items: HomeLayoutPreferences.applyGenreCovers(genres, covers: covers)
+                items: assigned
             )
         } ?? nil
     }
@@ -326,7 +338,11 @@ final class EmbyLibraryClient: @unchecked Sendable {
                     ("EnableImageTypes", EmbyFields.imageTypes),
                     ("EnableUserData", "true")
                 ]
-            ).compactMap { ItemMapper.mediaItem(from: $0, queueKind: .nextUp) }
+            ).compactMap { ItemMapper.mediaItem(from: $0, queueKind: .nextUp) }.map { item in
+                var copy = item
+                copy.awaitsRelease = true
+                return copy
+            }
         } ?? []
     }
 

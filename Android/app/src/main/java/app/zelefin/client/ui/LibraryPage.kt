@@ -840,7 +840,7 @@ private fun GenresPage(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(GenreOrder.shuffled(genres) { it.name }, key = { it.id }) { genre ->
-                        GenreCard(genre.name) { onGenre(genre) }
+                        GenreCard(genre.name, posterUrls = listOfNotNull(genre.posterUrl)) { onGenre(genre) }
                     }
                 }
             }
@@ -866,7 +866,13 @@ internal object GenreOrder {
 }
 
 @Composable
-internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = ZelefinPosterCorner, onClick: () -> Unit) {
+internal fun GenreCard(
+    title: String,
+    posterUrls: List<String> = emptyList(),
+    aspect: Float = 2f / 3f,
+    corner: Dp = ZelefinPosterCorner,
+    onClick: () -> Unit,
+) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().aspectRatio(aspect).tvFocusScale(),
@@ -875,10 +881,24 @@ internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = Zele
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val accent = ZelefinCyan
-            val colors = remember(accent, title) { genreCardColors(accent, title) }
-            GenreCardBackdrop(title, Modifier.matchParentSize())
-            GenreMonogram(title, MaterialTheme.colorScheme.onSurface, cardWidth = maxWidth, cardHeight = maxHeight)
+            val hasPoster = posterUrls.any { it.isNotBlank() }
+            val titleColor = if (hasPoster) Color.White else MaterialTheme.colorScheme.onSurface
+            if (hasPoster) {
+                CachedArtwork(
+                    urls = posterUrls,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f)),
+                    ),
+                )
+            } else {
+                GenreCardBackdrop(title, Modifier.matchParentSize())
+                GenreMonogram(title, MaterialTheme.colorScheme.onSurface, cardWidth = maxWidth, cardHeight = maxHeight)
+            }
             val cardWidth = maxWidth
             Column(
                 Modifier.align(Alignment.BottomStart).padding(cardWidth * 0.08f),
@@ -887,12 +907,12 @@ internal fun GenreCard(title: String, aspect: Float = 2f / 3f, corner: Dp = Zele
                 Box(
                     Modifier
                         .size(width = cardWidth * 0.16f, height = maxOf(2.dp, cardWidth * 0.02f))
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), CircleShape),
+                        .background(titleColor.copy(alpha = 0.85f), CircleShape),
                 )
                 FitText(
                     title,
                     style = TextStyle(
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = titleColor,
                         fontFamily = ZelefinFont,
                         fontWeight = FontWeight.Black,
                         fontSize = (cardWidth.value * 0.17f).sp,

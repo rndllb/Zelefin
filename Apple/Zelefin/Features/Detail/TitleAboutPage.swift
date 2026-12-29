@@ -7,22 +7,26 @@ struct TitleAboutPage: View {
     var body: some View {
         #if os(tvOS)
         TVTitlePage(title: "About", item: item, onClose: onClose) {
-            Text(item.overview ?? "")
-                .font(.system(size: 30))
-                .modifier(TVPageReadingCard())
+            SpoilerOverview(item: item) {
+                Text(item.overview ?? "")
+                    .font(.system(size: 30))
+            }
+            .modifier(TVPageReadingCard())
         }
         #else
         VStack(spacing: 0) {
             headerBar
             ScrollView(showsIndicators: true) {
                 if let overview = item.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.body)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 20)
-                        .padding(.bottom, 40)
+                    SpoilerOverview(item: item) {
+                        Text(overview)
+                            .font(.body)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+                    .padding(.bottom, 40)
                 }
             }
             .scrollIndicators(.hidden)

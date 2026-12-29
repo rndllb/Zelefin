@@ -13,8 +13,10 @@ struct HomeView: View {
     @AppStorage(HomeRowKind.orderStorageKey) private var homeRowOrder = HomeRowKind.defaultOrderRaw
     @AppStorage(HomeRowKind.hiddenStorageKey) private var homeRowHidden = HomeRowKind.defaultHiddenRaw
     @AppStorage(HeroSizePreferences.storageKey) private var heroSizeRaw = HeroSizePreferences.compact.rawValue
+    @AppStorage(HomeArtworkBackdropPreferences.enabledKey) private var homeArtworkBackdrop = false
     @State private var headerVisible = true
     @State private var heroLock = HeroHeightLock()
+    @State private var featuredItem: MediaItem?
 
     private var homeFeed: [HomeFeedItem] {
         let customIDs = Set(CustomHomeRows.rows.map(\.id))
@@ -65,9 +67,12 @@ struct HomeView: View {
                                             width: measure.width,
                                             height: heroLock.height(for: measure)
                                         )
-                                        FeaturedHero(items: items, size: heroSize) { title in
-                                            session.library?.backdropURL(for: title)
-                                        }
+                                        FeaturedHero(
+                                            items: items,
+                                            size: heroSize,
+                                            imageURL: { session.library?.backdropURL(for: $0) },
+                                            onCurrentItemChange: { featuredItem = $0 }
+                                        )
                                         .frame(width: heroSize.width, height: heroSize.height)
                                     case let .section(section):
                                         MediaRow(section: section)
@@ -112,7 +117,14 @@ struct HomeView: View {
         // Full page width and up to the top edge, past the safe-area margins, so the hero is edge to edge.
         .ignoresSafeArea(.container, edges: [.horizontal, .top])
         #endif
-        .background(Color.zelefinPage.ignoresSafeArea())
+        .background {
+            TitlePageBackdrop(
+                url: featuredItem.flatMap { session.library?.backdropURL(for: $0) },
+                placeholderURL: featuredItem.flatMap { session.library?.primaryURL(for: $0) },
+                enabled: homeArtworkBackdrop
+            )
+            .animation(.easeInOut(duration: 0.45), value: featuredItem?.id)
+        }
         #if os(tvOS)
         .focusSection()
         #else
@@ -272,9 +284,12 @@ struct MediaRow: View {
         let cardView = card(for: item, rank: rank, showsOverflowIcon: context == nil)
         ZStack(alignment: .bottomTrailing) {
             Group {
-                if playsOnTap(item) {
+                if section.id == "upcoming" || item.isUnreleasedEpisode {
+                    cardView
+                } else if playsOnTap(item) {
                     #if os(tvOS)
                     Button {
+                        if SpoilerProtection.uncoverIfNeeded(item) { return }
                         if !hold.consumeClick(item) { play(item) }
                     } label: {
                         cardView
@@ -282,13 +297,14 @@ struct MediaRow: View {
                     .tvHoldOpensDetail(item, $hold, enabled: context == .continueWatching)
                     #else
                     Button {
+                        if SpoilerProtection.uncoverIfNeeded(item) { return }
                         play(item)
                     } label: {
                         cardView
                     }
                     #endif
                 } else {
-                    NavigationLink {
+                    SpoilerNavigationLink(item: item) {
                         itemDestination(item)
                     } label: {
                         cardView
@@ -326,7 +342,12 @@ struct MediaRow: View {
             PortraitPoster(item: item, imageURL: url, rank: rank, size: poster)
         case .labeledPortrait:
             if item.kind == .genre {
-                GenrePosterCard(title: item.browsingCardTitle, width: poster?.width, height: poster?.height)
+                GenrePosterCard(
+                    title: item.browsingCardTitle,
+                    imageURL: session.library?.artworkURL(for: item, style: .labeledPortrait),
+                    width: poster?.width,
+                    height: poster?.height
+                )
             } else {
                 LabeledPortraitCard(
                     title: item.browsingCardTitle,
@@ -467,7 +488,7 @@ struct SectionGridView: View {
         ScrollView(showsIndicators: true) {
             LazyVGrid(columns: columns, spacing: usesLandscape ? 16 : PosterGridLayout.gridRowSpacing) {
                 ForEach(section.items) { item in
-                    NavigationLink {
+                    SpoilerNavigationLink(item: item) {
                         LibraryItemRoute(item: item)
                     } label: {
                         if usesLandscape {
@@ -679,6 +700,7 @@ struct CatalogCardGridView: View {
                             if item.kind == .genre {
                                 GenrePosterCard(
                                     title: item.browsingCardTitle,
+                                    imageURL: session.library?.artworkURL(for: item, style: .labeledPortrait),
                                     width: size.width,
                                     height: size.height
                                 )

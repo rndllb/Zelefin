@@ -7,6 +7,8 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 ### Features
 
 - **Subtitles on your own device, on every server.** Anyone can now use Add Subtitles: search with your own OpenSubtitles.com account, or import an SRT, VTT or ASS file (not on Apple TV). The file stays on your device and follows the title across Jellyfin, Emby, Silo and Evey. You get a warning if a file ends long before the video does. People allowed to manage subtitles can still save to a Jellyfin or Emby server. (iPhone, iPad, Mac, Apple TV, Android)
+- **Automatic timing for subtitles on your device.** The first time you play a title with a saved subtitle, Zelefin checks its timing in the background and fixes subtitles that run early or late, or drift because they were made for another frame rate. It compares against a text subtitle the video already has, even in another language, or listens to the speech. Playback starts right away, the fix applies once it's found and is remembered for that video, and the saved file itself is never changed. If the match isn't clear, nothing moves. Listening to speech is skipped when streaming over mobile data, and on Android this needs the default MPV player. (iPhone, iPad, Mac, Apple TV, Android)
+- **More subtitle sources.** Add Subtitles can also search SubDL and SubSource with a free API key, and Subvault for TV episodes with no account. Turn on any of them, including together, and the results are ranked in one list. Each source keeps its own daily limit. A hash match still comes only from OpenSubtitles. (iPhone, iPad, Mac, Apple TV, Android)
 - **Cleaner episode cards.** A show’s episodes have fully rounded pictures with the details underneath, no box around them. (iPhone, iPad, Mac, Apple TV, Android)
 - **Pulsing placeholders while loading.** Posters, cards, title text and whole pages show their shape while they load, in place of spinners. (iPhone, iPad, Mac, Apple TV, Android)
 - **Set up your own subtitles during setup.** A new page explains what signing in to OpenSubtitles gives you: subtitles for anything you watch, kept on your device, with no plugin on the server. It can be skipped. On Android it appears once, after you sign in. (iPhone, iPad, Mac, Apple TV, Android)
@@ -18,7 +20,7 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 - **Setup languages on Apple TV:** Audio and Subtitles open a one-screen grid, so Skip and Continue are right below. (Apple TV)
 - **Apple TV playback on your iPhone’s Lock Screen,** with play, pause and skip. (Apple TV)
 - **Audio adjustments.** Move the sound earlier or later, reduce loud sounds in Dolby audio, and boost voices (Apple devices). MPV player. (iPhone, iPad, Mac, Apple TV, Android)
-- **Hide spoilers.** Optionally blur unwatched episodes and hide their descriptions. (iPhone, iPad, Mac, Apple TV, Android)
+- **Hide spoilers.** Optionally cover unwatched episode pictures with glitter and a Spoiler label, and hide the description under a glitter cloud shaped like the text. Tap or click to reveal that episode. The picture glitter fades inside the poster, and the description glitter fades off the words with no box around the text. Upcoming episodes stay uncovered, and their cards do not play. (iPhone, iPad, Mac, Apple TV, Android)
 - **Next Up cutoff.** Optionally show only shows watched in the last three months, on Jellyfin. (iPhone, iPad, Mac, Apple TV, Android)
 - **Home Screen widgets:** Continue Watching, Watch Stats, and Now Watching. (iPhone, iPad)
 - **Matching frame rate and HDR** in the MPV player, when Match Content is on. (Apple TV)
@@ -28,9 +30,15 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 - **More button on the details page.** It opens sideways into one wide pill with every action as an icon, and Play makes room while it is open. (Apple TV)
 - **Resume or Start Over.** Clicking Play on a title with saved progress splits it into Resume and Start Over. (Apple TV)
 - **Hold for details.** Holding Select on a card that plays when clicked opens its details page instead. (Apple TV)
+- **Larger cast, About, and reviews on a title page.** Cast portraits, About cards, and the reviews and awards at the bottom are sized for the couch, with a round focus ring on each person. Cast & Crew opens as a grid. (Apple TV)
+- **Blurred backdrop behind title pages.** A movie or show page sits on a blurred copy of that title's backdrop, and the hero fades into it. **Title Page Artwork Backdrop** under Settings → Interface starts on. Turn it off for a plain background. (iPhone, iPad, Mac, Apple TV, Android)
+- **Liquid Glass About and rating cards.** The About, ratings, and Apple TV fact boxes on a title page are glass instead of solid grey. (iPhone, iPad, Mac, Apple TV, Android)
+- **Blurred backdrop on Home.** Turn on **Home Artwork Backdrop** under Settings → Interface to put a blurred copy of the featured banner behind Home. The banner fades into it, and the backdrop follows the banner as the featured title changes. It is off by default. (iPhone, iPad, Mac, Apple TV, Android)
+- **Genre cards show a poster.** Each genre card uses a random poster from a title in that genre, and the genre name stays on the card. Cards on the same page never share a poster. If the first batch of titles misses a genre, Zelefin looks up a title in that genre so the card still gets a poster. A genre with no unused poster keeps its color card. (iPhone, iPad, Mac, Apple TV, Android)
 
 ### Changes
 
+- **Add Subtitles prefers the file you are watching.** An OpenSubtitles search checks that file and puts subtitles linked to it by hash first. Other results follow the release name, then the most downloaded, instead of the order OpenSubtitles happened to return. If none of the results match that file, the list says so. (iPhone, iPad, Mac, Apple TV, Android)
 - **Evey alerts need no setup.** The webhook and the Zelefin Companion for EVEY plugin are gone. Each device now registers with your server when you sign in, using Evey's own Web Push, and alerts are encrypted so only your device can read them. Turning **Notifications** on in Settings is all it takes. Needs Evey 0.1.24 or newer. Someone Starts Watching now shows only while Zelefin is open. (iPhone, iPad, Mac, Android)
 - **Library Cleanup keeps up with Librarian.** Set a group aside as Not a Duplicate (shared with the plugin's page), and see why each trashed file is there. (iPhone, iPad, Mac, Apple TV, Android)
 - **Pages built for the TV.** The pages that open from More (collections, Play On, subtitles, editing and the rest), More Info, About, and SyncPlay are now full Apple TV screens instead of sheets. (Apple TV)
@@ -39,11 +47,13 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 
 ### Bug fixes
 
+- **Title details icons stayed tiny on Mac.** The Rotten Tomatoes mark now matches the star and rating badges, and the Dolby Vision and Dolby Atmos logos grow with the text. (Mac)
 - **Subtitles missing on converted videos.** When Jellyfin, Emby or Evey converted a video, or an Evey subtitle was a file beside it, the MPV player had no subtitle to show. The chosen one is now downloaded and loaded; the first time can take a minute on a large file. (iPhone, iPad, Mac, Apple TV)
 - **No way out of the player.** Every state now leads out: each Back press closes one layer, then leaves the player, and there is a Close button. (Apple TV)
 - **Sort & Filter showed on title pages** with the top dock turned on. (Apple TV)
 - **Header buttons did nothing on macOS 27.** Clicks are handed to the app the way version 1.0.2 did it. (Mac)
 - **The Continue Watching widget could list unwatched titles** from other Home rows when you had only a few in progress. (iPhone, iPad)
+- **Apple TV focus ring sat inside the poster.** Focused cards drew a square inset in the artwork instead of a ring around it. The ring now follows the card. (Apple TV)
 - **Pictures could stay blank after a failed load.** Posters and episode pictures now try again a few times on their own. (iPhone, iPad, Mac, Apple TV, Android)
 - **Profile picture flickered when changing pages.** (iPhone, iPad, Mac, Apple TV, Android)
 - **Server Info no longer lists the operating system,** which current Jellyfin servers don’t report.

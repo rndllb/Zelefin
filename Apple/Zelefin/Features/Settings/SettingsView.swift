@@ -142,7 +142,7 @@ struct SettingsView: View {
             settingsRow(AppLanguage.string("player.subtitles", default: "Subtitles"), systemImage: "captions.bubble", subtitle: AppLanguage.string("settings.subtitles_subtitle", default: "Size, color, and background")) {
                 SubtitleAppearanceSettingsView()
             }
-            settingsRow("OpenSubtitles", systemImage: "person.crop.circle", subtitle: "Your account, and subtitles saved on this device") {
+            settingsRow("Subtitle Sources", systemImage: "person.crop.circle", subtitle: "OpenSubtitles, SubDL, SubSource, Subvault, and files saved here") {
                 OpenSubtitlesAccountView()
             }
             settingsRow(AppLanguage.string("settings.plugins", default: "Plugins"), systemImage: "puzzlepiece.extension", subtitle: AppLanguage.string("settings.plugins_subtitle", default: "Intro Skipper, Seerr, Ombi, server plugins")) {

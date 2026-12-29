@@ -318,10 +318,11 @@ object ArtworkUrls {
     const val POSTER_MAX_HEIGHT = 420
 
     fun requestsPrimary(kind: MediaKind, tag: String?): Boolean =
-        tag != null || kind == MediaKind.Collection || kind == MediaKind.Photo ||
-            kind == MediaKind.Playlist || kind == MediaKind.LiveTV
+        tag != null || kind == MediaKind.Series || kind == MediaKind.Collection || kind == MediaKind.Photo ||
+            kind == MediaKind.Playlist || kind == MediaKind.LiveTV || kind == MediaKind.Genre
 
     fun primary(base: String, item: MediaItem, token: String?, maxHeight: Int = POSTER_MAX_HEIGHT): String? {
+        if (item.kind == MediaKind.Genre && item.imageItemId == null) return null
         if (!requestsPrimary(item.kind, item.primaryImageTag)) return null
         return image(base, item.artworkItemId, "Primary", item.primaryImageTag, token, maxHeight = maxHeight, format = "jpg")
     }
