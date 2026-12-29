@@ -24,6 +24,7 @@ final class SessionStore {
             if let old = oldValue as? EveyLibraryClient, old !== library as? EveyLibraryClient {
                 Task { await old.watchRoom.leave() }
             }
+            UnstartedShows.shared.use(library)
             PluginSettings.eveyRequests = (library as? EveyLibraryClient).map { EveyRequestClient(api: $0.api) }
         }
     }
@@ -93,6 +94,7 @@ final class SessionStore {
 
     func updateNowPlayingPosition(_ position: TimeInterval) {
         guard var item = nowPlayingItem, position > 0 else { return }
+        UnstartedShows.shared.noteStarted(item)
         item.playbackPosition = position
         nowPlayingItem = item
     }
@@ -1334,6 +1336,7 @@ final class SessionStore {
     func markWatched(_ item: MediaItem) async throws {
         guard let library else { throw ZelefinError.missingUser }
         try await library.markPlayed(itemID: item.id)
+        UnstartedShows.shared.noteStarted(item)
         removeFromHome(itemID: item.id)
         Task { await refreshHome() }
     }
@@ -1341,12 +1344,14 @@ final class SessionStore {
     func markUnwatched(_ item: MediaItem) async throws {
         guard let library else { throw ZelefinError.missingUser }
         try await library.markUnplayed(itemID: item.id)
+        UnstartedShows.shared.noteUnwatched(item)
         Task { await refreshHome() }
     }
 
     func hideFromRecentlyWatched(_ item: MediaItem) async throws {
         guard let library else { throw ZelefinError.missingUser }
         try await library.markUnplayed(itemID: item.id)
+        UnstartedShows.shared.noteUnwatched(item)
         removeFromHome(itemID: item.id)
         Task { await refreshHome() }
     }

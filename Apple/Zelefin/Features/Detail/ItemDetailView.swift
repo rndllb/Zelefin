@@ -1290,6 +1290,7 @@ struct ItemDetailView: View {
             seasons = MediaItem.orderedSeasons(snapshot.seasons)
             episodes = MediaItem.orderedShowEpisodes(snapshot.episodes, seasons: seasons)
             credits = snapshot.credits
+            UnstartedShows.shared.recordCached(show: snapshot.item.id, episodes: episodes)
         }
         if let library = session.library {
             if let loaded = try? await library.item(id: itemID) { item = loaded }
@@ -1305,6 +1306,7 @@ struct ItemDetailView: View {
                     )
                     if !loadedSeasons.isEmpty { seasons = loadedSeasons }
                     if !loadedEpisodes.isEmpty { episodes = loadedEpisodes }
+                    UnstartedShows.shared.record(show: loaded.id, episodes: loadedEpisodes)
                     credits = Self.keepingCastPhotos(await fetchedCredits, from: credits)
                 } else {
                     credits = Self.keepingCastPhotos(await library.credits(for: loaded), from: credits)
@@ -1387,6 +1389,9 @@ struct ItemDetailView: View {
         collections = snapshot.collections
         seasons = MediaItem.orderedSeasons(snapshot.seasons)
         episodes = MediaItem.orderedShowEpisodes(snapshot.episodes, seasons: seasons)
+        if snapshot.item.kind == .series {
+            UnstartedShows.shared.recordCached(show: snapshot.item.id, episodes: episodes)
+        }
         selectedSeasonID = snapshot.selectedSeasonID
         if scrolledEpisodeID == nil {
             scrolledEpisodeID = EpisodeCarousel.homePosition(
@@ -1524,6 +1529,7 @@ struct ItemDetailView: View {
                     selectedSeasonID = loadedSeasons.first?.id
                 }
                 episodes = loadedEpisodes
+                UnstartedShows.shared.record(show: loaded.id, episodes: loadedEpisodes)
                 applyFocusedEpisode()
                 syncCarouselPosition(forceSeasonStart: scrolledEpisodeID == nil)
                 persistSnapshot()
@@ -1586,6 +1592,7 @@ struct ItemDetailView: View {
         } else if loaded.kind == .series {
             let fetched = (try? await library.episodes(seriesID: loaded.id)) ?? []
             episodes = MediaItem.orderedShowEpisodes(fetched, seasons: seasons)
+            UnstartedShows.shared.record(show: loaded.id, episodes: episodes)
             if downloadsOnly { applyDownloadsFilter() }
         }
         persistSnapshot()

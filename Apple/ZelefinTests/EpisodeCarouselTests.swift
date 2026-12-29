@@ -73,6 +73,43 @@ final class EpisodeCarouselTests: XCTestCase {
         XCTAssertNil(EpisodeCarousel.recentered(home))
     }
 
+    func testUnstartedShowOpensWithItsFirstRegularEpisode() {
+        let episodes = [
+            episode("s0e1", season: 0, number: 1),
+            episode("s2e1", season: 2, number: 1),
+            episode("s1e2", season: 1, number: 2),
+            episode("s1e1", season: 1, number: 1)
+        ]
+        XCTAssertEqual(SpoilerProtection.openingEpisode(of: episodes)?.id, "s1e1")
+        XCTAssertEqual(SpoilerProtection.openingEpisode(of: Array(episodes.prefix(2)))?.id, "s2e1")
+        XCTAssertNil(SpoilerProtection.openingEpisode(of: []))
+
+        var started = episodes
+        started[1].playbackPosition = 60
+        XCTAssertNil(SpoilerProtection.openingEpisode(of: started))
+    }
+
+    @MainActor
+    func testOnlyTheFirstEpisodeOfAnUnstartedShowSkipsSpoilers() {
+        let shows = UnstartedShows.shared
+        shows.use(nil)
+        defer { shows.use(nil) }
+        let first = episode("s1e1", season: 1, number: 1)
+        let second = episode("s1e2", season: 1, number: 2)
+
+        XCTAssertTrue(SpoilerProtection.hides(first, isOn: true))
+        XCTAssertTrue(shows.needsLookup(first))
+        XCTAssertFalse(shows.needsLookup(second))
+
+        shows.record(show: "show", episodes: [first, second])
+        XCTAssertFalse(SpoilerProtection.hides(first, isOn: true))
+        XCTAssertTrue(SpoilerProtection.hides(second, isOn: true))
+
+        shows.noteStarted(second)
+        shows.recordCached(show: "show", episodes: [first, second])
+        XCTAssertTrue(SpoilerProtection.hides(first, isOn: true))
+    }
+
     private func season(_ id: String, _ number: Int) -> MediaItem {
         MediaItem(
             id: id,

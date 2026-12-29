@@ -51,10 +51,107 @@ import app.zelefin.core.MediaKind
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
-/** Hides the picture and description of episodes not started yet, so they can't give the story away. */
+/**
+ * Hides the picture and description of episodes not started yet, so they can't give the story away.
+ * The first episode of a show nobody has started stays visible.
+ */
 internal fun hidesSpoilers(item: MediaItem): Boolean =
-    PosterBadgePreferences.hidesSpoilers && item.kind == MediaKind.Episode && !item.isWatched && item.playbackPosition <= 0 && !item.isUnreleasedEpisode
+    PosterBadgePreferences.hidesSpoilers && item.kind == MediaKind.Episode && !item.isWatched && item.playbackPosition <= 0 && !item.isUnreleasedEpisode &&
+        !UnstartedShows.opensWith(item)
+
+/**
+ * Which shows haven't been started, and the episode each one opens with. A show's page hands over its
+ * episodes; a card anywhere else looks its show up. Main thread only.
+ */
+internal object UnstartedShows {
+    /** Show id to its opening episode's id, or "" once the show has been started. */
+    private var openers by mutableStateOf(emptyMap<String, String>())
+    private val lookups = mutableMapOf<String, Job>()
+    private var load: (suspend (String) -> List<MediaItem>)? = null
+    private var scope: CoroutineScope? = null
+
+    fun use(scope: CoroutineScope, load: (suspend (String) -> List<MediaItem>)?) {
+        this.scope = scope
+        this.load = load
+        lookups.values.forEach { it.cancel() }
+        lookups.clear()
+        openers = emptyMap()
+    }
+
+    fun opensWith(episode: MediaItem): Boolean = episode.seriesDetailItemId?.let { openers[it] == episode.id } == true
+
+    /** [episodes] must be the whole show: a part of it could name the wrong first episode. */
+    fun record(show: String, episodes: List<MediaItem>) {
+        if (episodes.isEmpty()) return
+        val id = keyFor(show, episodes)
+        lookups.remove(id)?.cancel()
+        store(id, episodes)
+    }
+
+    /** A cached list may be older than what is already known. */
+    fun recordCached(show: String, episodes: List<MediaItem>) {
+        if (episodes.isEmpty()) return
+        val id = keyFor(show, episodes)
+        if (id !in openers) store(id, episodes)
+    }
+
+    fun noteStarted(item: MediaItem) {
+        val id = showOf(item) ?: return
+        if (item.isYouTube) return
+        lookups.remove(id)?.cancel()
+        if (openers[id] != "") openers = openers + (id to "")
+    }
+
+    fun noteUnwatched(item: MediaItem) {
+        val id = showOf(item) ?: return
+        if (id in openers) refresh(id)
+    }
+
+    fun needsLookup(episode: MediaItem): Boolean {
+        if (episode.isYouTube || (episode.episodeIndex ?: 1) > 1) return false
+        val id = episode.seriesDetailItemId ?: return false
+        return id !in openers
+    }
+
+    fun lookUp(episode: MediaItem) {
+        val id = episode.seriesDetailItemId ?: return
+        if (needsLookup(episode) && lookups[id]?.isActive != true) refresh(id)
+    }
+
+    private fun refresh(id: String) {
+        val load = load ?: return
+        val scope = scope ?: return
+        lookups[id]?.cancel()
+        val job = scope.launch {
+            val episodes = try {
+                load(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            ensureActive()
+            lookups.remove(id)
+            if (episodes != null) store(id, episodes)
+        }
+        if (job.isActive) lookups[id] = job
+    }
+
+    private fun store(id: String, episodes: List<MediaItem>) {
+        openers = openers + (id to (MediaItem.openingEpisodeOfUnstartedShow(episodes)?.id ?: ""))
+    }
+
+    private fun keyFor(show: String, episodes: List<MediaItem>): String =
+        episodes.firstNotNullOfOrNull { it.seriesDetailItemId } ?: show
+
+    private fun showOf(item: MediaItem): String? = if (item.kind == MediaKind.Series) item.id else item.seriesDetailItemId
+}
 
 /** Session-only reveals. Leaving the app covers the episode again. */
 internal object SpoilerReveal {
@@ -87,6 +184,8 @@ internal fun spoilersConcealed(item: MediaItem): Boolean {
     // Read the reveal sets so a tap recomposes every cover for this episode.
     val revealed = SpoilerReveal.ids
     val pending = SpoilerReveal.pending
+    val lookup = hidesSpoilers(item) && UnstartedShows.needsLookup(item)
+    if (lookup) LaunchedEffect(item.id) { UnstartedShows.lookUp(item) }
     return hidesSpoilers(item) && item.id !in revealed && (item.id in pending || item.id !in pending)
 }
 

@@ -2,14 +2,23 @@ import SwiftUI
 import UIKit
 
 /// Hides the picture and description of episodes not started yet, so they can't give the story away.
+/// The first episode of a show nobody has started stays visible.
 enum SpoilerProtection {
     static let key = "zelefin.hide-spoilers"
     static let placeholder = "Hidden until you watch it."
 
     static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
 
+    @MainActor
     static func hides(_ item: MediaItem, isOn: Bool = isOn) -> Bool {
         isOn && item.kind == .episode && !item.isWatched && item.playbackPosition <= 0 && !item.isUnreleasedEpisode
+            && !UnstartedShows.shared.opens(with: item)
+    }
+
+    /// The first episode of a show when none of `episodes` (all of that show's) has been started.
+    static func openingEpisode(of episodes: [MediaItem]) -> MediaItem? {
+        guard !episodes.contains(where: { $0.isWatched || $0.playbackPosition > 0 || $0.isYouTube }) else { return nil }
+        return MediaItem.orderedShowEpisodes(episodes.filter { $0.kind == .episode }, seasons: []).first
     }
 
     /// Still covered in the interface. Top Shelf keeps using `hides`, because it cannot be tapped.
@@ -25,6 +34,87 @@ enum SpoilerProtection {
         if SpoilerReveal.shared.isPending(item.id) { return true }
         SpoilerReveal.shared.reveal(item.id)
         return true
+    }
+}
+
+/// Which shows haven't been started, and the episode each one opens with. A show's page hands over its
+/// episodes; a card anywhere else looks its show up.
+@MainActor
+@Observable
+final class UnstartedShows {
+    static let shared = UnstartedShows()
+
+    /// Show ID to its opening episode's ID, or "" once the show has been started.
+    private var openers: [String: String] = [:]
+    @ObservationIgnored private var load: ((String) async throws -> [MediaItem])?
+    @ObservationIgnored private var lookups: [String: Task<Void, Never>] = [:]
+
+    func use(_ library: (any LibraryServing)?) {
+        load = library.map { library in { try await library.episodes(seriesID: $0) } }
+        lookups.values.forEach { $0.cancel() }
+        lookups = [:]
+        openers = [:]
+    }
+
+    func opens(with episode: MediaItem) -> Bool {
+        guard let show = episode.seriesDetailItemID else { return false }
+        return openers[show] == episode.id
+    }
+
+    /// `episodes` must be the whole show: a part of it could name the wrong first episode.
+    func record(show: String, episodes: [MediaItem]) {
+        guard !episodes.isEmpty else { return }
+        let show = episodes.lazy.compactMap(\.seriesDetailItemID).first ?? show
+        lookups.removeValue(forKey: show)?.cancel()
+        store(SpoilerProtection.openingEpisode(of: episodes)?.id ?? "", for: show)
+    }
+
+    /// A cached list may be older than what is already known.
+    func recordCached(show: String, episodes: [MediaItem]) {
+        let show = episodes.lazy.compactMap(\.seriesDetailItemID).first ?? show
+        guard openers[show] == nil, !episodes.isEmpty else { return }
+        store(SpoilerProtection.openingEpisode(of: episodes)?.id ?? "", for: show)
+    }
+
+    func noteStarted(_ item: MediaItem) {
+        guard !item.isYouTube, let show = show(of: item) else { return }
+        lookups.removeValue(forKey: show)?.cancel()
+        store("", for: show)
+    }
+
+    func noteUnwatched(_ item: MediaItem) {
+        guard let show = show(of: item), openers[show] != nil else { return }
+        refresh(show)
+    }
+
+    func needsLookup(_ episode: MediaItem) -> Bool {
+        guard !episode.isYouTube, (episode.episodeIndex ?? 1) <= 1, let show = episode.seriesDetailItemID else { return false }
+        return openers[show] == nil
+    }
+
+    func lookUp(_ episode: MediaItem) {
+        guard needsLookup(episode), let show = episode.seriesDetailItemID, lookups[show] == nil else { return }
+        refresh(show)
+    }
+
+    private func refresh(_ show: String) {
+        guard let load else { return }
+        lookups[show]?.cancel()
+        lookups[show] = Task { [weak self] in
+            let episodes = try? await load(show)
+            guard let self, !Task.isCancelled else { return }
+            self.lookups[show] = nil
+            guard let episodes else { return }
+            self.store(SpoilerProtection.openingEpisode(of: episodes)?.id ?? "", for: show)
+        }
+    }
+
+    private func store(_ opener: String, for show: String) {
+        if openers[show] != opener { openers[show] = opener }
+    }
+
+    private func show(of item: MediaItem) -> String? {
+        item.kind == .series ? item.id : item.seriesDetailItemID
     }
 }
 
@@ -72,6 +162,7 @@ final class SpoilerReveal {
 
 extension MediaItem {
     /// Non-interactive surfaces such as the Top Shelf.
+    @MainActor
     var spoilerSafeOverview: String? {
         guard SpoilerProtection.hides(self), overview?.isEmpty == false else { return overview }
         return SpoilerProtection.placeholder
@@ -82,6 +173,12 @@ extension View {
     /// Blurs an episode still and covers it with glitter until the episode is revealed.
     func spoilerBlur(_ item: MediaItem) -> some View {
         modifier(SpoilerBlur(item: item))
+    }
+
+    fileprivate func looksUpUnstartedShow(_ item: MediaItem, isOn: Bool) -> some View {
+        onChange(of: SpoilerProtection.hides(item, isOn: isOn) && UnstartedShows.shared.needsLookup(item) ? item.id : nil, initial: true) { _, id in
+            if id != nil { UnstartedShows.shared.lookUp(item) }
+        }
     }
 }
 
@@ -102,6 +199,7 @@ private struct SpoilerBlur: ViewModifier {
                     }
                 }
         }
+        .looksUpUnstartedShow(item, isOn: isOn)
     }
 
     private func revealProgress(at date: Date) -> CGFloat {
@@ -118,12 +216,15 @@ struct SpoilerOverview<Visible: View>: View {
     @AppStorage(SpoilerProtection.key) private var isOn = false
 
     var body: some View {
-        if (item.overview?.isEmpty == false),
-           SpoilerProtection.isConcealed(item, isOn: isOn) || SpoilerReveal.shared.isPending(item.id) {
-            SpoilerTextCover(itemID: item.id, interactive: interactive, visible: visible)
-        } else {
-            visible()
+        Group {
+            if (item.overview?.isEmpty == false),
+               SpoilerProtection.isConcealed(item, isOn: isOn) || SpoilerReveal.shared.isPending(item.id) {
+                SpoilerTextCover(itemID: item.id, interactive: interactive, visible: visible)
+            } else {
+                visible()
+            }
         }
+        .looksUpUnstartedShow(item, isOn: isOn)
     }
 }
 

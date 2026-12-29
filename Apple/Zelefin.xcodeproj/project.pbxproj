@@ -197,6 +197,13 @@
 		9FE7A4F7C9FB2138D25BF5A5 /* TopShelfSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D555E9395D4BE8BCD7CCBD9 /* TopShelfSnapshot.swift */; };
 		9FF0240B0D480F0D3FCEDFD6 /* PushNotificationCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFFB00A3412B2338103E08D /* PushNotificationCenter.swift */; };
 		A0CE307A82A7AD7B00D251C8 /* EveyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D3F3DF24863F2F27B47C2A /* EveyAPI.swift */; };
+		A11E7001C0DE000000000011 /* SubtitleArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000001 /* SubtitleArchive.swift */; };
+		A11E7001C0DE000000000012 /* SubtitleProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000002 /* SubtitleProviders.swift */; };
+		A11E7001C0DE000000000013 /* DeviceSubtitleSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000003 /* DeviceSubtitleSearch.swift */; };
+		A11E7001C0DE000000000014 /* SubtitleTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000004 /* SubtitleTiming.swift */; };
+		A11E7001C0DE000000000015 /* DeviceSubtitleTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000005 /* DeviceSubtitleTiming.swift */; };
+		A11E7001C0DE000000000016 /* SubtitleTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000006 /* SubtitleTimingTests.swift */; };
+		A11E7001C0DE000000000017 /* MacInWindowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000007 /* MacInWindowSheet.swift */; };
 		A194FB1CCC1C0B318913D63E /* TitleLibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466D25A3C4050236B4514D16 /* TitleLibraryActions.swift */; };
 		A20366204799278F042A3DE4 /* OmbiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463499C4CE3796220042861D /* OmbiClient.swift */; };
 		A23CB99A908A54D5F034A158 /* DirectPlayPictureLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8CDAA036B77400E155AB566 /* DirectPlayPictureLayout.swift */; };
@@ -270,12 +277,6 @@
 		D67B3FCEC275A623971029BE /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A1A250E2BAFA7C588460E2 /* LogView.swift */; };
 		D79F783E47DC6967AFD6748F /* ItemDetailSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA915B636DA7F6AA5CE759D /* ItemDetailSnapshotStore.swift */; };
 		D7FD01BAB7B9182CC0C592C3 /* OpenSubtitlesAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E06F01F509B84B8F307E2E /* OpenSubtitlesAPI.swift */; };
-		A11E7001C0DE000000000013 /* DeviceSubtitleSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000003 /* DeviceSubtitleSearch.swift */; };
-		A11E7001C0DE000000000012 /* SubtitleProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000002 /* SubtitleProviders.swift */; };
-		A11E7001C0DE000000000011 /* SubtitleArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000001 /* SubtitleArchive.swift */; };
-		A11E7001C0DE000000000014 /* SubtitleTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000004 /* SubtitleTiming.swift */; };
-		A11E7001C0DE000000000015 /* DeviceSubtitleTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000005 /* DeviceSubtitleTiming.swift */; };
-		A11E7001C0DE000000000016 /* SubtitleTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E7001C0DE000000000006 /* SubtitleTimingTests.swift */; };
 		D957E261086ED29D68B7E914 /* AddUserPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21F2F3D85F172FC0EF314F5A /* AddUserPopup.swift */; };
 		D9759B1E1966EC7C80A80B6B /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA790EDE34C897EBDDCBF6A8 /* HomeView.swift */; };
 		DA5E5BF552ECF2FAE814BEA6 /* SessionMessageCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10577D4F38238ED1823A4F4C /* SessionMessageCenter.swift */; };
@@ -566,12 +567,6 @@
 		84503D16AAE7570FADD7A91D /* EveyWatchRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveyWatchRoom.swift; sourceTree = "<group>"; };
 		8592478818EB2AAF477B8610 /* Outfit.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Outfit.ttf; sourceTree = "<group>"; };
 		85E06F01F509B84B8F307E2E /* OpenSubtitlesAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenSubtitlesAPI.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000003 /* DeviceSubtitleSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSubtitleSearch.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000002 /* SubtitleProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleProviders.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000001 /* SubtitleArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleArchive.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000004 /* SubtitleTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTiming.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000005 /* DeviceSubtitleTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSubtitleTiming.swift; sourceTree = "<group>"; };
-		A11E7001C0DE000000000006 /* SubtitleTimingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTimingTests.swift; sourceTree = "<group>"; };
 		8716D6D7DB0E6EE84349C3C8 /* CacheSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheSettingsView.swift; sourceTree = "<group>"; };
 		88D3AD7E1BB3E4C6887F0775 /* RemoteControlHub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlHub.swift; sourceTree = "<group>"; };
 		895DB472FEB9A4088EA96244 /* LibraryAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryAlertTests.swift; sourceTree = "<group>"; };
@@ -612,6 +607,13 @@
 		9FEE7EEAB1A7D487B6A6570E /* ItemDetailSnapshotStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDetailSnapshotStoreTests.swift; sourceTree = "<group>"; };
 		A0012DAA2FD6085ADCF3ADF6 /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadStore.swift; sourceTree = "<group>"; };
 		A1189A25574C66C655C57762 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000001 /* SubtitleArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleArchive.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000002 /* SubtitleProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleProviders.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000003 /* DeviceSubtitleSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSubtitleSearch.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000004 /* SubtitleTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTiming.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000005 /* DeviceSubtitleTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSubtitleTiming.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000006 /* SubtitleTimingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTimingTests.swift; sourceTree = "<group>"; };
+		A11E7001C0DE000000000007 /* MacInWindowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInWindowSheet.swift; sourceTree = "<group>"; };
 		A2B969AC0F726C1A82B6E4D9 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		A32456D877338D465BE10367 /* HomeNetworkPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeNetworkPreferences.swift; sourceTree = "<group>"; };
 		A3C97DFC4470C27B144C91B5 /* SiloProfileAvatars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiloProfileAvatars.swift; sourceTree = "<group>"; };
@@ -1260,6 +1262,7 @@
 				72D701163F71B1CB95716F54 /* AppTab.swift */,
 				DE4E2B90C9DECA3639523A79 /* MainTabView.swift */,
 				457E9B144A6EBE782C3BFB5D /* RootView.swift */,
+				A11E7001C0DE000000000007 /* MacInWindowSheet.swift */,
 				AAB34168C50A45F58E1B454B /* TVDockLayout.swift */,
 			);
 			path = App;
@@ -1830,6 +1833,7 @@
 				780A9866778435B1FA6EA76E /* ReviewDemoCatalog.swift in Sources */,
 				7532683369FA89714844C6FC /* ReviewDemoLibraryClient.swift in Sources */,
 				54DEAA55E683483F97AEA035 /* RootView.swift in Sources */,
+				A11E7001C0DE000000000017 /* MacInWindowSheet.swift in Sources */,
 				5B3486B548374FC4DD573D8A /* ScheduledTask.swift in Sources */,
 				1FCF5574BEE825509E100F6A /* ScheduledTasksView.swift in Sources */,
 				34D27A52A5A555F55CBD3515 /* SearchHistoryStore.swift in Sources */,
@@ -2075,6 +2079,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 29;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -2293,6 +2298,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Zelefin/Zelefin-Mac.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 29;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Zelefin/Info.plist;

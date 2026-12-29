@@ -702,6 +702,14 @@ class EmbyLibrary(
         hero
     }
 
+    suspend fun showEpisodes(seriesId: String): List<MediaItem> = withContext(Dispatchers.IO) {
+        page("/Shows/$seriesId/Episodes") {
+            this["UserId"] = user
+            this["EnableUserData"] = true
+            this["EnableImages"] = false
+        }.items.media()
+    }
+
     private suspend fun episodes(seriesId: String): List<EmbyItem> = page("/Shows/$seriesId/Episodes") {
         this["UserId"] = user
         // Media sources give each episode its versions for the page's version picker.

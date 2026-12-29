@@ -311,15 +311,38 @@ private struct ProfileSheetPresenter: ViewModifier {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: profileSheet)
-        #else
-        content.sheet(item: $profileSheet) { destination in
-            ProfileSheetContainer(destination: destination)
-                .environment(session)
-                .environment(downloads)
-                .environment(\.playsInLocalCover, true)
+        #elseif targetEnvironment(macCatalyst)
+        if MacInWindowSheet.isNeeded {
+            content
+                .sheet(item: Binding(
+                    get: { profileSheet == .settings ? nil : profileSheet },
+                    set: { next in
+                        // A closing native sheet must not clear the Settings panel that replaced it.
+                        if profileSheet == .settings, next == nil { return }
+                        profileSheet = next
+                    }
+                )) { sheet($0) }
+                .background(MacInWindowSheetAnchor(
+                    destination: profileSheet == .settings ? .settings : nil,
+                    makeContent: { AnyView(sheet($0)) },
+                    onClosed: { if profileSheet == $0 { profileSheet = nil } }
+                ))
+        } else {
+            content.sheet(item: $profileSheet) { sheet($0) }
         }
+        #else
+        content.sheet(item: $profileSheet) { sheet($0) }
         #endif
     }
+
+    #if !os(tvOS)
+    private func sheet(_ destination: ProfileSheet) -> some View {
+        ProfileSheetContainer(destination: destination)
+            .environment(session)
+            .environment(downloads)
+            .environment(\.playsInLocalCover, true)
+    }
+    #endif
 }
 
 /// A title opened from a link (Top Shelf, a shared URL, a notification): a sheet with a Close button. Apple TV opens it

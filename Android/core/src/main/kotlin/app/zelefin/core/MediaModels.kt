@@ -395,6 +395,17 @@ data class MediaItem(
 
         fun orderedEpisodes(episodes: List<MediaItem>): List<MediaItem> =
             episodes.sortedWith(compareBy({ it.seasonIndex ?: Int.MAX_VALUE }, { it.episodeIndex ?: Int.MAX_VALUE }))
+
+        /** The first episode of a show when none of [episodes] (all of that show's) has been started. Specials come after numbered seasons. */
+        fun openingEpisodeOfUnstartedShow(episodes: List<MediaItem>): MediaItem? {
+            if (episodes.any { it.isWatched || it.playbackPosition > 0 || it.isYouTube }) return null
+            return episodes.filter { it.kind == MediaKind.Episode }.minWithOrNull(
+                compareBy(
+                    { if (it.seasonIndex == 0) Int.MAX_VALUE - 1 else it.seasonIndex ?: Int.MAX_VALUE },
+                    { it.episodeIndex ?: Int.MAX_VALUE },
+                ),
+            )
+        }
     }
 }
 

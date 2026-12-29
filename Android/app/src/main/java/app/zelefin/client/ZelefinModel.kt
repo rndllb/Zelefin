@@ -191,6 +191,7 @@ import org.jellyfin.sdk.model.api.SendCommandType
 import app.zelefin.client.downloads.LocalPlayback
 import app.zelefin.client.downloads.SessionDownloadBackend
 import app.zelefin.client.downloads.ZelefinDownloads
+import app.zelefin.client.ui.UnstartedShows
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -440,8 +441,10 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        addCloseable(AutoCloseable { UnstartedShows.use(viewModelScope, null) })
         viewModelScope.launch {
             _state.map { it.session?.accountId }.distinctUntilChanged().collect { accountId ->
+                UnstartedShows.use(viewModelScope, if (accountId == null) null else { id: String -> showEpisodes(id) })
                 _state.update { it.copy(nowPlaying = accountId?.let(nowPlayingStore::load)) }
             }
         }
@@ -1529,7 +1532,9 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     private fun showDetail(target: String, returnTo: Screen) {
         val session = _state.value.session
-        val cached = session?.let { snapshots.loadDetail(it, target) } ?: ZelefinDownloads.offlineDetail(target)
+        val saved = session?.let { snapshots.loadDetail(it, target) }
+        saved?.takeIf { it.item.kind == MediaKind.Series }?.let { UnstartedShows.recordCached(it.item.id, it.episodes) }
+        val cached = saved ?: ZelefinDownloads.offlineDetail(target)
         _state.update { it.copy(screen = Screen.Detail(target, returnTo), detail = cached, busy = cached == null, message = null) }
         viewModelScope.launch {
             runCatching { loadDetail(target) }
@@ -1594,6 +1599,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
                     { if (played) it.markPlayed(item.id) else it.markUnplayed(item.id) },
                 )
             }.onSuccess {
+                if (played) UnstartedShows.noteStarted(item) else UnstartedShows.noteUnwatched(item)
                 _state.update { state -> state.withItem(item.id) { copy(isPlayed = played) } }
                 refreshLibrary()
             }.onFailure { error -> _state.update { it.copy(message = error.message) } }
@@ -2106,6 +2112,7 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
 
     fun playbackStopped(positionSeconds: Double) {
         (localPlan ?: activePlan)?.item?.id?.let { noteNowPlayingPosition(it, positionSeconds) }
+        if (positionSeconds > 0) (localPlan ?: activePlan)?.item?.let(UnstartedShows::noteStarted)
         localPlan?.let { local ->
             localPlan = null
             ZelefinDownloads.updatePosition(local.item.id, positionSeconds)
@@ -3476,7 +3483,12 @@ class ZelefinModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun loadDetail(id: String): TitleDetail =
-        pick({ it.detail(id) }, { it.detail(UUID.fromString(_state.value.session?.userId), id) }, { it.detail(id) })
+        pick({ it.detail(id) }, { it.detail(UUID.fromString(_state.value.session?.userId), id) }, { it.detail(id) }).also { detail ->
+            if (detail.item.kind == MediaKind.Series) UnstartedShows.record(detail.item.id, detail.episodes)
+        }
+
+    private suspend fun showEpisodes(seriesId: String): List<MediaItem> =
+        pick({ it.showEpisodes(seriesId) }, { it.showEpisodes(userUuid(), seriesId) }, { it.showEpisodes(seriesId) })
 
     private var eveyHeartbeat: Job? = null
     private var eveyPosition = 0.0

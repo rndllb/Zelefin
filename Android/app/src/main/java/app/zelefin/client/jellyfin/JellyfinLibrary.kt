@@ -1065,6 +1065,12 @@ class JellyfinLibrary(
         hero
     }
 
+    suspend fun showEpisodes(userId: UUID, seriesId: String): List<MediaItem> = withContext(Dispatchers.IO) {
+        api.tvShowsApi.getEpisodes(
+            GetEpisodesRequest(seriesId = UUID.fromString(seriesId), userId = userId, fields = listFields, enableUserData = true, enableImages = false),
+        ).content.items.mapNotNull { ItemMapper.mediaItem(it.toSnapshot()) }
+    }
+
     suspend fun detail(userId: UUID, id: String): TitleDetail = withContext(Dispatchers.IO) {
         val itemId = UUID.fromString(id)
         val dto = api.userLibraryApi.getItem(itemId, userId).content

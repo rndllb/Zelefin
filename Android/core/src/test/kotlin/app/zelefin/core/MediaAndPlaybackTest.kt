@@ -313,6 +313,16 @@ class SeasonDownloadChoiceTest {
         assertEquals(listOf("Season 1", "Season 2", "Specials"), choices.map { it.title })
     }
 
+    @Test
+    fun unstartedShowOpensWithItsFirstRegularEpisode() {
+        val episodes = listOf(episode("s0e1", 0, 1), episode("s2e1", 2, 1), episode("s1e2", 1, 2), episode("s1e1", 1, 1))
+        assertEquals("s1e1", MediaItem.openingEpisodeOfUnstartedShow(episodes)?.id)
+        assertEquals("s2e1", MediaItem.openingEpisodeOfUnstartedShow(episodes.take(2))?.id)
+        assertNull(MediaItem.openingEpisodeOfUnstartedShow(emptyList()))
+        assertNull(MediaItem.openingEpisodeOfUnstartedShow(episodes + episode("s3e1", 3, 1).copy(isPlayed = true)))
+        assertNull(MediaItem.openingEpisodeOfUnstartedShow(episodes + episode("s3e1", 3, 1).copy(playbackPosition = 60.0)))
+    }
+
     private fun episode(id: String, season: Int, number: Int) = MediaItem(
         id = id,
         name = id,

@@ -512,6 +512,8 @@ class EveyLibrary(
         return mapAll(raw, seriesId).filter { it.kind == MediaKind.Season }.sortedBy { it.seasonIndex ?: 0 }
     }
 
+    suspend fun showEpisodes(seriesId: String): List<MediaItem> = withContext(Dispatchers.IO) { episodes(seriesId) }
+
     private suspend fun episodes(seriesId: String): List<MediaItem> = coroutineScope {
         seasons(seriesId).map { season ->
             async { mapAll(list(parentId = season.id, summary = false), seriesId).filter { it.kind == MediaKind.Episode } }
