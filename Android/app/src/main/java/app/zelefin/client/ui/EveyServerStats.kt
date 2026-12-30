@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.zelefin.client.WatchBar
 import app.zelefin.client.ZelefinModel
 import app.zelefin.client.evey.EveyServerStats
 import app.zelefin.client.evey.serverStats
@@ -231,10 +232,22 @@ internal fun EveyMyStatsSection(model: ZelefinModel) {
 
 /** The Library page's Stats section on Evey. */
 @Composable
-internal fun EveyStatsPreview(model: ZelefinModel, onOpen: () -> Unit) {
+internal fun EveyStatsPreview(model: ZelefinModel, width: androidx.compose.ui.unit.Dp, onOpen: () -> Unit) {
     val (stats, retry) = rememberMyStats(model)
     if (stats == null || stats.plays == 0) {
         StatsNote(retry, stats != null)
+        return
+    }
+    if (width >= WideStatsWidth) {
+        Column(Modifier.clip(StatsCardShape).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FavouriteTile("Watch time", watched(stats.watchMs), Icons.Filled.Schedule, Modifier.weight(1f))
+                FavouriteTile("Plays", "${stats.plays}", Icons.Filled.PlayArrow, Modifier.weight(1f))
+                FavouriteTile("Titles watched", "${stats.titles}", Icons.Filled.Movie, Modifier.weight(1f))
+                FavouriteTile("Top genre", stats.favouriteGenre, Icons.Filled.TheaterComedy, Modifier.weight(1f))
+            }
+            DashCardRows(eveyCards(stats), width)
+        }
         return
     }
     Column(Modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -246,5 +259,21 @@ internal fun EveyStatsPreview(model: ZelefinModel, onOpen: () -> Unit) {
             FavouriteTile("Titles watched", "${stats.titles}", Icons.Filled.Movie, Modifier.weight(1f))
             FavouriteTile("Top genre", stats.favouriteGenre, Icons.Filled.TheaterComedy, Modifier.weight(1f))
         }
+    }
+}
+
+private fun eveyCards(stats: EveyMyStats): List<DashCard> = buildList {
+    if (stats.mostPlayed.isNotEmpty()) {
+        val shown = stats.mostPlayed.take(3)
+        val peak = shown.maxOf { it.watchMs }.coerceAtLeast(1)
+        add(DashCard("Most Played") { shown.forEach { DashRow(it.name, watched(it.watchMs), it.watchMs.toDouble() / peak) } })
+    }
+    if (stats.genres.isNotEmpty()) {
+        add(DashCard("Genres") { stats.genres.take(3).forEach { DashRow(it.name, "${it.percent}%", it.percent / 100.0) } })
+    }
+    if (stats.months.any { it.watchMs > 0 }) {
+        add(DashCard("Monthly Activity") {
+            DashColumns(stats.months.map { WatchBar(it.month.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()), it.watchMs / 1000.0) })
+        })
     }
 }

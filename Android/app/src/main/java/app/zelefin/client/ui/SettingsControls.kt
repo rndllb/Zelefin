@@ -380,7 +380,9 @@ fun SettingsTextField(
     val title = if (placeholderOnly) {
         placeholder
     } else {
-        label.lowercase().split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.titlecase() } }
+        // Only an all-caps label is recased, so names like OpenSubtitles and API keep their capitals.
+        (if (label == label.uppercase()) label.lowercase() else label)
+            .split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.titlecase() } }
     }
     val labeled = !placeholderOnly && placeholder.isNotEmpty() && !placeholder.equals(title, ignoreCase = true)
     Row(

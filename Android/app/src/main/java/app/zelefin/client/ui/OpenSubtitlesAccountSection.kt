@@ -39,6 +39,22 @@ internal fun OpenSubtitlesAccountSection(onChange: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
 
     Column {
+        var subvault by remember { mutableStateOf(store.subvaultEnabled) }
+        SettingsSectionLabel("Subvault")
+        SettingsGroup {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SettingsToggleRow(
+                    "Search Subvault",
+                    subvault,
+                    { on ->
+                        subvault = on
+                        store.subvaultEnabled = on
+                        onChange()
+                    },
+                    summary = "Free, with no account. Covers TV episodes only, so movies need another source.",
+                )
+            }
+        }
         SettingsSectionLabel("OpenSubtitles")
         SettingsGroup {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -84,40 +100,23 @@ internal fun OpenSubtitlesAccountSection(onChange: () -> Unit = {}) {
                 }
             }
         }
-        Text(
+        SettingsFooter(
             if (BuildConfig.OPENSUBTITLES_API_KEY.isEmpty()) {
-                "Use your own OpenSubtitles username, not your email. The API key identifies the app to OpenSubtitles. It is not your password. Downloads use your account’s daily limit."
+                "Movies and shows. Sign in with a free OpenSubtitles.com account, using your username, not your email. The API key identifies the app to OpenSubtitles. It is not your password. Downloads count toward that account’s daily limit."
             } else {
-                "Use your own OpenSubtitles username, not your email. This build already includes the key that identifies Zelefin to OpenSubtitles, so you do not enter one. Downloads use your account’s daily limit."
+                "Movies and shows. Sign in with a free OpenSubtitles.com account, using your username, not your email. Downloads count toward that account’s daily limit."
             },
-            style = SettingsRowText,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
         status?.let { Text(it, style = SettingsRowText, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
-        KeySection("SubDL", SubtitleProvider.SubDL, store, clients, onChange)
-        KeySection("SubSource", SubtitleProvider.SubSource, store, clients, onChange)
-        var subvault by remember { mutableStateOf(store.subvaultEnabled) }
-        SettingsSectionLabel("Subvault")
-        SettingsGroup {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                SettingsToggleRow(
-                    "Search Subvault",
-                    subvault,
-                    { on ->
-                        subvault = on
-                        store.subvaultEnabled = on
-                        onChange()
-                    },
-                    summary = "No account. TV episodes only.",
-                )
-            }
-        }
+        KeySection("SubDL", "Movies and shows. Make a free account at subdl.com, then copy the API key from your account page. Downloads count toward that account’s daily limit.", SubtitleProvider.SubDL, store, clients, onChange)
+        KeySection("SubSource", "Movies and shows. Make a free account at subsource.net, then copy the key from its API tab.", SubtitleProvider.SubSource, store, clients, onChange)
     }
 }
 
 @Composable
 private fun KeySection(
     title: String,
+    help: String,
     provider: SubtitleProvider,
     store: SubtitleProviderStore,
     clients: SubtitleProviders,
@@ -161,5 +160,6 @@ private fun KeySection(
             }
         }
     }
+    SettingsFooter(help)
     status?.let { Text(it, style = SettingsRowText, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
 }

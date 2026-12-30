@@ -157,14 +157,8 @@ struct OpenSubtitlesAccountView: View {
     private func saveKey(_ provider: SubtitleProvider, _ key: String) async {
         isWorking = true
         defer { isWorking = false }
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            switch provider {
-            case .subDL: try await SubDLClient.check(key: trimmed)
-            case .subSource: try await SubSourceClient.check(key: trimmed)
-            case .openSubtitles, .subvault: return
-            }
-            SubtitleProviderStore.saveKey(trimmed, for: provider)
+            try await SubtitleProviderStore.checkAndSaveKey(key, for: provider)
             if provider == .subDL {
                 subDLSaved = true
                 subDLKey = ""

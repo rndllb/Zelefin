@@ -193,6 +193,8 @@ struct PageBackdropPageKey: PreferenceKey {
 /// The page's backdrop (kept in step with Android's `PageBackdropLayer`): randomly placed pools of the accent color, blurred, frosted and dimmed so text stays readable.
 struct PageBackdropBackground: View {
     let page: String
+    /// A color being looked at but not picked yet (setup on Apple TV).
+    var preview: AccentPreset? = nil
     @AppStorage(PageBackdropPreferences.enabledKey) private var enabled = true
     @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
     @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
@@ -203,7 +205,7 @@ struct PageBackdropBackground: View {
         ZStack {
             Color.zelefinPage
             if enabled, !inherited {
-                let preset = AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex)
+                let preset = preview ?? AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex)
                 ZStack {
                     // A new color is a new glow, so the two cross-fade; gradient colors don't interpolate on their own.
                     AccentGlow(color: preset.color)

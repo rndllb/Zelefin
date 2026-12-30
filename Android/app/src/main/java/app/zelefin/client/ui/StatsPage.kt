@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,7 +108,7 @@ internal fun StatsPage(
 
     Column(Modifier.fillMaxSize().then(if (PageBackdropPreferences.enabled) Modifier else Modifier.background(MaterialTheme.colorScheme.surface))) {
         TopAppBar(
-            title = { Text("Stats") },
+            title = { Text("Stats", Modifier.pageTitle()) },
             navigationIcon = {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
             },
@@ -215,39 +216,44 @@ internal fun LibraryStatsSection(load: suspend ((Pair<List<WatchRecord>, WatchLi
                 ?: WatchStatsEngine.summary(it.first, it.second, WatchPeriod.Month)
         }
     }
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Stats", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            Text(
-                "Overview ›", color = ZelefinCyan, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOverview).padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-        }
-        if (evey) {
-            EveyStatsPreview(model, onOverview)
-        } else if (failed) {
-            Box(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { attempt++ }.padding(18.dp), contentAlignment = Alignment.CenterStart) {
-                Text("Couldn't load your stats. Tap to try again.", color = ZelefinMuted, fontSize = 13.sp)
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+        val width = maxWidth
+        val wide = width >= WideStatsWidth
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Stats", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                Text(
+                    "Overview ›", color = ZelefinCyan, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOverview).padding(horizontal = 8.dp, vertical = 6.dp),
+                )
             }
-        } else if (loaded == null) {
-            // Same layout as the real section, with the numbers ticking until the history arrives.
-            CountsLoading {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Hero(WatchStatsEngine.summary(emptyList(), WatchLibraryTotals(), WatchPeriod.Week))
+            if (evey) {
+                EveyStatsPreview(model, width, onOverview)
+            } else if (failed) {
+                Box(Modifier.fillMaxWidth().clip(StatsCardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { attempt++ }.padding(18.dp), contentAlignment = Alignment.CenterStart) {
+                    Text("Couldn't load your stats. Tap to try again.", color = ZelefinMuted, fontSize = 13.sp)
                 }
-            }
-        } else if (summary == null) {
-            Box(Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp), contentAlignment = Alignment.CenterStart) {
-                Text("Watch something and your stats will show up here.", color = ZelefinMuted, fontSize = 13.sp)
-            }
-        } else Column(Modifier.clickable(onClick = onOverview), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Hero(summary)
-            val topShow = summary.topShows.firstOrNull()
-            val topGenre = summary.topGenres.firstOrNull()
-            if (topShow != null || topGenre != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    topShow?.let { FavouriteTile("Top show", it.name, Icons.Filled.Tv, Modifier.weight(1f)) }
-                    topGenre?.let { FavouriteTile("Top genre", it.name, Icons.Filled.TheaterComedy, Modifier.weight(1f)) }
+            } else if (loaded == null) {
+                // Same layout as the real section, with the numbers ticking until the history arrives.
+                CountsLoading {
+                    val empty = WatchStatsEngine.summary(emptyList(), WatchLibraryTotals(), WatchPeriod.Week)
+                    if (wide) StatsDashboard(empty, width, loading = true) else Hero(empty)
+                }
+            } else if (summary == null) {
+                Box(Modifier.fillMaxWidth().clip(StatsCardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp), contentAlignment = Alignment.CenterStart) {
+                    Text("Watch something and your stats will show up here.", color = ZelefinMuted, fontSize = 13.sp)
+                }
+            } else if (wide) {
+                Box(Modifier.clip(StatsCardShape).clickable(onClick = onOverview)) { StatsDashboard(summary, width) }
+            } else Column(Modifier.clickable(onClick = onOverview), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Hero(summary)
+                val topShow = summary.topShows.firstOrNull()
+                val topGenre = summary.topGenres.firstOrNull()
+                if (topShow != null || topGenre != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        topShow?.let { FavouriteTile("Top show", it.name, Icons.Filled.Tv, Modifier.weight(1f)) }
+                        topGenre?.let { FavouriteTile("Top genre", it.name, Icons.Filled.TheaterComedy, Modifier.weight(1f)) }
+                    }
                 }
             }
         }
@@ -257,7 +263,7 @@ internal fun LibraryStatsSection(load: suspend ((Pair<List<WatchRecord>, WatchLi
 @Composable
 internal fun FavouriteTile(label: String, value: String, icon: ImageVector, modifier: Modifier) {
     Row(
-        modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
+        modifier.clip(StatsCardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -276,13 +282,13 @@ internal fun FavouriteTile(label: String, value: String, icon: ImageVector, modi
 
 /** An accent icon on a soft accent disc, as iOS marks its stat tiles. */
 @Composable
-private fun StatIcon(icon: ImageVector) {
+internal fun StatIcon(icon: ImageVector) {
     Box(Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(ZelefinCyan.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = ZelefinCyan, modifier = Modifier.size(18.dp))
     }
 }
 
-private val CardShape = RoundedCornerShape(26.dp)
+internal val StatsCardShape = RoundedCornerShape(26.dp)
 
 @Composable
 private fun StatsContent(s: WatchStatsSummary) {
@@ -347,7 +353,7 @@ private fun StatsContent(s: WatchStatsSummary) {
     )
 }
 
-private fun highlightIcon(title: String): ImageVector = when (title) {
+internal fun highlightIcon(title: String): ImageVector = when (title) {
     "Busiest day" -> Icons.Filled.LocalFireDepartment
     "Biggest binge" -> Icons.Filled.Tv
     "Longest streak" -> Icons.Filled.EventAvailable
@@ -360,37 +366,7 @@ private fun highlightIcon(title: String): ImageVector = when (title) {
 @Composable
 private fun Hero(s: WatchStatsSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(CardShape)
-                .background(Brush.linearGradient(listOf(ZelefinCyan, ZelefinCyan.copy(alpha = 0.75f))))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.period.sentence, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                s.changeVersusPrevious?.let { change ->
-                    Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        // Up and to the right, turned a quarter for down and to the right.
-                        Icon(Icons.Filled.ArrowOutward, contentDescription = if (change >= 0) "Up" else "Down", tint = Color.White, modifier = Modifier.size(13.dp).rotate(if (change >= 0) 0f else 90f))
-                        Text(WatchFormat.percent(kotlin.math.abs(change)), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CountUp(s.seconds, { WatchFormat.hours(it) }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 46.sp, tickMax = 3_600_000.0)
-                        Text("Hrs", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, modifier = Modifier.padding(bottom = 9.dp))
-                    }
-                    Text("hours watched", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
-                }
-                MiniBars(s.chart.takeLast(14))
-            }
-        }
+        HeroTile(s, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CountTile(s.episodes.toDouble(), "Episodes", Icons.Filled.SmartDisplay, Modifier.weight(1f))
             CountTile(s.shows.toDouble(), "Shows", Icons.Filled.Tv, Modifier.weight(1f))
@@ -399,13 +375,51 @@ private fun Hero(s: WatchStatsSummary) {
     }
 }
 
+/** The accent tile. `tall` keeps the figures at the bottom of a taller tile and draws bigger bars. */
 @Composable
-private fun MiniBars(bars: List<WatchBar>) {
+internal fun HeroTile(s: WatchStatsSummary, modifier: Modifier, tall: Boolean = false) {
+    Column(
+        modifier.clip(StatsCardShape)
+            .background(Brush.linearGradient(listOf(ZelefinCyan, ZelefinCyan.copy(alpha = 0.75f))))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.period.sentence, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            s.changeVersusPrevious?.let { change ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    // Up and to the right, turned a quarter for down and to the right.
+                    Icon(Icons.Filled.ArrowOutward, contentDescription = if (change >= 0) "Up" else "Down", tint = Color.White, modifier = Modifier.size(13.dp).rotate(if (change >= 0) 0f else 90f))
+                    Text(WatchFormat.percent(kotlin.math.abs(change)), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+            }
+        }
+        if (tall) Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    CountUp(s.seconds, { WatchFormat.hours(it) }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 46.sp, tickMax = 3_600_000.0)
+                    Text("Hrs", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, modifier = Modifier.padding(bottom = 9.dp))
+                }
+                Text("hours watched", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+            }
+            MiniBars(s.chart.takeLast(14), tall)
+        }
+    }
+}
+
+@Composable
+private fun MiniBars(bars: List<WatchBar>, tall: Boolean = false) {
+    val height = if (tall) 110.dp else 60.dp
     val peak = bars.maxOfOrNull { it.seconds }?.coerceAtLeast(1.0) ?: 1.0
-    Row(Modifier.height(60.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.height(height), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
         bars.forEach { bar ->
             Box(
-                Modifier.width(6.dp).height((60.dp * (bar.seconds / peak).toFloat()).coerceAtLeast(7.dp))
+                Modifier.width(if (tall) 12.dp else 6.dp).height((height * (bar.seconds / peak).toFloat()).coerceAtLeast(7.dp))
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = if (bar.seconds > 0) 0.95f else 0.3f)),
             )
@@ -414,11 +428,19 @@ private fun MiniBars(bars: List<WatchBar>) {
 }
 
 @Composable
-private fun CountTile(value: Double, label: String, icon: ImageVector, modifier: Modifier) {
-    Column(modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun CountTile(
+    value: Double,
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier,
+    tickMax: Double = 99_999.0,
+    fontSize: androidx.compose.ui.unit.TextUnit = 24.sp,
+    format: (Double) -> String = { java.text.NumberFormat.getIntegerInstance().format(Math.round(it)) },
+) {
+    Column(modifier.clip(StatsCardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         StatIcon(icon)
         Spacer(Modifier.height(6.dp))
-        CountUp(value, { java.text.NumberFormat.getIntegerInstance().format(Math.round(it)) }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+        CountUp(value, format, color = Color.White, fontWeight = FontWeight.Bold, fontSize = fontSize, tickMax = tickMax)
         Text(label, color = ZelefinMuted, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -459,7 +481,7 @@ private fun CountUp(
 @Composable
 internal fun StatsCard(title: String, trailing: String? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp),
+        Modifier.fillMaxWidth().clip(StatsCardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -567,7 +589,7 @@ private fun PillColumns(bars: List<WatchBar>, height: Dp) {
 }
 
 @Composable
-private fun MeterRow(label: String, fraction: Double, trailing: String) {
+internal fun MeterRow(label: String, fraction: Double, trailing: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.width(78.dp), maxLines = 1)
         Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {

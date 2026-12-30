@@ -205,6 +205,7 @@ struct SettingsView: View {
             settingsRow(AppLanguage.string("settings.language.header", default: "Language"), systemImage: "globe", subtitle: AppLanguage.string("settings.language_subtitle", default: "Menus and labels")) {
                 LanguageSettingsView()
             }
+            setupAgainRow
             settingsRow(AppLanguage.string("settings.log", default: "Log"), systemImage: "doc.text", subtitle: AppLanguage.string("settings.log_subtitle", default: "What Zelefin did, to read or send")) {
                 LogView()
             }
@@ -243,6 +244,25 @@ struct SettingsView: View {
             }
         }
         .zelefinRowBackground()
+    }
+
+    private var setupAgainRow: some View {
+        Button {
+            session.openSetupAgain()
+        } label: {
+            HStack(spacing: Self.rowSpacing) {
+                settingsIcon("wand.and.stars")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Run Setup Again")
+                        .font(Self.titleFont)
+                        .foregroundStyle(.primary)
+                    Text("Colors, backgrounds, spoilers, subtitles")
+                        .font(Self.subtitleFont)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, Self.rowPadding)
+        }
     }
 
     private var scanLibrariesRow: some View {

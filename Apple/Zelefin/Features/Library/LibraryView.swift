@@ -86,12 +86,12 @@ struct LibraryView: View {
                                 overviewStrip
                             }
                             if showsStats, statsAbove {
-                                LibraryStatsSection()
+                                LibraryStatsSection(pageWidth: proxy.size.width)
                                     .padding(.horizontal, 16)
                             }
-                            rooms
+                            rooms(pageWidth: proxy.size.width)
                             if showsStats, !statsAbove {
-                                LibraryStatsSection()
+                                LibraryStatsSection(pageWidth: proxy.size.width)
                                     .padding(.horizontal, 16)
                             }
                             if !collectionCovers.isEmpty {
@@ -225,17 +225,22 @@ struct LibraryView: View {
         isRollingRandom = false
     }
 
-    private var rooms: some View {
+    #if !os(tvOS)
+    @ViewBuilder
+    private func rooms(pageWidth: CGFloat) -> some View {
         #if targetEnvironment(macCatalyst)
-        macRoomsCarousel
+        roomsRow(cardWidth: LibraryRoomRow.cardWidth)
         #else
-        stackedRooms
+        if UIDevice.current.userInterfaceIdiom != .phone, pageWidth >= LibraryRoomRow.minimumPageWidth {
+            roomsRow(cardWidth: LibraryRoomRow.width(pageWidth: pageWidth, count: libraries.count))
+        } else {
+            stackedRooms
+        }
         #endif
     }
 
-    #if targetEnvironment(macCatalyst)
-    /// On a Mac window the cards sit in a sideways row, like Apple TV, instead of one wide stacked list.
-    private var macRoomsCarousel: some View {
+    /// On Mac and iPad the cards sit in a sideways row, like Apple TV, instead of one wide stacked list.
+    private func roomsRow(cardWidth: CGFloat) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 16) {
                 ForEach(libraries) { library in
@@ -248,7 +253,7 @@ struct LibraryView: View {
                             showsArtwork: library.libraryKind != .liveTV,
                             countCaption: roomCounts[library.id]?.caption
                         )
-                        .frame(width: 460)
+                        .frame(width: cardWidth)
                     }
                     .zelefinPosterButton(cornerRadius: LibraryCardMetrics.cornerRadius)
                 }
@@ -257,7 +262,6 @@ struct LibraryView: View {
         }
         .scrollClipDisabled()
     }
-    #endif
 
     private var stackedRooms: some View {
         VStack(spacing: 12) {
@@ -277,6 +281,7 @@ struct LibraryView: View {
         }
         .padding(.horizontal, 16)
     }
+    #endif
 
     #if os(tvOS)
     /// Apple TV library, laid out like Home: a plain header, then sideways shelves on
@@ -798,6 +803,19 @@ private struct TVRandomDiceLabel: View {
     }
 }
 #endif
+
+/// Sizes for the sideways row of library cards on iPad and Mac.
+enum LibraryRoomRow {
+    static let cardWidth: CGFloat = 460
+    /// A narrower page, such as a slim iPad window, keeps the stacked list.
+    static let minimumPageWidth: CGFloat = 700
+
+    /// Cards too few to run past the edge widen to fill the page, so no gap is left.
+    static func width(pageWidth: CGFloat, count: Int) -> CGFloat {
+        let count = CGFloat(max(count, 1))
+        return max(cardWidth, (pageWidth - 32 - 16 * (count - 1)) / count)
+    }
+}
 
 private struct LibraryRoomBand: View {
     @Environment(SessionStore.self) private var session

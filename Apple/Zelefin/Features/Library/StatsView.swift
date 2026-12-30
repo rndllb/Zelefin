@@ -818,6 +818,8 @@ struct StatsHeroSection: View {
     let summary: WatchStatsSummary
     /// The full page needs focus stops so the remote can scroll; a tappable preview supplies its own.
     var isFocusable = true
+    /// Only the accent tile, as tall as its row and with wider bars, for the wide Library layout.
+    var tileOnly = false
 
     private var accent: Color { AccentPreferences.current }
 
@@ -839,6 +841,7 @@ struct StatsHeroSection: View {
                             .background(.white.opacity(0.2), in: Capsule())
                     }
                 }
+                if tileOnly { Spacer(minLength: 0) }
                 HStack(alignment: .bottom, spacing: 18) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .lastTextBaseline, spacing: 6) {
@@ -859,7 +862,7 @@ struct StatsHeroSection: View {
                 }
             }
             .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: tileOnly ? .infinity : nil, alignment: .leading)
             .background(
                 LinearGradient(colors: [accent, accent.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
@@ -867,10 +870,12 @@ struct StatsHeroSection: View {
             #if os(tvOS)
             .focusable(isFocusable)
             #endif
-            HStack(spacing: 14) {
-                statTile(s.episodes, AppLanguage.string("stats.episodes", default: "Episodes"), "play.rectangle.fill")
-                statTile(s.shows, AppLanguage.string("stats.shows", default: "Shows"), "tv.fill")
-                statTile(s.movies, AppLanguage.string("stats.movies", default: "Movies"), "film.fill")
+            if !tileOnly {
+                HStack(spacing: 14) {
+                    statTile(s.episodes, AppLanguage.string("stats.episodes", default: "Episodes"), "play.rectangle.fill")
+                    statTile(s.shows, AppLanguage.string("stats.shows", default: "Shows"), "tv.fill")
+                    statTile(s.movies, AppLanguage.string("stats.movies", default: "Movies"), "film.fill")
+                }
             }
         }
     }
@@ -923,8 +928,8 @@ struct StatsHeroSection: View {
     private var labelFont: Font { .system(size: 28, weight: .medium) }
     private var smallFont: Font { .system(size: 24, weight: .medium) }
     #else
-    private var miniBarWidth: CGFloat { 8 }
-    private var miniBarHeight: CGFloat { 64 }
+    private var miniBarWidth: CGFloat { tileOnly ? 14 : 8 }
+    private var miniBarHeight: CGFloat { tileOnly ? 110 : 64 }
     private var cardRadius: CGFloat { 26 }
     private var padding: CGFloat { 18 }
     private var bigNumberSize: CGFloat { 54 }

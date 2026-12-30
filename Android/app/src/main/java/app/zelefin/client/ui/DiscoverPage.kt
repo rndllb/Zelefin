@@ -447,7 +447,7 @@ internal fun DiscoverGridPage(
                 fontSize = 22.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clearOfTabletTopBar(),
+                modifier = Modifier.weight(1f).pageTitle(),
             )
         }
     }

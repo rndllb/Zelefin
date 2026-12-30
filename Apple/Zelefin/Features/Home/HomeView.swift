@@ -146,7 +146,9 @@ struct HomeView: View {
         return 96
         #else
         if case .featured = homeFeed.first { return 0 }
-        return ScreenInsets.top + (RootPageChrome.showsTitle ? RootPageChrome.headerRowHeight : 8)
+        if RootPageChrome.showsTitle { return ScreenInsets.top + RootPageChrome.headerRowHeight }
+        // Home draws from the screen top, so without a featured banner the rows start below the iPad tab bar here.
+        return ScreenInsets.top + (tabBarPlacement == .topBar ? RootPageChrome.padTopTabBarClearance : 0) + 8
         #endif
     }
 }

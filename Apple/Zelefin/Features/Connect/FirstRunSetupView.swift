@@ -23,6 +23,24 @@ struct FirstRunSetupView: View {
     @State private var subtitleAccount: String?
     @State private var subtitleStatus: String?
     @State private var isSigningInToSubtitles = false
+    @State private var subvaultOn = SubtitleProviderStore.subvaultEnabled
+    @State private var savedKeys: Set<SubtitleProvider> = []
+    /// The source whose sign-in is open.
+    @State private var openSource: SubtitleProvider?
+    @State private var isLandscape = false
+    @State private var wideContentHeight: CGFloat = 0
+    /// Languages as they were when setup was opened again from Settings; nil the first time.
+    @State private var startingLanguages: [String]?
+    @AppStorage(AccentPreferences.presetIdKey) private var accentPresetId = AccentPreferences.defaultId
+    @AppStorage(AccentPreferences.customHexKey) private var customAccentHex = AccentPreferences.defaultCustomHex
+    @AppStorage(PageBackdropPreferences.enabledKey) private var accentBackground = true
+    @AppStorage(TitlePageBackdropPreferences.enabledKey) private var titlePageBackdrop = true
+    @AppStorage(HomeArtworkBackdropPreferences.enabledKey) private var homeArtworkBackdrop = false
+    @AppStorage(SpoilerProtection.key) private var hidesSpoilers = false
+    @AppStorage(PlaybackPreferences.autoSkipIntroKey) private var autoSkipIntro = false
+    @AppStorage(PlaybackPreferences.autoSkipRecapKey) private var autoSkipRecap = false
+    @AppStorage(PlaybackPreferences.autoSkipCreditsKey) private var autoSkipCredits = false
+    @AppStorage(PlaybackPreferences.autoPlayNextEpisodeKey) private var autoPlayNextEpisode = true
     #if os(tvOS)
     private enum TVSetupFocus: Hashable {
         case back
@@ -37,6 +55,9 @@ struct FirstRunSetupView: View {
         case password
         case apiKey
         case signIn
+        case accent(String)
+        case option(String)
+        case source(SubtitleProvider)
         case install
         case restart
     }
@@ -55,7 +76,7 @@ struct FirstRunSetupView: View {
 
     private var steps: [Step] {
         // The plugin comes before Requests: it holds the server's Seerr address.
-        var list: [Step] = [.welcome, .languages, .subtitles]
+        var list: [Step] = [.welcome, .languages, .look, .watching, .subtitles]
         if !session.lacksJellyfinOnlyFeatures {
             list.append(.plugin)
         }
@@ -81,6 +102,12 @@ struct FirstRunSetupView: View {
         .onAppear {
             let account = OpenSubtitlesAPI()
             subtitleAccount = account.isSignedIn ? account.userName : nil
+            savedKeys = Set([.subDL, .subSource].filter { SubtitleProviderStore.key(for: $0) != nil })
+            if startingLanguages == nil, let id = session.session?.accountID, FirstRunSetupStore.hasCompleted(accountID: id) {
+                audioCode = PlaybackPreferences.audioLanguageCode
+                subtitleCode = PlaybackPreferences.subtitleLanguageCode
+                startingLanguages = [audioCode, subtitleCode]
+            }
         }
     }
 
@@ -91,24 +118,45 @@ struct FirstRunSetupView: View {
         seerrURL = url
     }
 
+    /// The app's own background, so a color or the Accent Background switch shows here as it will look later.
+    private var setupBackground: some View {
+        #if os(tvOS)
+        PageBackdropBackground(page: "setup", preview: tvShownAccent)
+        #else
+        PageBackdropBackground(page: "setup")
+        #endif
+    }
+
     private var phoneSetup: some View {
         ZStack {
-            LoginPalette.canvas.ignoresSafeArea()
-            LoginCanvasGlow(isRegularWidth: horizontalSizeClass == .regular)
+            setupBackground
 
-            VStack(spacing: 0) {
-                header
-                ScrollView(showsIndicators: true) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        stepContent
+            if usesTwoColumns {
+                wideSetup
+            } else {
+                VStack(spacing: 0) {
+                    header
+                    ScrollView(showsIndicators: true) {
+                        VStack(alignment: .leading, spacing: 22) {
+                            stepContent
+                        }
+                        .frame(maxWidth: 440)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 26)
+                        .padding(.bottom, 28)
                     }
-                    .frame(maxWidth: 440)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 26)
-                    .padding(.bottom, 28)
+                    footer
                 }
-                footer
             }
+        }
+        // The whole screen, keyboard included, so typing in portrait doesn't read as landscape.
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.size, initial: true) { _, size in
+                    isLandscape = size.width > size.height
+                }
+            }
+            .ignoresSafeArea()
         }
         .preferredColorScheme(.dark)
         .zelefinAccentTint()
@@ -154,8 +202,11 @@ struct FirstRunSetupView: View {
     @ViewBuilder
     private var stepContent: some View {
         switch step {
-        case .welcome: welcomeStep
+        case .welcome:
+            if usesTwoColumns { welcomeOutline } else { welcomeStep }
         case .languages: languagesStep
+        case .look: lookStep
+        case .watching: watchingStep
         case .subtitles: subtitlesStep
         case .seerr: seerrStep
         case .plugin: pluginStep
@@ -212,10 +263,7 @@ struct FirstRunSetupView: View {
     }
 
     private var subtitlesHelp: String {
-        let benefit = AppLanguage.string(
-            "connect.subtitles_help",
-            default: "Sign in to OpenSubtitles.com to find and download subtitles for anything you watch. Zelefin does this itself, so your server needs no subtitle plugin, you don’t need to be its admin, and the files stay on this device. SubDL, SubSource, and Subvault can be added later in Settings, and searched together."
-        )
+        let benefit = "When a title has no subtitles you like, choose Add Subtitles on its page. Zelefin searches every source you turn on here and lists the best matches together. Your server needs no subtitle plugin, and the files stay on this device. Use one, some, or all of them."
         #if os(tvOS)
         return benefit
         #else
@@ -225,6 +273,128 @@ struct FirstRunSetupView: View {
         )
         #endif
     }
+
+    private func sourceHelp(_ source: SubtitleProvider) -> String {
+        switch source {
+        case .subvault: "Free, with no account. Covers TV episodes only, so movies need another source."
+        case .openSubtitles: "Movies and shows. Sign in with a free OpenSubtitles.com account, using your username, not your email. Downloads count toward that account’s daily limit."
+        case .subDL: "Movies and shows. Make a free account at subdl.com, then copy the API key from your account page. Downloads count toward that account’s daily limit."
+        case .subSource: "Movies and shows. Make a free account at subsource.net, then copy the key from its API tab."
+        }
+    }
+
+    private func isSourceOn(_ source: SubtitleProvider) -> Bool {
+        switch source {
+        case .subvault: subvaultOn
+        case .openSubtitles: subtitleAccount != nil
+        case .subDL, .subSource: savedKeys.contains(source)
+        }
+    }
+
+    private func sourceStatus(_ source: SubtitleProvider) -> String {
+        switch source {
+        case .subvault: subvaultOn ? "On" : "Off"
+        case .openSubtitles: subtitleAccount.map { "Signed in as \($0)" } ?? "Not signed in"
+        case .subDL, .subSource: savedKeys.contains(source) ? "Key saved" : "No key yet"
+        }
+    }
+
+    private func setSubvault(_ on: Bool) {
+        subvaultOn = on
+        SubtitleProviderStore.subvaultEnabled = on
+    }
+
+    private func openSignIn(_ source: SubtitleProvider?) {
+        subtitleStatus = nil
+        subtitleKey = ""
+        subtitlePassword = ""
+        openSource = source
+    }
+
+    private var canSaveSourceKey: Bool { !subtitleKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Checks the key with the service before keeping it.
+    private func saveSourceKey(_ source: SubtitleProvider) async {
+        guard canSaveSourceKey, !isSigningInToSubtitles else { return }
+        isSigningInToSubtitles = true
+        subtitleStatus = nil
+        defer { isSigningInToSubtitles = false }
+        do {
+            try await SubtitleProviderStore.checkAndSaveKey(subtitleKey, for: source)
+            savedKeys.insert(source)
+            closeSource(source)
+        } catch {
+            if openSource == source { subtitleStatus = error.localizedDescription }
+        }
+    }
+
+    private func closeSource(_ source: SubtitleProvider) {
+        guard openSource == source else { return }
+        openSignIn(nil)
+        #if os(tvOS)
+        focusSoon(.source(source))
+        #endif
+    }
+
+    private struct SetupOption: Identifiable {
+        let id: String
+        let symbol: String
+        let title: String
+        let detail: String
+        let isOn: Binding<Bool>
+    }
+
+    private var backgroundOptions: [SetupOption] {
+        [
+            SetupOption(
+                id: "accent", symbol: "circle.lefthalf.filled",
+                title: AppLanguage.string("settings.accent_background", default: "Accent Background"),
+                detail: "A soft glow of your accent color behind Library, Movies, Shows and other main pages. Off is plain black.",
+                isOn: $accentBackground
+            ),
+            SetupOption(
+                id: "title", symbol: "photo",
+                title: AppLanguage.string("settings.title_page_backdrop", default: "Title Page Artwork Backdrop"),
+                detail: "A blurred copy of the movie or show’s own artwork behind its page. Off is a plain background.",
+                isOn: $titlePageBackdrop
+            ),
+            SetupOption(
+                id: "home", symbol: "house",
+                title: AppLanguage.string("settings.home_artwork_backdrop", default: "Home Artwork Backdrop"),
+                detail: "A blurred copy of the featured title behind Home. Off is a plain background.",
+                isOn: $homeArtworkBackdrop
+            )
+        ]
+    }
+
+    private var watchingOptions: [SetupOption] {
+        [
+            SetupOption(
+                id: "spoilers", symbol: "eye.slash", title: "Hide Spoilers",
+                detail: "Covers the picture and description of episodes you haven’t watched. Reveal any one of them when you want to.",
+                isOn: $hidesSpoilers
+            ),
+            SetupOption(
+                id: "intro", symbol: "forward", title: "Skip Intros Automatically",
+                detail: "Off shows a Skip button instead.", isOn: $autoSkipIntro
+            ),
+            SetupOption(
+                id: "recap", symbol: "arrow.uturn.forward", title: "Skip Recaps Automatically",
+                detail: "Jumps past “previously on”.", isOn: $autoSkipRecap
+            ),
+            SetupOption(
+                id: "credits", symbol: "forward.end", title: "Skip Credits Automatically",
+                detail: "Jumps past the end credits.", isOn: $autoSkipCredits
+            ),
+            SetupOption(
+                id: "next", symbol: "play.square.stack", title: "Play the Next Episode",
+                detail: "Starts the next episode when one ends.", isOn: $autoPlayNextEpisode
+            )
+        ]
+    }
+
+    private static let lookHelp = "Pick the color for buttons and highlights, and what sits behind your pages. You can change these any time in Settings → Interface."
+    private static let watchingHelp = "Skipping works when skip times are known for a title. You can change all of this later in Settings."
 
     private var needsSubtitleKey: Bool { OpenSubtitlesAPI().apiKey == nil }
 
@@ -246,57 +416,147 @@ struct FirstRunSetupView: View {
                 apiKey: subtitleKey.trimmingCharacters(in: .whitespaces)
             )
             subtitleAccount = name
-            subtitlePassword = ""
+            closeSource(.openSubtitles)
         } catch {
             subtitleStatus = error.localizedDescription
         }
     }
 
-    private var subtitlesStep: some View {
+    private var lookStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            stepHeading(
-                title: AppLanguage.string("connect.own_subtitles", default: "Your own subtitles"),
-                subtitle: subtitlesHelp
-            )
-            VStack(alignment: .leading, spacing: 0) {
-                if let subtitleAccount {
-                    SettingsInfoRow(label: "Signed in as", value: subtitleAccount)
-                } else {
-                    SettingsLabeledField(label: "Username", systemImage: "person.fill") {
-                        TextField("OpenSubtitles username", text: $subtitleUser)
-                            .textContentType(.username)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-                    SettingsCardDivider()
-                    SettingsLabeledField(label: "Password", systemImage: "lock.fill") {
-                        SecureField(AppLanguage.string("connect.password", default: "Password"), text: $subtitlePassword)
-                            .textContentType(.password)
-                    }
-                    if needsSubtitleKey {
-                        SettingsCardDivider()
-                        SettingsLabeledField(label: "OpenSubtitles API Key", systemImage: "key.fill") {
-                            SecureField("OpenSubtitles API Key", text: $subtitleKey)
-                        }
-                    }
-                    SettingsPrimaryButton(
-                        title: AppLanguage.string("connect.sign_in", default: "Sign In"),
-                        isBusy: isSigningInToSubtitles,
-                        enabled: canSignInToSubtitles,
-                        prominent: true
-                    ) {
-                        Task { await signInToSubtitles() }
-                    }
-                    .padding(.top, 16)
-                }
-                if let subtitleStatus {
-                    SettingsStatusText(text: subtitleStatus, isError: true)
-                        .padding(.top, 12)
+            stepHeading(title: "Look and feel", subtitle: Self.lookHelp)
+            VStack(alignment: .leading, spacing: 14) {
+                AccentColorPickerGrid(accentPresetId: $accentPresetId, customAccentHex: $customAccentHex)
+                if accentPresetId == AccentPreferences.customId {
+                    CustomAccentColorControls(accentPresetId: $accentPresetId, customAccentHex: $customAccentHex)
                 }
             }
             .settingsLoginCard()
+            optionCard(backgroundOptions)
         }
         .padding(.top, 12)
+    }
+
+    private var watchingStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            stepHeading(title: "While you watch", subtitle: Self.watchingHelp)
+            optionCard(watchingOptions)
+        }
+        .padding(.top, 12)
+    }
+
+    private func optionCard(_ options: [SetupOption]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(options) { option in
+                if option.id != options.first?.id {
+                    Divider().overlay(LoginPalette.divider)
+                }
+                Toggle(isOn: option.isOn) { optionLabel(option.title, option.detail) }
+                    .tint(AccentPreferences.current)
+            }
+        }
+        .settingsLoginCard()
+    }
+
+    private func optionLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(LoginPalette.primaryText)
+            Text(detail)
+                .font(.footnote)
+                .foregroundStyle(LoginPalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private static let subtitleSources: [SubtitleProvider] = [.subvault, .openSubtitles, .subDL, .subSource]
+
+    private var subtitlesStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            stepHeading(title: "Subtitle sources", subtitle: subtitlesHelp)
+            Toggle(isOn: Binding(get: { subvaultOn }, set: { setSubvault($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    optionLabel("Subvault", sourceHelp(.subvault))
+                    sourceStatusText(.subvault)
+                }
+            }
+            .tint(AccentPreferences.current)
+            .settingsLoginCard()
+            ForEach(Self.subtitleSources.dropFirst()) { source in
+                sourceCard(source)
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    private func sourceStatusText(_ source: SubtitleProvider) -> some View {
+        Text(sourceStatus(source))
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(isSourceOn(source) ? AnyShapeStyle(.tint) : AnyShapeStyle(LoginPalette.captionText))
+    }
+
+    private func sourceCard(_ source: SubtitleProvider) -> some View {
+        let isOpen = openSource == source
+        return VStack(alignment: .leading, spacing: 0) {
+            optionLabel(source.title, sourceHelp(source))
+            sourceStatusText(source)
+                .padding(.top, 3)
+            if !isSourceOn(source) {
+                if isOpen {
+                    sourceFields(source)
+                        .padding(.top, 14)
+                } else {
+                    SettingsSecondaryButton(
+                        title: source == .openSubtitles ? AppLanguage.string("connect.sign_in", default: "Sign In") : "Add Key",
+                        enabled: !isSigningInToSubtitles,
+                        prominent: true
+                    ) {
+                        openSignIn(source)
+                    }
+                    .padding(.top, 14)
+                }
+            }
+        }
+        .settingsLoginCard()
+    }
+
+    @ViewBuilder
+    private func sourceFields(_ source: SubtitleProvider) -> some View {
+        if source == .openSubtitles {
+            SettingsLabeledField(label: "Username", systemImage: "person.fill") {
+                TextField("OpenSubtitles username", text: $subtitleUser)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            SettingsCardDivider()
+            SettingsLabeledField(label: "Password", systemImage: "lock.fill") {
+                SecureField(AppLanguage.string("connect.password", default: "Password"), text: $subtitlePassword)
+                    .textContentType(.password)
+            }
+            if needsSubtitleKey { SettingsCardDivider() }
+        }
+        if source != .openSubtitles || needsSubtitleKey {
+            SettingsLabeledField(label: "API Key", systemImage: "key.fill") {
+                SecureField("\(source.title) API key", text: $subtitleKey)
+            }
+        }
+        if let subtitleStatus {
+            SettingsStatusText(text: subtitleStatus, isError: true)
+                .padding(.top, 12)
+        }
+        SettingsPrimaryButton(
+            title: source == .openSubtitles ? AppLanguage.string("connect.sign_in", default: "Sign In") : "Save Key",
+            isBusy: isSigningInToSubtitles,
+            enabled: source == .openSubtitles ? canSignInToSubtitles : canSaveSourceKey,
+            prominent: true
+        ) {
+            Task {
+                if source == .openSubtitles { await signInToSubtitles() } else { await saveSourceKey(source) }
+            }
+        }
+        .padding(.top, 16)
     }
 
     private var seerrStep: some View {
@@ -411,9 +671,12 @@ struct FirstRunSetupView: View {
     }
 
     private var welcomeCopy: String {
-        session.lacksJellyfinOnlyFeatures
-            ? "A few optional choices for this \(session.isEmbyServer ? "Emby" : "Silo") server: languages, your own subtitles, and Seerr or Ombi requests."
-            : "A few optional choices for this server: languages, your own subtitles, the Zelefin plugin for lock-screen alerts, and Seerr or Ombi requests."
+        if session.isEveyServer {
+            return "A few optional choices: languages, colors and backgrounds, spoilers, and subtitle sources. Skip anything you like."
+        }
+        return session.lacksJellyfinOnlyFeatures
+            ? "A few optional choices: languages, colors and backgrounds, spoilers, subtitle sources, and Seerr or Ombi requests. Skip anything you like."
+            : "A few optional choices: languages, colors and backgrounds, spoilers, subtitle sources, the Zelefin plugin for lock-screen alerts, and Seerr or Ombi requests. Skip anything you like."
     }
 
     private var pluginStatusLabel: String {
@@ -445,15 +708,19 @@ struct FirstRunSetupView: View {
         .padding(.bottom, 28)
     }
 
+    /// In two columns the left one already says this.
+    @ViewBuilder
     private func stepHeading(title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(LoginPalette.primaryText)
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(LoginPalette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+        if !usesTwoColumns {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(LoginPalette.primaryText)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -473,16 +740,22 @@ struct FirstRunSetupView: View {
 
     private func advance() {
         if step == .languages {
-            Task { await session.applyPlaybackLanguages(audioCode: audioCode, subtitleCode: subtitleCode) }
+            Task { await saveLanguages() }
         }
         stepIndex = min(stepIndex + 1, steps.count - 1)
     }
 
     private func finish() {
         Task {
-            await session.applyPlaybackLanguages(audioCode: audioCode, subtitleCode: subtitleCode)
+            await saveLanguages()
             session.completeFirstRunSetup()
         }
+    }
+
+    /// Running setup again leaves the server's language choices alone unless one was changed here.
+    private func saveLanguages() async {
+        guard startingLanguages != [audioCode, subtitleCode] else { return }
+        await session.applyPlaybackLanguages(audioCode: audioCode, subtitleCode: subtitleCode)
     }
 
     private func signInToSeerr() async {
@@ -538,20 +811,227 @@ struct FirstRunSetupView: View {
     private enum Step: Hashable {
         case welcome
         case languages
+        case look
+        case watching
         case subtitles
         case seerr
         case plugin
     }
 }
 
+/// The two-column page: Apple TV, iPad in landscape, and Mac.
+extension FirstRunSetupView {
+    #if os(tvOS)
+    private static let sideScale: CGFloat = 1
+    #else
+    private static let sideScale: CGFloat = 0.82
+    #endif
+
+    private var sideIntro: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ConnectBrandMark(size: 84 * Self.sideScale)
+            Text(sideTitle)
+                .font(.system(size: 40 * Self.sideScale, weight: .bold))
+                .foregroundStyle(LoginPalette.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(sideSubtitle)
+                .font(.system(size: 20 * Self.sideScale, weight: .medium))
+                .foregroundStyle(LoginPalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ForEach(steps.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(index == stepIndex ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.22)))
+                        .frame(width: index == stepIndex ? 28 : 10, height: 10)
+                }
+            }
+            .accessibilityLabel(String(format: AppLanguage.string("connect.step_of", default: "Step %d of %d"), stepIndex + 1, steps.count))
+            Text(String(format: AppLanguage.string("connect.step_of", default: "Step %d of %d"), stepIndex + 1, steps.count))
+                .font(.system(size: 16 * Self.sideScale, weight: .bold))
+                .tracking(1.1)
+                .foregroundStyle(LoginPalette.captionText)
+        }
+    }
+
+    private var sideTitle: String {
+        switch step {
+        case .welcome:
+            AppLanguage.string("connect.welcome", default: "Welcome to Zelefin")
+        case .languages:
+            AppLanguage.string("detail.languages", default: "Languages")
+        case .subtitles:
+            "Subtitle sources"
+        case .look:
+            "Look and feel"
+        case .watching:
+            "While you watch"
+        case .seerr:
+            AppLanguage.string("ui.requests", default: "Requests")
+        case .plugin:
+            AppLanguage.string("settings.zelefin_section", default: "Zelefin")
+        }
+    }
+
+    private var sideSubtitle: String {
+        switch step {
+        case .welcome:
+            welcomeCopy
+        case .languages:
+            AppLanguage.string(
+                "connect.tv_languages_help",
+                default: "Zelefin picks matching audio and subtitles when a title has them."
+            )
+        case .subtitles:
+            subtitlesHelp
+        case .look:
+            Self.lookHelp
+        case .watching:
+            Self.watchingHelp
+        case .seerr:
+            AppLanguage.string(
+                "connect.tv_requests_help",
+                default: "Optional. Request movies and shows that are not on this server yet."
+            )
+        case .plugin:
+            session.companionAvailable
+                ? AppLanguage.string(
+                    "connect.tv_plugin_ready",
+                    default: "This server already has the Zelefin plugin."
+                )
+                : AppLanguage.string(
+                    "connect.tv_plugin_help",
+                    default: "Notifications need this plugin. Jellyfin needs a restart after it is installed."
+                )
+        }
+    }
+
+    private var welcomeOutline: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(outlineRows, id: \.title) { row in
+                HStack(spacing: 16) {
+                    Image(systemName: row.symbol)
+                        .font(.system(size: 22 * Self.sideScale, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title)
+                            .font(.system(size: 22 * Self.sideScale, weight: .semibold))
+                            .foregroundStyle(LoginPalette.primaryText)
+                        Text(row.detail)
+                            .font(.system(size: 18 * Self.sideScale, weight: .medium))
+                            .foregroundStyle(LoginPalette.secondaryText)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 76 * Self.sideScale, alignment: .leading)
+                .background(
+                    PosterMetrics.shape
+                        .fill(Color.white.opacity(0.06))
+                )
+            }
+        }
+    }
+
+    private var outlineRows: [(symbol: String, title: String, detail: String)] {
+        var rows: [(symbol: String, title: String, detail: String)] = [
+            ("waveform", AppLanguage.string("detail.languages", default: "Languages"), AppLanguage.string("player.audio", default: "Audio") + " · " + AppLanguage.string("player.subtitles", default: "Subtitles"))
+        ]
+        rows.append(("paintpalette", "Look and feel", "Accent color · Backgrounds"))
+        rows.append(("eye.slash", "While you watch", "Spoilers · Skipping · Next episode"))
+        rows.append(("captions.bubble", "Subtitle sources", "Subvault · OpenSubtitles · SubDL · SubSource"))
+        if !session.lacksJellyfinOnlyFeatures {
+            rows.append(("bell", AppLanguage.string("settings.zelefin_section", default: "Zelefin"), AppLanguage.string("connect.tv_plugin_row", default: "Notifications plugin")))
+        }
+        if !session.isEveyServer {
+            rows.append(("plus.circle", AppLanguage.string("ui.requests", default: "Requests"), "Seerr · Ombi"))
+        }
+        return rows
+    }
+}
+
+extension FirstRunSetupView {
+    /// Same rule as the sign-in screen.
+    private var usesTwoColumns: Bool {
+        UIDevice.current.userInterfaceIdiom != .phone
+            && horizontalSizeClass == .regular
+            && (ProcessInfo.processInfo.isMacCatalystApp || isLandscape)
+    }
+
+    private var wideSetup: some View {
+        HStack(alignment: .center, spacing: 36) {
+            sideIntro
+                .frame(maxWidth: 400, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Rectangle()
+                .fill(LoginPalette.divider)
+                .frame(width: 1, height: 420)
+            VStack(spacing: 22) {
+                // As tall as the choices, so the buttons sit right under them, and scrolls once they don't fit.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        stepContent
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wideContentHeight = $0 }
+                }
+                .id(step)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .frame(maxHeight: max(wideContentHeight, 1))
+                wideActions
+            }
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 28)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var wideActions: some View {
+        HStack(spacing: 12) {
+            if stepIndex > 0 {
+                SettingsSecondaryButton(title: AppLanguage.string("connect.back_caps", default: "BACK"), prominent: true, knob: "arrow.left") {
+                    stepIndex -= 1
+                }
+                .frame(width: 140)
+            }
+            Spacer(minLength: 0)
+            if !isLastStep {
+                SettingsSecondaryButton(title: AppLanguage.string("ui.skip", default: "SKIP"), prominent: true) {
+                    advance()
+                }
+                .frame(width: 140)
+            }
+            SettingsPrimaryButton(
+                title: isLastStep
+                    ? AppLanguage.string("connect.finish_setup", default: "Finish Setup")
+                    : AppLanguage.string("common.continue", default: "Continue"),
+                prominent: true
+            ) {
+                if isLastStep { finish() } else { advance() }
+            }
+            .frame(width: 190)
+        }
+    }
+}
+
 #if os(tvOS)
 extension FirstRunSetupView {
+    /// The color under focus, or the saved one, so moving over a color shows it before it's picked.
+    private var tvShownAccent: AccentPreset {
+        if case .accent(let id) = tvFocus {
+            return AccentPreferences.preset(id: id, customHex: customAccentHex)
+        }
+        return AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex)
+    }
+
     private var tvSetup: some View {
         ZStack {
-            LoginPalette.canvas.ignoresSafeArea()
-            LoginCanvasGlow(isRegularWidth: true)
+            setupBackground
             HStack(alignment: .center, spacing: 48) {
-                tvIntro
+                sideIntro
                     .frame(maxWidth: 480, maxHeight: .infinity, alignment: .leading)
                 Rectangle()
                     .fill(LoginPalette.divider)
@@ -561,15 +1041,23 @@ extension FirstRunSetupView {
             }
             .padding(.horizontal, 64)
             .padding(.vertical, 36)
-            .disabled(tvPicking != nil)
+            .disabled(tvPicking != nil || openSource != nil)
 
             if let tvPicking {
                 tvLanguageGrid(tvPicking)
             }
+            if let openSource {
+                tvSourceForm(openSource)
+            }
         }
         .preferredColorScheme(.dark)
+        .tint(tvShownAccent.color)
         .zelefinAccentTint()
         .interactiveDismissDisabled()
+        // Menu goes back a page; only the first page closes setup.
+        .onExitCommand {
+            if stepIndex > 0 { stepIndex -= 1 } else { session.completeFirstRunSetup() }
+        }
         .defaultFocus($tvFocus, preferredFocus)
         .onAppear {
             // defaultFocus alone leaves this cover unfocused when it was presented over a
@@ -604,7 +1092,11 @@ extension FirstRunSetupView {
         case .languages:
             .audioRow
         case .subtitles:
-            subtitleAccount == nil ? .username : .next
+            .source(.subvault)
+        case .look:
+            .accent(accentPresetId)
+        case .watching:
+            .option("spoilers")
         case .seerr:
             PluginSettings.isSeerrConfigured ? .next : .service(requestService.rawValue)
         case .plugin:
@@ -615,86 +1107,6 @@ extension FirstRunSetupView {
             } else {
                 .next
             }
-        }
-    }
-
-    private var tvIntro: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ConnectBrandMark(size: 84)
-            Text(tvStepTitle)
-                .font(.system(size: 40, weight: .bold))
-                .foregroundStyle(LoginPalette.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(tvStepSubtitle)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(LoginPalette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                ForEach(steps.indices, id: \.self) { index in
-                    Capsule()
-                        .fill(index == stepIndex ? AnyShapeStyle(LoginPalette.periwinkle) : AnyShapeStyle(Color.white.opacity(0.22)))
-                        .frame(width: index == stepIndex ? 28 : 10, height: 10)
-                }
-            }
-            .accessibilityLabel(String(format: AppLanguage.string("connect.step_of", default: "Step %d of %d"), stepIndex + 1, steps.count))
-            Text(String(format: AppLanguage.string("connect.step_of", default: "Step %d of %d"), stepIndex + 1, steps.count))
-                .font(.system(size: 16, weight: .bold))
-                .tracking(1.1)
-                .foregroundStyle(LoginPalette.captionText)
-        }
-    }
-
-    private var tvStepTitle: String {
-        switch step {
-        case .welcome:
-            AppLanguage.string("connect.welcome", default: "Welcome to Zelefin")
-        case .languages:
-            AppLanguage.string("detail.languages", default: "Languages")
-        case .subtitles:
-            AppLanguage.string("connect.own_subtitles", default: "Your own subtitles")
-        case .seerr:
-            AppLanguage.string("ui.requests", default: "Requests")
-        case .plugin:
-            AppLanguage.string("settings.zelefin_section", default: "Zelefin")
-        }
-    }
-
-    private var tvStepSubtitle: String {
-        switch step {
-        case .welcome:
-            if session.lacksJellyfinOnlyFeatures {
-                AppLanguage.string(
-                    "connect.tv_welcome_other",
-                    default: "Set the languages for this server, and connect Seerr or Ombi if you want to request titles."
-                )
-            } else {
-                AppLanguage.string(
-                    "connect.tv_welcome_jellyfin",
-                    default: "Set the languages for this server, connect Seerr or Ombi if you want to request titles, and install the Zelefin plugin for notifications."
-                )
-            }
-        case .languages:
-            AppLanguage.string(
-                "connect.tv_languages_help",
-                default: "Zelefin picks matching audio and subtitles when a title has them."
-            )
-        case .subtitles:
-            subtitlesHelp
-        case .seerr:
-            AppLanguage.string(
-                "connect.tv_requests_help",
-                default: "Optional. Request movies and shows that are not on this server yet."
-            )
-        case .plugin:
-            session.companionAvailable
-                ? AppLanguage.string(
-                    "connect.tv_plugin_ready",
-                    default: "This server already has the Zelefin plugin."
-                )
-                : AppLanguage.string(
-                    "connect.tv_plugin_help",
-                    default: "Notifications need this plugin. Jellyfin needs a restart after it is installed."
-                )
         }
     }
 
@@ -711,11 +1123,15 @@ extension FirstRunSetupView {
     private var tvStepControls: some View {
         switch step {
         case .welcome:
-            tvWelcomeOutline
+            welcomeOutline
         case .languages:
             tvLanguageColumns
         case .subtitles:
-            tvSubtitlesForm
+            tvSourceRows
+        case .look:
+            tvLook
+        case .watching:
+            tvOptionRows(watchingOptions)
         case .seerr:
             tvRequestForm
         case .plugin:
@@ -723,116 +1139,199 @@ extension FirstRunSetupView {
         }
     }
 
-    private var tvWelcomeOutline: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(tvOutlineRows, id: \.title) { row in
-                HStack(spacing: 16) {
-                    Image(systemName: row.symbol)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(LoginPalette.periwinkle)
-                        .frame(width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title)
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(LoginPalette.primaryText)
-                        Text(row.detail)
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(LoginPalette.secondaryText)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                .background(
-                    PosterMetrics.shape
-                        .fill(Color.white.opacity(0.06))
-                )
-            }
-        }
+    private var tvAccents: [AccentPreset] {
+        [AccentPreferences.preset(id: AccentPreferences.artworkId)] + AccentPreferences.presets
     }
 
-    private var tvOutlineRows: [(symbol: String, title: String, detail: String)] {
-        var rows: [(symbol: String, title: String, detail: String)] = [
-            ("waveform", AppLanguage.string("detail.languages", default: "Languages"), AppLanguage.string("player.audio", default: "Audio") + " · " + AppLanguage.string("player.subtitles", default: "Subtitles"))
-        ]
-        rows.append(("plus.bubble", AppLanguage.string("player.subtitles", default: "Subtitles"), "Subtitle Sources"))
-        if !session.lacksJellyfinOnlyFeatures {
-            rows.append(("bell", AppLanguage.string("settings.zelefin_section", default: "Zelefin"), AppLanguage.string("connect.tv_plugin_row", default: "Notifications plugin")))
-        }
-        rows.append(("plus.circle", AppLanguage.string("ui.requests", default: "Requests"), "Seerr · Ombi"))
-        return rows
+    /// The color under focus, so each one can be told apart before it is picked.
+    private var tvAccentName: String {
+        if case .accent(let id) = tvFocus { return AccentPreferences.preset(id: id).name }
+        return AccentPreferences.preset(id: accentPresetId, customHex: customAccentHex).name
     }
 
-    @ViewBuilder
-    private var tvSubtitlesForm: some View {
-        if let subtitleAccount {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(AppLanguage.string("ui.signed_in", default: "Signed in"))
-                    .font(.system(size: 14, weight: .bold))
-                    .tracking(1.1)
-                    .foregroundStyle(LoginPalette.captionText)
-                Text(subtitleAccount)
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(LoginPalette.primaryText)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 16) {
-                tvSetupField(
-                    label: AppLanguage.string("connect.username_caps", default: "USERNAME"),
-                    systemImage: "person.fill",
-                    text: subtitleUser,
-                    placeholder: "OpenSubtitles username",
-                    focus: .username
-                ) {
-                    TVLoginTextInput(
-                        text: $subtitleUser,
-                        placeholder: "OpenSubtitles username",
-                        contentType: .username,
-                        submit: .next,
-                        onSubmit: { tvFocus = .password }
-                    )
-                }
-                tvSetupField(
-                    label: AppLanguage.string("connect.password_caps", default: "PASSWORD"),
-                    systemImage: "lock.fill",
-                    text: subtitlePassword,
-                    placeholder: AppLanguage.string("connect.password", default: "Password"),
-                    secure: true,
-                    focus: .password
-                ) {
-                    TVLoginTextInput(
-                        text: $subtitlePassword,
-                        placeholder: AppLanguage.string("connect.password", default: "Password"),
-                        isSecure: true,
-                        contentType: .password,
-                        submit: needsSubtitleKey ? .next : .go,
-                        onSubmit: {
-                            if needsSubtitleKey {
-                                tvFocus = .apiKey
-                            } else if canSignInToSubtitles, !isSigningInToSubtitles {
-                                Task { await signInToSubtitles() }
+    private var tvLook: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(tvAccentName)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(LoginPalette.primaryText)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 7), spacing: 14) {
+                ForEach(tvAccents) { preset in
+                    let selected = accentPresetId == preset.id
+                    Button {
+                        accentPresetId = preset.id
+                    } label: {
+                        Circle()
+                            .fill(preset.color)
+                            .frame(width: 58, height: 58)
+                            .overlay {
+                                if preset.id == AccentPreferences.artworkId || selected {
+                                    Image(systemName: selected ? "checkmark" : "photo")
+                                        .font(.system(size: 22, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .shadow(color: .black.opacity(0.4), radius: 2)
+                                }
                             }
-                        }
-                    )
+                            .padding(8)
+                            .modifier(TVLoginFocus(cornerRadius: 37))
+                    }
+                    .buttonStyle(TVPlainButtonStyle())
+                    .focusEffectDisabled()
+                    .focused($tvFocus, equals: .accent(preset.id))
+                    .accessibilityLabel(preset.name)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                if needsSubtitleKey {
+            }
+            .focusSection()
+            tvOptionRows(backgroundOptions)
+        }
+    }
+
+    private func tvOptionRows(_ options: [SetupOption]) -> some View {
+        VStack(spacing: 14) {
+            ForEach(options) { option in
+                tvSetupRow(
+                    symbol: option.symbol, title: option.title, detail: option.detail,
+                    value: option.isOn.wrappedValue ? "On" : "Off", isOn: option.isOn.wrappedValue,
+                    focus: .option(option.id)
+                ) {
+                    option.isOn.wrappedValue.toggle()
+                }
+            }
+        }
+        .focusSection()
+    }
+
+    private var tvSourceRows: some View {
+        VStack(spacing: 14) {
+            ForEach(Self.subtitleSources) { source in
+                tvSetupRow(
+                    symbol: source == .subvault ? "captions.bubble" : "key", title: source.title, detail: sourceHelp(source),
+                    value: sourceStatus(source), isOn: isSourceOn(source), focus: .source(source)
+                ) {
+                    if source == .subvault {
+                        setSubvault(!subvaultOn)
+                    } else if !isSourceOn(source) {
+                        openSignIn(source)
+                    }
+                }
+            }
+        }
+        .focusSection()
+    }
+
+    private func tvSetupRow(
+        symbol: String,
+        title: String,
+        detail: String,
+        value: String,
+        isOn: Bool,
+        focus: TVSetupFocus,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.tint)
+                    .frame(width: 36)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(LoginPalette.primaryText)
+                    Text(detail)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(LoginPalette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 12)
+                Text(value)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(LoginPalette.captionText))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 84)
+            .background(PosterMetrics.shape.fill(Color.white.opacity(0.08)))
+            .modifier(TVLoginFocus())
+        }
+        .buttonStyle(TVPlainButtonStyle())
+        .focusEffectDisabled()
+        .focused($tvFocus, equals: focus)
+    }
+
+    /// Rows only take focus once the page under an overlay is enabled again.
+    private func focusSoon(_ target: TVSetupFocus) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            tvFocus = target
+        }
+    }
+
+    private func tvSourceForm(_ source: SubtitleProvider) -> some View {
+        ZStack {
+            setupBackground
+            VStack(alignment: .leading, spacing: 18) {
+                Text(source.title)
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(LoginPalette.primaryText)
+                Text(sourceHelp(source))
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(LoginPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 10)
+                if source == .openSubtitles {
+                    tvSetupField(
+                        label: AppLanguage.string("connect.username_caps", default: "USERNAME"),
+                        systemImage: "person.fill",
+                        text: subtitleUser,
+                        placeholder: "OpenSubtitles username",
+                        focus: .username
+                    ) {
+                        TVLoginTextInput(
+                            text: $subtitleUser,
+                            placeholder: "OpenSubtitles username",
+                            contentType: .username,
+                            submit: .next,
+                            onSubmit: { tvFocus = .password }
+                        )
+                    }
+                    tvSetupField(
+                        label: AppLanguage.string("connect.password_caps", default: "PASSWORD"),
+                        systemImage: "lock.fill",
+                        text: subtitlePassword,
+                        placeholder: AppLanguage.string("connect.password", default: "Password"),
+                        secure: true,
+                        focus: .password
+                    ) {
+                        TVLoginTextInput(
+                            text: $subtitlePassword,
+                            placeholder: AppLanguage.string("connect.password", default: "Password"),
+                            isSecure: true,
+                            contentType: .password,
+                            submit: needsSubtitleKey ? .next : .go,
+                            onSubmit: {
+                                if needsSubtitleKey { tvFocus = .apiKey } else { tvSubmitSource(source) }
+                            }
+                        )
+                    }
+                }
+                if source != .openSubtitles || needsSubtitleKey {
                     tvSetupField(
                         label: "API KEY",
                         systemImage: "key.fill",
                         text: subtitleKey,
-                        placeholder: "API Key",
+                        placeholder: "\(source.title) API key",
                         secure: true,
                         focus: .apiKey
                     ) {
                         TVLoginTextInput(
                             text: $subtitleKey,
-                            placeholder: "API Key",
+                            placeholder: "\(source.title) API key",
                             isSecure: true,
                             submit: .go,
-                            onSubmit: {
-                                guard canSignInToSubtitles, !isSigningInToSubtitles else { return }
-                                Task { await signInToSubtitles() }
-                            }
+                            onSubmit: { tvSubmitSource(source) }
                         )
                     }
                 }
@@ -841,15 +1340,35 @@ extension FirstRunSetupView {
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(LoginPalette.failure)
                 }
-                tvButton(
-                    AppLanguage.string("connect.sign_in", default: "Sign In"),
-                    focus: .signIn,
-                    prominent: true,
-                    busy: isSigningInToSubtitles,
-                    enabled: canSignInToSubtitles
-                ) {
-                    Task { await signInToSubtitles() }
+                HStack(spacing: 16) {
+                    tvButton(AppLanguage.string("common.cancel", default: "Cancel"), focus: .back) { closeSource(source) }
+                        .frame(width: 220)
+                    tvButton(
+                        source == .openSubtitles ? AppLanguage.string("connect.sign_in", default: "Sign In") : "Save Key",
+                        focus: .signIn,
+                        prominent: true,
+                        busy: isSigningInToSubtitles,
+                        enabled: source == .openSubtitles ? canSignInToSubtitles : canSaveSourceKey
+                    ) {
+                        tvSubmitSource(source)
+                    }
                 }
+                .padding(.top, 8)
+            }
+            .frame(maxWidth: 820)
+        }
+        .focusSection()
+        .onAppear { tvFocus = source == .openSubtitles ? .username : .apiKey }
+        .onExitCommand { closeSource(source) }
+    }
+
+    private func tvSubmitSource(_ source: SubtitleProvider) {
+        guard !isSigningInToSubtitles else { return }
+        Task {
+            if source == .openSubtitles {
+                if canSignInToSubtitles { await signInToSubtitles() }
+            } else {
+                await saveSourceKey(source)
             }
         }
     }
@@ -888,7 +1407,7 @@ extension FirstRunSetupView {
             HStack(spacing: 16) {
                 Image(systemName: systemImage)
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(LoginPalette.periwinkle)
+                    .foregroundStyle(.tint)
                     .frame(width: 36)
                 Text(title)
                     .font(.system(size: 24, weight: .semibold))
@@ -916,7 +1435,7 @@ extension FirstRunSetupView {
         let codes = kind == .audio ? audioChoices : subtitleChoices
         let selection = kind == .audio ? audioCode : subtitleCode
         return ZStack {
-            LoginPalette.canvas.ignoresSafeArea()
+            setupBackground
             VStack(spacing: 28) {
                 Text(kind == .audio
                     ? AppLanguage.string("player.audio", default: "Audio")
@@ -964,12 +1483,7 @@ extension FirstRunSetupView {
 
     private func closeLanguageGrid(_ kind: TVLanguageKind) {
         tvPicking = nil
-        let row: TVSetupFocus = kind == .audio ? .audioRow : .subtitleRow
-        // The row only takes focus once the page is enabled again.
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(60))
-            tvFocus = row
-        }
+        focusSoon(kind == .audio ? .audioRow : .subtitleRow)
     }
 
     @ViewBuilder
@@ -1100,12 +1614,13 @@ extension FirstRunSetupView {
                 HStack(spacing: 12) {
                     Image(systemName: systemImage)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(tvFocus == focus ? LoginPalette.primaryText : LoginPalette.iconTint)
+                        .foregroundStyle(tvFocus == focus ? Color.black.opacity(0.6) : LoginPalette.iconTint)
                         .frame(width: 22, height: 22)
                     if text.isEmpty {
                         Text(placeholder)
                             .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(LoginPalette.primaryText.opacity(0.45))
+                            // A selected field turns white on Apple TV.
+                            .foregroundStyle(tvFocus == focus ? Color.black.opacity(0.5) : LoginPalette.primaryText.opacity(0.45))
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -1201,6 +1716,9 @@ extension FirstRunSetupView {
             }
             .frame(width: isLastStep ? 280 : 240)
         }
+        // Coming down from the choices lands on Continue, not on whichever button is closest.
+        .focusSection()
+        .defaultFocus($tvFocus, .next, priority: .userInitiated)
     }
 
     private func tvButton(

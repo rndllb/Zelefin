@@ -380,7 +380,12 @@ struct MainTabView: View {
             ForEach(dockTabs) { tab in
             Tab(value: DockSelection.tab(tab)) {
                 NavigationStack {
-                    tabRoot(tab)
+                    // Home draws to the top of the screen.
+                    if tab == .home {
+                        tabRoot(tab)
+                    } else {
+                        tabRoot(tab).zelefinClearsPadTabBar()
+                    }
                 }
                 .zelefinSidebarLayout()
                 #if os(tvOS)
@@ -408,6 +413,7 @@ struct MainTabView: View {
                             libraryKind: library.libraryKind,
                             libraryID: library.id
                         )
+                        .zelefinClearsPadTabBar()
                     }
                     .zelefinSidebarLayout()
                     #if os(tvOS)

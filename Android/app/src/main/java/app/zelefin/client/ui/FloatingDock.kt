@@ -479,8 +479,7 @@ fun ZelefinGlassDiscs(hazeState: ZelefinHazeState, host: ZelefinGlassHost, page:
                 contentAlignment = Alignment.Center,
             ) {
                 // Same live liquid glass the dock uses, drawn behind the control's icon.
-                // iOS's .regular glass on a floating control: frosted and lighter than the page behind it, not dark like the dock.
-                LiquidGlassPane(minOf(width, height) / 2, Modifier.matchParentSize(), style = regularGlassStyle())
+                LiquidGlassPane(minOf(width, height) / 2, Modifier.matchParentSize())
                 val iconTint = if (ZelefinThemes.current.usesGlass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer
                 val face = disc.face
                 if (face != null) {

@@ -410,8 +410,7 @@ private fun CatalogHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .clearOfTabletTopBar()
-                .then(if (onBack == null) Modifier.tabTitleBesideSidebar() else Modifier),
+                .pageTitle(),
         )
         CatalogSortFilterPill("catalog-sort-filter-$title", query.activeFilterCount, visible && pillShown, onSort, onFilter)
         if (onBack == null) {

@@ -43,6 +43,17 @@ enum SubtitleProviderStore {
         }
     }
 
+    /// Asks the service whether it accepts the key, and keeps it only then.
+    static func checkAndSaveKey(_ key: String, for provider: SubtitleProvider) async throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch provider {
+        case .subDL: try await SubDLClient.check(key: trimmed)
+        case .subSource: try await SubSourceClient.check(key: trimmed)
+        case .openSubtitles, .subvault: return
+        }
+        saveKey(trimmed, for: provider)
+    }
+
     static func removeKey(for provider: SubtitleProvider) {
         switch provider {
         case .subDL: secrets.delete(account: "subdl.key")

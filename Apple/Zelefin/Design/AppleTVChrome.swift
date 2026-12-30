@@ -2235,6 +2235,12 @@ enum RootPageChrome {
         return -padTopTabBarClearance
     }
 
+    /// Room to add when a page starts underneath the tab bar. Zero when the safe area already clears it.
+    static func missingTabBarClearance(pageTop: CGFloat, tabBarBottom: CGFloat, statusBarHeight: CGFloat) -> CGFloat {
+        guard pageTop < tabBarBottom - 4 else { return 0 }
+        return max(tabBarBottom + 4, statusBarHeight + padTopTabBarClearance) - pageTop
+    }
+
     /// iPad's floating tab bar and UINavigationBar wrap leading/trailing items onto a
     /// second row when a pushed page shows the system bar. Overlay those controls instead.
     @MainActor
@@ -3177,9 +3183,89 @@ private struct PadTabBarRowAlignment: ViewModifier {
     }
 }
 
+/// Keeps a page's content below the floating iPad tab bar. iPadOS normally makes room for the bar in the
+/// safe area, but can leave that out until something lays the window out again, and the page then starts
+/// underneath the bar. This compares where the page starts with where the bar really is and adds what is missing.
+private struct PadTabBarClearance: ViewModifier {
+    @Environment(\.tabBarPlacement) private var tabBarPlacement
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var page: CGRect?
+    @State private var tabBar: CGRect?
+    @State private var windowWidth: CGFloat = 0
+
+    private struct MeasureKey: Equatable {
+        var page: CGRect?
+        var placement: String
+        var isActive: Bool
+    }
+
+    private var isSupported: Bool {
+        #if targetEnvironment(macCatalyst) || os(tvOS)
+        false
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad
+        #endif
+    }
+
+    private var missing: CGFloat {
+        // A sheet is narrower than the window, and the bar behind it is not over it.
+        guard isSupported, tabBarPlacement != .sidebar, let page, let tabBar, page.width > windowWidth - 2 else { return 0 }
+        return RootPageChrome.missingTabBarClearance(
+            pageTop: page.minY,
+            tabBarBottom: tabBar.maxY,
+            statusBarHeight: ScreenInsets.statusBar
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.top, missing)
+            // Outside the padding, so the room added here never feeds back into the measurement.
+            .background {
+                if isSupported {
+                    Color.clear
+                        .allowsHitTesting(false)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                            page = frame
+                            measure()
+                        }
+                }
+            }
+            .task(id: MeasureKey(page: page, placement: String(describing: tabBarPlacement), isActive: scenePhase == .active)) {
+                guard isSupported else { return }
+                // The bar slides in after launch, a tab switch or the sidebar closing, so follow it for a moment.
+                for _ in 0..<10 {
+                    measure()
+                    try? await Task.sleep(for: .milliseconds(150))
+                    if Task.isCancelled { return }
+                }
+            }
+    }
+
+    private func measure() {
+        guard let frame = PadTabBarLocator.frame() else { return }
+        if let width = PadTabBarLocator.windowWidth, width != windowWidth { windowWidth = width }
+        if abs(frame.maxY - (tabBar?.maxY ?? -1)) > 0.5 { tabBar = frame }
+    }
+}
+
+extension View {
+    /// For pages that start below the iPad tab bar. Pages that draw to the top of the screen don't need it.
+    func zelefinClearsPadTabBar() -> some View { modifier(PadTabBarClearance()) }
+}
+
 /// The floating iPad tab bar's frame in window coordinates. Found by its public accessibility
 /// trait, or by class name on releases that do not set it; nil when no top tab bar is showing.
 enum PadTabBarLocator {
+    @MainActor
+    static var windowWidth: CGFloat? {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            if let window = windowScene.windows.first(where: \.isKeyWindow) ?? windowScene.windows.first { return window.bounds.width }
+        }
+        return nil
+    }
+
     @MainActor
     static func frame() -> CGRect? {
         for scene in UIApplication.shared.connectedScenes {
@@ -3316,7 +3402,7 @@ private struct ZelefinPushedChromeModifier<Trailing: View>: ViewModifier {
                 .ignoresSafeArea(edges: .top)
             }
         } else {
-            content.overlay(alignment: .top) {
+            content.zelefinClearsPadTabBar().overlay(alignment: .top) {
                 ZelefinPadPushedChrome(contentIgnoresTopSafeArea: false, isVisible: chromeVisible) {
                     trailing
                 }

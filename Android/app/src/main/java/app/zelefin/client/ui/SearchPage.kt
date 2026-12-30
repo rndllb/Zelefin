@@ -482,7 +482,7 @@ private fun SearchChrome(
                     fontSize = 34.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).clearOfTabletTopBar().tabTitleBesideSidebar(),
+                    modifier = Modifier.weight(1f).pageTitle(),
                 )
                 AccountAvatarMenu(session, onProfile, onSessions, onSettings, onSignOut)
             }

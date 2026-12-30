@@ -1608,7 +1608,7 @@ private fun EpisodeCard(
                 .border(PosterOutlineWidth, Color.White.copy(alpha = 0.10f), shape),
         ) {
             CachedArtwork(
-                urls = artworkCandidates(item, session, landscape = true),
+                urls = episodeStillCandidates(item, session),
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().spoilerBlur(item),

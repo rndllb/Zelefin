@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -93,6 +94,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -290,6 +292,7 @@ private fun LibraryHome(
                     }
                     else -> {
                         val listState = rememberLazyListState()
+                        val largeScreen = LocalConfiguration.current.isLargeScreen()
                         val refreshState = rememberPullToRefreshState()
                         var previousOffset by remember { mutableIntStateOf(0) }
                         val counts = overview.counts?.takeIf { it.total > 0 }
@@ -346,7 +349,30 @@ private fun LibraryHome(
                                     LibraryStatsSection(onLoadStats) { onRoute(LibraryRoute.Stats) }
                                 }
                             }
-                            items(rooms, key = { "room-${it.id}" }) { room ->
+                            // A sideways row on tablets, like iPad and Apple TV; phones keep the stacked list.
+                            if (largeScreen && rooms.isNotEmpty()) {
+                                item(key = "rooms") {
+                                    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                                        // Cards too few to run past the edge widen to fill the page.
+                                        val cardWidth = maxOf(460.dp, (maxWidth - 32.dp - 16.dp * (rooms.size - 1)) / rooms.size)
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 16.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            items(rooms, key = { it.id }) { room ->
+                                                RoomBand(
+                                                    room = room,
+                                                    covers = overview.covers[room.id].orEmpty(),
+                                                    caption = overview.roomCounts[room.id]?.caption,
+                                                    session = state.session,
+                                                    showsPicture = layout.cardPicture,
+                                                    modifier = Modifier.width(cardWidth),
+                                                ) { onRoute(LibraryRoute.Room(room)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else items(rooms, key = { "room-${it.id}" }) { room ->
                                 RoomBand(
                                     room = room,
                                     covers = overview.covers[room.id].orEmpty(),
@@ -438,7 +464,7 @@ private fun LibraryHeader(
             fontSize = 34.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).clearOfTabletTopBar().tabTitleBesideSidebar(),
+            modifier = Modifier.weight(1f).pageTitle(),
         )
         Box(
             Modifier
@@ -560,7 +586,7 @@ private fun ShortcutTile(
         modifier
             .height(76.dp)
             .clip(shape)
-            .zelefinLiquidGlassBackground(shape, fallback = Color(0xFFDDE0F2).copy(alpha = 0.26f), style = regularGlassStyle(), rimOnFallback = true)
+            .zelefinLiquidGlassBackground(shape, fallback = MaterialTheme.colorScheme.surfaceContainerHigh, rimOnFallback = true)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -807,7 +833,7 @@ private fun GenresPage(
 ) {
     Column(Modifier.fillMaxSize().then(if (PageBackdropPreferences.enabled) Modifier else Modifier.background(MaterialTheme.colorScheme.surface))) {
         TopAppBar(
-            title = { Text(stringResource(R.string.library_genres)) },
+            title = { Text(stringResource(R.string.library_genres), Modifier.pageTitle()) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))

@@ -102,6 +102,23 @@ enum AccentPreferences {
     private static let perUserKey = "zelefin.accent.per-user"
     private static let activeUserKey = "zelefin.accent.active-user"
 
+    private static let movedToMidnightKey = "zelefin.accent.moved-to-midnight"
+
+    /// Periwinkle was the default until Midnight replaced it, and it could be saved as if it had been picked.
+    /// Moves a saved Periwinkle to Midnight once, for every user. Picking Periwinkle afterwards sticks.
+    static func moveOldDefaultToMidnight(in defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: movedToMidnightKey) else { return }
+        defaults.set(true, forKey: movedToMidnightKey)
+        if defaults.string(forKey: presetIdKey) == periwinkle.id {
+            defaults.set(midnight.id, forKey: presetIdKey)
+        }
+        guard var saved = defaults.dictionary(forKey: perUserKey) as? [String: [String: String]] else { return }
+        for (user, accent) in saved where accent["preset"] == periwinkle.id {
+            saved[user]?["preset"] = midnight.id
+        }
+        defaults.set(saved, forKey: perUserKey)
+    }
+
     /// Gives each signed-in user their own accent. The live accent stays in the two keys the views read;
     /// this saves the leaving user's choice and loads the arriving user's. A user seen for the first time
     /// gets the default, unless nobody had been active yet, in which case they keep the accent already chosen.

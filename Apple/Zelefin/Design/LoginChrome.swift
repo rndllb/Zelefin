@@ -285,6 +285,7 @@ struct SettingsSecondaryButton: View {
     var role: ButtonRole?
     var enabled = true
     var prominent = false
+    var knob = "arrow.up.right"
     let action: () -> Void
 
     var body: some View {
@@ -297,7 +298,7 @@ struct SettingsSecondaryButton: View {
                         .tracking(0.8)
                     Spacer(minLength: 0)
                 }
-                .modifier(LoginSecondaryButtonStyle())
+                .modifier(LoginSecondaryButtonStyle(knob: knob))
             }
             .buttonStyle(LoginPressStyle())
             .disabled(!enabled)

@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.zelefin.client.network.GatewayHttp
 import app.zelefin.client.push.NotificationPreferences
 import app.zelefin.client.push.ZelefinPush
+import app.zelefin.client.release.UsageCounts
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
@@ -24,11 +25,18 @@ class ZelefinApplication : Application(), ImageLoaderFactory {
         ZelefinLog.attach(this)
         ZelefinLog.info("App", "Opened Zelefin ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         ZelefinPush.ensureChannel(this)
+        UsageCounts.load(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> NotificationPreferences.setAppForeground(true)
-                    Lifecycle.Event.ON_STOP -> NotificationPreferences.setAppForeground(false)
+                    Lifecycle.Event.ON_START -> {
+                        NotificationPreferences.setAppForeground(true)
+                        UsageCounts.appOpened(this)
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        NotificationPreferences.setAppForeground(false)
+                        UsageCounts.appClosed(this)
+                    }
                     Lifecycle.Event.ON_CREATE,
                     Lifecycle.Event.ON_RESUME,
                     Lifecycle.Event.ON_PAUSE,

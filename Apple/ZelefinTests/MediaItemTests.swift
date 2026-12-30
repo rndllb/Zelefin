@@ -2330,6 +2330,12 @@ final class RootPageChromeTests: XCTestCase {
         )
     }
 
+    func testPageUnderPadTabBarIsPushedBelowIt() {
+        XCTAssertEqual(RootPageChrome.missingTabBarClearance(pageTop: 32, tabBarBottom: 76, statusBarHeight: 32), 62)
+        XCTAssertEqual(RootPageChrome.missingTabBarClearance(pageTop: 94, tabBarBottom: 76, statusBarHeight: 32), 0)
+        XCTAssertEqual(RootPageChrome.missingTabBarClearance(pageTop: 76, tabBarBottom: 76, statusBarHeight: 32), 0)
+    }
+
     func testPadTabBarLiftsProfileIntoTheTabRow() {
         XCTAssertEqual(
             RootPageChrome.padTabBarLift(usesPadTopChrome: true, isSidebarVisible: false),

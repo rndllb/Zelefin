@@ -291,6 +291,7 @@ struct ZelefinApp: App {
         #endif
         PlaybackPreferences.moveEveryoneToMPVOnce()
         HomeArtworkBackdropPreferences.applyDefaults()
+        AccentPreferences.moveOldDefaultToMidnight()
     }
 
     private var appLanguage: AppLanguage {

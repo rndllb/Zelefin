@@ -129,6 +129,10 @@ fun artworkCandidates(item: MediaItem, session: SavedSession?, landscape: Boolea
     return urls.toList()
 }
 
+/** The episode's own picture first, like iOS. [artworkCandidates] leads with the show's Thumb, the same on every episode. */
+fun episodeStillCandidates(item: MediaItem, session: SavedSession?): List<String> =
+    (artworkCandidates(item, session, landscape = false) + artworkCandidates(item, session, landscape = true)).distinct()
+
 /** Untagged box sets use Jellyfin’s generated 2×2, which leaves a grey cell for a child with no poster. */
 fun MediaItem.usesGeneratedCollage(): Boolean =
     kind == MediaKind.Collection && primaryImageTag.isNullOrBlank() && posterUrl.isNullOrBlank()

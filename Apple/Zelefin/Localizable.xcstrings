@@ -1915,6 +1915,9 @@
         }
       }
     },
+    "Colors, backgrounds, spoilers, subtitles" : {
+
+    },
     "common.add" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -18118,6 +18121,9 @@
       }
     },
     "Results" : {
+
+    },
+    "Run Setup Again" : {
 
     },
     "Sample subtitle text" : {

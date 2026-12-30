@@ -61,6 +61,11 @@ object AccentPreferences {
 
     fun load(context: Context) {
         val prefs = prefs(context)
+        if (!prefs.getBoolean(MOVED_TO_MIDNIGHT_KEY, false)) {
+            val edit = prefs.edit().putBoolean(MOVED_TO_MIDNIGHT_KEY, true)
+            keysHoldingOldDefault(prefs.all).forEach { edit.putString(it, DEFAULT_ID) }
+            edit.apply()
+        }
         presetId = prefs.getString(PRESET_KEY, null) ?: prefs.getString(LEGACY_PRESET_KEY, null) ?: DEFAULT_ID
         customHex = normalizedHex(prefs.getString(CUSTOM_KEY, null).orEmpty()) ?: DEFAULT_CUSTOM_HEX
     }
@@ -136,6 +141,16 @@ object AccentPreferences {
     private const val PRESET_KEY = "zelefin.accent-preset-id"
     private const val CUSTOM_KEY = "zelefin.custom-accent-hex"
     private const val LEGACY_PRESET_KEY = "accent-preset"
+    private const val MOVED_TO_MIDNIGHT_KEY = "zelefin.accent.moved-to-midnight"
+
+    /**
+     * Periwinkle was the default until Midnight replaced it, and it was saved as if it had been picked. These are the
+     * accents, the live one and each user's, to move once. Picking Periwinkle afterwards sticks.
+     */
+    internal fun keysHoldingOldDefault(saved: Map<String, *>): List<String> = saved.filter { (key, value) ->
+        value == "periwinkle" && (key == PRESET_KEY || key == LEGACY_PRESET_KEY || key.startsWith(USER_PRESET_PREFIX))
+    }.keys.toList()
+
     private const val ACTIVE_USER_KEY = "zelefin.accent.active-user"
     private const val USER_PRESET_PREFIX = "zelefin.accent.preset."
     private const val USER_HEX_PREFIX = "zelefin.accent.hex."

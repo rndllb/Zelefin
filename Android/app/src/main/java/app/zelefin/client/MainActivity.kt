@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import app.zelefin.client.push.ZelefinPush
@@ -42,7 +43,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -124,7 +124,6 @@ import app.zelefin.client.ui.LocalSidebarInset
 import app.zelefin.client.ui.ZelefinTabletSidebarScrim
 import app.zelefin.client.ui.sidebarNarrowsPage
 import app.zelefin.client.ui.LocalTabletSidebarShown
-import app.zelefin.client.ui.LocalTabletTopBarBounds
 import app.zelefin.client.ui.ZelefinTabletSidebar
 import app.zelefin.client.ui.ZelefinTabletTopBar
 import app.zelefin.client.ui.ZelefinTabletMiniPlayer
@@ -149,7 +148,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) ZelefinPush.handleLaunch(intent)
-        enableEdgeToEdge()
+        // Every page is dark, so the clock and icons stay white even when the device is in light mode.
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         app.zelefin.client.ui.GlassShaders.warmUp(this)
         setContent {
             val model: ZelefinModel = viewModel()
@@ -245,7 +246,6 @@ class MainActivity : AppCompatActivity() {
                 // Tablets lay out like iPad: the tabs float in the page header row, between the back
                 // button and the page's own buttons, and a sidebar narrows the page.
                 var sidebarOpen by rememberSaveable { mutableStateOf(false) }
-                val topBarBounds = remember { mutableStateOf(Rect.Zero) }
                 val sidebarVisible = tablet && sidebarOpen && state.session != null && !playerActive
                 // As on iPad, the sidebar takes over from the tab bar while it's open.
                 val topBarVisible = tablet && showDock && !sidebarVisible
@@ -299,7 +299,6 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(state.tab, backdrop.pageKey()) { dockChrome.expand() }
                 CompositionLocalProvider(
                     LocalIsTv provides isTv,
-                    LocalTabletTopBarBounds provides topBarBounds.takeIf { tablet },
                     LocalTabletSidebarShown provides sidebarVisible,
                     LocalZelefinHaze provides hazeState,
                     LocalZelefinGlassHost provides glassHost,
@@ -401,7 +400,6 @@ class MainActivity : AppCompatActivity() {
                                 currentRoomId = state.dockRoomId,
                                 onShowSidebar = { sidebarOpen = true },
                                 onSelectEntry = selectEntry,
-                                onBounds = { topBarBounds.value = it },
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .padding(start = pageStart)
@@ -464,7 +462,8 @@ class MainActivity : AppCompatActivity() {
                     if (state.busy && state.screen == Screen.Connect) {
                         CircularProgressIndicator(color = ZelefinCyan, modifier = Modifier.align(Alignment.Center))
                     }
-                    app.zelefin.client.ui.SubtitleSetupPrompt(state)
+                    app.zelefin.client.ui.FirstRunSetupPrompt(state, model.plugins)
+                    app.zelefin.client.ui.AppPrompts(state)
                     state.siloPicker?.let { picker ->
                         SiloProfilePickerScreen(picker, onChoose = model::chooseSiloProfile, onCancel = model::cancelSiloPicker)
                     }

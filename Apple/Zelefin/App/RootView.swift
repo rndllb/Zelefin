@@ -116,13 +116,7 @@ struct RootView: View {
             ZelefinLoadingView()
         } else if session.isSignedIn {
             MainTabView()
-                .fullScreenCover(isPresented: Binding(
-                    get: { session.needsFirstRunSetup && !AddUserPopup.shared.isUp },
-                    set: { if !$0 { session.completeFirstRunSetup() } }
-                )) {
-                    FirstRunSetupView()
-                        .environment(session)
-                }
+                .modifier(FirstRunSetupPresenter())
         } else {
             ConnectView()
         }
@@ -144,6 +138,37 @@ struct RootView: View {
         if session.incomingSessionMessage?.id == message.id {
             session.incomingSessionMessage = nil
         }
+    }
+}
+
+private struct FirstRunSetupPresenter: ViewModifier {
+    @Environment(SessionStore.self) private var session
+
+    private var isShowing: Bool { session.needsFirstRunSetup && !AddUserPopup.shared.isUp }
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        // Menu always closes a full-screen cover. In an overlay it can go back a page instead.
+        content
+            .disabled(isShowing)
+            .overlay {
+                if isShowing {
+                    FirstRunSetupView()
+                        .environment(session)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: isShowing)
+        #else
+        content
+            .fullScreenCover(isPresented: Binding(
+                get: { isShowing },
+                set: { if !$0 { session.completeFirstRunSetup() } }
+            )) {
+                FirstRunSetupView()
+                    .environment(session)
+            }
+        #endif
     }
 }
 

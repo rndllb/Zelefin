@@ -1980,6 +1980,12 @@ final class SessionStore {
         needsFirstRunSetup = !FirstRunSetupStore.hasCompleted(accountID: saved.accountID)
     }
 
+    /// Opens setup again from Settings. It stays marked as done, so leaving early is fine.
+    func openSetupAgain() {
+        guard isSignedIn else { return }
+        needsFirstRunSetup = true
+    }
+
     func completeFirstRunSetup() {
         if let id = session?.accountID {
             FirstRunSetupStore.markCompleted(accountID: id)

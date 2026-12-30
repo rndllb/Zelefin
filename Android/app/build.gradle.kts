@@ -55,6 +55,9 @@ android {
         // Kept out of git: opensubtitles.apiKey=... in Android/local.properties.
         val secrets = Properties()
         rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(secrets::load)
+        // Where anonymous usage counts go. Empty in debug builds, so test copies aren't counted;
+        // -PzelefinUsageUrl=... points any build at a test server.
+        buildConfigField("String", "USAGE_URL", "\"${project.findProperty("zelefinUsageUrl") ?: ""}\"")
         buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"${secrets.getProperty("opensubtitles.apiKey", "")}\"")
     }
 
@@ -89,6 +92,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (!project.hasProperty("zelefinUsageUrl")) {
+                buildConfigField("String", "USAGE_URL", "\"https://zelefin.app/usage.php\"")
+            }
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }

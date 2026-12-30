@@ -1,5 +1,6 @@
 package app.zelefin.client.ui
 
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import app.zelefin.client.evey.installedPlugins
@@ -382,6 +383,11 @@ fun SettingsScreen(
                     AppLanguage.current.let { if (it == AppLanguage.SYSTEM) stringResource(R.string.settings_language_system) else it.nativeName },
                     Icons.Outlined.Language,
                 ) { onTopic("language") },
+                SettingsHubItem(
+                    "Run Setup Again",
+                    "Colors, backgrounds, spoilers, subtitles",
+                    Icons.Outlined.AutoAwesome,
+                ) { FirstRunSetup.showing = true },
                 SettingsHubItem(
                     stringResource(R.string.settings_log),
                     stringResource(R.string.settings_log_subtitle),
@@ -2851,6 +2857,7 @@ private fun AboutTopic() {
             AboutStat("Version", BuildConfig.VERSION_NAME, Modifier.weight(1f))
             AboutStat("Build", BuildConfig.VERSION_CODE.toString(), Modifier.weight(1f))
         }
+        AppUpdateSettings()
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AboutLinkRow("zelefin.app", Icons.Outlined.Language) { open("https://zelefin.app") }
             AboutLinkRow("Support", Icons.Outlined.HelpOutline) { open("https://zelefin.app/support") }
