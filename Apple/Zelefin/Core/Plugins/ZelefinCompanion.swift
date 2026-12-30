@@ -38,12 +38,16 @@ struct ZelefinCompanionClient: Sendable {
         return try? JSONDecoder().decode(CompanionConfig.self, from: data)
     }
 
-    func registerDevice(token: String) async {
+    /// False when the server didn't take it, which leaves this device without alerts.
+    @discardableResult
+    func registerDevice(token: String) async -> Bool {
         let body = try? JSONSerialization.data(withJSONObject: [
             "token": token,
             "deviceId": DeviceIdentity.deviceID()
         ])
-        _ = await send(path: "/Zelefin/device", method: "POST", body: body)
+        let saved = await send(path: "/Zelefin/device", method: "POST", body: body) != nil
+        if !saved { ZelefinLog.info("Push", "The Zelefin plugin did not take this device's registration") }
+        return saved
     }
 
     /// `POST /Zelefin/notification/test`. Nil when sent, otherwise the plugin's reason.

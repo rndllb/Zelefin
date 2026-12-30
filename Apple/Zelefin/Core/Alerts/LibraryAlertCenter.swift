@@ -120,7 +120,7 @@ final class LibraryAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         // Foreground delivery only — background alerts still land through the system.
         // Quiet hours / mute-while-open / mute-while-playing hold banners back here.
         // A test alert asked for from Settings is always shown, even while Zelefin is open.
-        let isTest = (info["type"] as? String) == "test"
+        let isTest = (info["type"] as? String)?.lowercased() == "test"
         let suppress = !isTest && LibraryAlertSettings.shouldSuppressPresentation(appIsForeground: info[Self.localKey] == nil)
         completionHandler(suppress ? [] : [.banner, .sound, .list])
         #endif

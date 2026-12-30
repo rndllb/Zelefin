@@ -235,6 +235,7 @@ private struct RootSessionLifecycleModifier: ViewModifier {
                 guard session.isSignedIn, !session.isReviewDemo else { return }
                 if phase == .active {
                     consumePendingNotificationDestination()
+                    Task { await session.renewCompanionPush() }
                 }
             }
             .onOpenURL { url in

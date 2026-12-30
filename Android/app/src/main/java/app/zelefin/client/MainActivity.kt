@@ -154,7 +154,10 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val model: ZelefinModel = viewModel()
             val state by model.state.collectAsState()
-            LifecycleEventEffect(Lifecycle.Event.ON_START) { model.refreshLibraryStats() }
+            LifecycleEventEffect(Lifecycle.Event.ON_START) {
+                model.refreshLibraryStats()
+                model.plugins.registerPush()
+            }
             PushEffects(model, state)
             val configuration = LocalConfiguration.current
             val tablet = configuration.isLargeScreen()

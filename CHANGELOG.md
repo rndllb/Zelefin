@@ -47,6 +47,7 @@ All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, 
 
 ### Bug fixes
 
+- **Jellyfin alerts could stop without a word.** Signing out of one account removed the whole device from the Zelefin plugin, and a failed registration was only tried again on a fresh launch. Zelefin now registers each time you open it, and Send Test Alert says when this device isn’t registered. On Apple devices it also asks Apple for a new push address after an update and with each test, because an old one could stop working without notice. (iPhone, iPad, Mac, Android)
 - **Title details icons stayed tiny on Mac.** The Rotten Tomatoes mark now matches the star and rating badges, and the Dolby Vision and Dolby Atmos logos grow with the text. (Mac)
 - **Subtitles missing on converted videos.** When Jellyfin, Emby or Evey converted a video, or an Evey subtitle was a file beside it, the MPV player had no subtitle to show. The chosen one is now downloaded and loaded; the first time can take a minute on a large file. (iPhone, iPad, Mac, Apple TV)
 - **No way out of the player.** Every state now leads out: each Back press closes one layer, then leaves the player, and there is a Close button. (Apple TV)

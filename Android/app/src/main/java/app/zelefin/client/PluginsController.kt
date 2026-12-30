@@ -593,6 +593,8 @@ class PluginsController(
             withContext(NonCancellable) {
                 ZelefinCompanionClient(current.serverUrl, current.accessToken).deleteDevice(deviceId)
             }
+            // The plugin keeps one row per device, so that also dropped the account now in use.
+            registerPush()
         }
         _state.update { it.copy(pushRegistered = false) }
     }

@@ -251,6 +251,10 @@ final class ZelefinAppDelegate: NSObject, UIApplicationDelegate {
         PushNotificationCenter.didRegister(deviceToken: deviceToken)
     }
 
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        ZelefinLog.info("Push", "Apple gave no push token: \(error.localizedDescription)")
+    }
+
     /// iOS relaunched or resumed the app to hand back a background download. Reconnect to the
     /// session and hold the completion handler until its queued events have been delivered.
     func application(

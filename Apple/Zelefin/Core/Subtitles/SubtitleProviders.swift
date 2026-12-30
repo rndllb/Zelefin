@@ -309,7 +309,7 @@ enum SubSourceClient {
         let episode = item.kind == .episode
         let title = episode ? (item.seriesName ?? "") : item.name
         if !episode, let imdb = imdbID(item.imdbID) {
-            var query = ["searchType": "imdb", "imdb": imdb]
+            let query = ["searchType": "imdb", "imdb": imdb]
             if let found = try await searchMovie(query, key: key, title: title, season: nil, series: false) { return found }
         }
         guard !title.isEmpty else { return nil }

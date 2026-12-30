@@ -1166,6 +1166,8 @@ final class SessionStore {
             if let evey, let leaving { await removeEveyPush(api: evey, accountID: leaving.accountID) }
             await silo?.logout()
             await companion?.deleteDevice()
+            // The plugin keeps one row per device, so that also dropped the account now in use.
+            await registerCompanionPushIfNeeded()
             try? await remote?.signOut()
             await emby?.signOut()
             await evey?.signOut()
@@ -2321,16 +2323,31 @@ final class SessionStore {
     /// Registers this iPhone again, then asks the plugin to push a test alert to it.
     func sendCompanionTestAlert() async -> String? {
         guard companionAvailable, let client else { return "Install the Zelefin plugin first." }
-        guard let token = PushNotificationCenter.storedToken else {
-            return "This iPhone has no push token yet. Turn Notifications off and on, then try again."
+        guard await PushNotificationCenter.renewToken(), let token = PushNotificationCenter.storedToken else {
+            return "Apple didn’t give this device a push token. Check its connection, restart it, then try again."
         }
         let companion = ZelefinCompanionClient(client: client)
-        await companion.registerDevice(token: token)
+        // Without this check another device's test would pass for this one's.
+        guard await companion.registerDevice(token: token) else {
+            return "The server could not register this device for alerts."
+        }
         return await companion.sendTest()
     }
 
     func registerCompanionPushIfNeeded() async {
         guard companionAvailable else { return }
+        await registerCompanionPush()
+    }
+
+    /// Registers again each time the app opens, so a registration that failed or was dropped comes back
+    /// without a fresh launch.
+    func renewCompanionPush() async {
+        guard let current = client, !isSiloServer, LibraryAlertSettings.isEnabled else { return }
+        if !companionAvailable {
+            guard await ZelefinCompanionClient(client: current).config() != nil, client === current else { return }
+            companionAvailable = true
+            CompanionSettings.pluginInstalled = true
+        }
         await registerCompanionPush()
     }
 
@@ -2343,7 +2360,7 @@ final class SessionStore {
 
     private func registerCompanionPush() async {
         guard LibraryAlertSettings.isEnabled else { return }
-        _ = await PushNotificationCenter.requestPermissionIfNeeded()
+        guard await PushNotificationCenter.requestPermissionIfNeeded() else { return }
         if let token = PushNotificationCenter.storedToken {
             await registerPushToken(token)
         }
