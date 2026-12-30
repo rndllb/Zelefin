@@ -1,6 +1,7 @@
 package app.zelefin.client.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +38,7 @@ import app.zelefin.client.ZelefinUiState
 import app.zelefin.client.release.AppUpdater
 import app.zelefin.client.release.AppUpdater.Phase
 import app.zelefin.client.release.UsageCounts
+import kotlinx.coroutines.launch
 
 private const val COUNTED = "Zelefin counts how often it’s opened, with your device model, Android version and Zelefin version. " +
     "It never sends your name, your server, what you watch, or anything that identifies you or this device."
@@ -50,8 +58,17 @@ private fun UpdateDialog() {
     val phase = AppUpdater.phase
     val release = AppUpdater.release() ?: return
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { AppUpdater.resumeAfterPermission(context) }
+    val notes = rememberScrollState()
+    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { AppUpdater.later(context) },
+        // The buttons sit side by side, so Up and Down on a remote are free to scroll the notes.
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            val step = when (event.key) { Key.DirectionUp -> -300f; Key.DirectionDown -> 300f; else -> 0f }
+            if (step == 0f || phase !is Phase.Available) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyDown) scope.launch { notes.animateScrollBy(step) }
+            true
+        },
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(if (phase is Phase.Failed) "Update didn’t finish" else "Zelefin ${release.version} is available") },
         text = {
@@ -73,7 +90,7 @@ private fun UpdateDialog() {
                     else -> {
                         Text("Build ${release.code} · ${release.apkSize / 1_048_576} MB")
                         if (release.notes.isNotBlank()) {
-                            Text(release.notes, fontSize = 14.sp, modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()))
+                            Text(release.notes, fontSize = 14.sp, modifier = Modifier.heightIn(max = 300.dp).verticalScroll(notes))
                         }
                     }
                 }

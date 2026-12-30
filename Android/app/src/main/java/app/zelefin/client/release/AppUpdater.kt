@@ -109,6 +109,7 @@ object AppUpdater {
     private const val LAST_CHECK = "lastCheck"
     private const val SKIPPED = "skippedCode"
     private const val AUTOMATIC = "automatic"
+    private const val WAITING = "waitingForPermission"
     private const val DAY = 24 * 60 * 60 * 1000L
 
     var phase by mutableStateOf<Phase>(Phase.Idle)
@@ -128,7 +129,10 @@ object AppUpdater {
     /** Once a day when the app opens. A test copy has another signature, so it couldn't install a release. */
     fun checkIfDue(context: Context) {
         val since = System.currentTimeMillis() - prefs(context).getLong(LAST_CHECK, 0)
-        if (BuildConfig.DEBUG || !automatic(context) || since in 0 until DAY) return
+        // Coming back from Android's permission page must not replace an update that is ready to install.
+        if (prompting) return
+        val resuming = prefs(context).contains(WAITING)
+        if (BuildConfig.DEBUG || !resuming && (!automatic(context) || since in 0 until DAY)) return
         check(context, quiet = true)
     }
 
@@ -151,6 +155,14 @@ object AppUpdater {
                 if (found == null) clearDownloads(app)
                 phase = found?.let(Phase::Available) ?: Phase.UpToDate
                 if (found != null) prompting = !quiet || prefs(app).getInt(SKIPPED, 0) < found.code
+                // Some devices restart an app when its install permission changes: pick up where the user was.
+                val waiting = prefs(app).getInt(WAITING, 0)
+                if (waiting != 0) prefs(app).edit().remove(WAITING).apply()
+                if (found != null && waiting == found.code && mayInstall(app)) {
+                    prompting = true
+                    job = null
+                    download(app)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -261,11 +273,14 @@ object AppUpdater {
     fun resumeAfterPermission(context: Context) {
         if (!awaitingPermission) return
         awaitingPermission = false
+        prefs(context).edit().remove(WAITING).apply()
         install(context)
     }
 
     fun openInstallPermission(context: Context) {
         awaitingPermission = true
+        // Written at once, since Android may stop the app on the next page.
+        release()?.let { prefs(context).edit().putInt(WAITING, it.code).commit() }
         val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
         runCatching { context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             // Some TVs have no page for a single app.

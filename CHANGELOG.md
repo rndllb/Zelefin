@@ -2,7 +2,7 @@
 
 All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, and Android uses the same version number and build number.
 
-## 1.1.0 (28) · unreleased
+## 1.2.0 (29) · 2026-12-30
 
 ### Features
 
