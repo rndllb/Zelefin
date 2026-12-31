@@ -2,6 +2,17 @@
 
 All notable changes to Zelefin. iPhone, iPad, and Mac share one version number, and Android uses the same version number and build number.
 
+## 1.2.0 (30) · 2026-12-30
+
+Fixes for iPhone, iPad, Mac and Apple TV. Android stays on build 29.
+
+### Bug fixes
+
+- **The sign-in form fits the screen on servers with a splash picture.** It ran off both sides on iPhone and on an upright iPad as soon as the address was entered. (iPhone, iPad)
+- **The selected text field is readable on Apple TV.** On the sign-in screen, white text sat on a white field. (Apple TV)
+- **Server notices on the sign-in screen no longer show HTML** such as `<br/>`. (iPhone, iPad, Mac, Apple TV)
+- **Hours watched stays on one line.** On iPhone, a number like 32.4 split in two in the Library stats. (iPhone)
+
 ## 1.2.0 (29) · 2026-12-30
 
 ### Features

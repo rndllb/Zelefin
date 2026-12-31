@@ -732,14 +732,12 @@ struct ConnectView: View {
             return
         }
         let branding = await ServerProbe().branding(at: url)
-        loginDisclaimer = branding?.loginDisclaimer.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Server notices can hold HTML such as <br/>.
+        loginDisclaimer = branding.flatMap { YouTubeText.plainDescription($0.loginDisclaimer) }
         if branding?.splashscreenEnabled == true {
             splashscreenURL = ServerURL.resolve(base: url, path: "/Branding/Splashscreen")
         } else {
             splashscreenURL = nil
-        }
-        if loginDisclaimer?.isEmpty == true {
-            loginDisclaimer = nil
         }
     }
 
@@ -1028,14 +1026,18 @@ private struct ConnectSignInBackdrop: View, Equatable {
         ZStack {
             LoginPalette.canvas
             if let splashURL {
-                PosterImage(
-                    url: splashURL,
-                    aspectRatio: 1,
-                    contentMode: .fill,
-                    fill: .clear
-                )
-                .clipped()
-                .opacity(0.28)
+                // An overlay, so a wide splash picture can't make the sign-in form wider than the screen.
+                Color.clear
+                    .overlay {
+                        PosterImage(
+                            url: splashURL,
+                            aspectRatio: 1,
+                            contentMode: .fill,
+                            fill: .clear
+                        )
+                    }
+                    .clipped()
+                    .opacity(0.28)
             }
             LoginCanvasGlow(isRegularWidth: isRegularWidth)
         }
@@ -1596,6 +1598,10 @@ final class TVLoginTextField: UITextField {
             if name.contains("Specular") || name.contains("Highlight")
                 || name.contains("VisualEffect") || name.contains("Backdrop") {
                 if subview.alpha != 0 { subview.alpha = 0 }
+            }
+            // The selected field's platter is a near-white background on this view, which also holds the text.
+            if name.contains("FloatingContent"), subview.backgroundColor != nil {
+                subview.backgroundColor = nil
             }
             fadeSystemChrome(in: subview)
         }

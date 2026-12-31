@@ -852,13 +852,17 @@ struct StatsHeroSection: View {
                                 .font(labelFont)
                                 .foregroundStyle(.white.opacity(0.8))
                         }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(.white)
                         Text(AppLanguage.string("stats.hours", default: "hours watched"))
                             .font(smallFont)
                             .foregroundStyle(.white.opacity(0.75))
                     }
-                    Spacer(minLength: 0)
+                    // The hours take the room they need and the bars get thinner, so the number stays on one line.
+                    .layoutPriority(1)
                     miniBars(s.chart)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
             .padding(padding)
@@ -888,7 +892,8 @@ struct StatsHeroSection: View {
             ForEach(shown) { bar in
                 Capsule()
                     .fill(.white.opacity(bar.seconds > 0 ? 0.95 : 0.3))
-                    .frame(width: miniBarWidth, height: max(8, miniBarHeight * bar.seconds / peak))
+                    .frame(height: max(8, miniBarHeight * bar.seconds / peak))
+                    .frame(minWidth: 3, maxWidth: miniBarWidth)
             }
         }
         .frame(height: miniBarHeight, alignment: .bottom)
